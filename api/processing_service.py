@@ -245,6 +245,11 @@ def _extract_untracked(
         created = run.created_at if run.created_at.tzinfo else run.created_at.replace(tzinfo=UTC)
         if (created.year, created.month) == (now.year, now.month):
             run.cost_usd = round((run.cost_usd or 0.0) + cost, 6)
+            counts = dict(run.counts or {})
+            counts["kind_cost:extraction"] = round(
+                float(counts.get("kind_cost:extraction", 0.0)) + cost, 6)
+            counts["kind_n:extraction"] = int(counts.get("kind_n:extraction", 0)) + paid
+            run.counts = counts
         else:
             # The monthly cap sums runs by creation month: spend on an older
             # run would be invisible to it, so it goes in the ledger instead.

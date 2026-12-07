@@ -3,6 +3,29 @@
 Spec §11.7: when the spec is ambiguous, choose the smaller interpretation and
 note it here.
 
+## M71 — What the money bought; the twin is kept until the model changes (2026-12-07)
+
+1. **Cost by kind of call.** A run's spend was booked per engine only. Each
+   paid call is now also booked by what it was for (`kind_cost:<kind>`,
+   `kind_n:<kind>` in the run's counts): first answer per question, persona
+   answers, repeat samples, unforced probes, no-search twins, fan-out
+   re-probes, captures, extraction. The admin run page shows the split. It
+   exists so the next cost decision is made from a number.
+2. **The no-search twin is kept until the engine changes model.** The twin
+   measures what a model knows without searching, which is fixed for a model
+   version, yet it was re-bought every 30 days. A twin whose serving model
+   is on record is now kept while the engine's newest paid answer reports
+   the same model, with `DIAGNOSIS_MAX_AGE_DAYS` (90) as the backstop for a
+   provider that changes a model without renaming it. A twin with no
+   serving model on record still ages out after `DIAGNOSIS_REFRESH_DAYS`.
+   A model change is seen on the run that first reports it, so the twins
+   are re-bought on the run after.
+3. **Not built: reusing an answer that didn't search as the twin.** It
+   would make the classifier compare an answer with itself, so every such
+   question would read "unlikely" where two independent memory answers now
+   often read "possible". That changes which fixes are prescribed, which is
+   a methodology decision, not a cost fix.
+
 ## M70 — Cost sweep: nothing is paid for twice, and every paid call is booked (2026-11-14)
 
 A sweep for spend that buys nothing. Bugs first, then settings.

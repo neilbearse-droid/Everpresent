@@ -375,3 +375,97 @@ def test_nightly_crawl_skips_archived_and_idle_tenants(db_session, monkeypatch):
     tick(db_session, now)
     crawls = [a for a in enqueued if a[0] == "worker.page_crawl.crawl_power_pages"]
     assert crawls == [("worker.page_crawl.crawl_power_pages", ids["live"], True)]
+
+
+# --- what the money bought; twins kept until the model changes ---------------
+
+
+def test_run_cost_is_split_by_kind_of_call(db_session, job_env, monkeypatch):  # noqa: F811
+    from api.runs_service import run_detail_payload
+    from engine.retrievers.openai_api import RetrievalOutcome, parse_responses_payload
+    from tests.test_runs import FIXTURE, NOSEARCH_PAYLOAD
+    from worker.jobs import run_mode_a
+
+    async def _fake(persona_prompt, query_text, *, api_key, model, timeout_s,
+                    web_search=True, force_search=True):
+        payload = FIXTURE if web_search else NOSEARCH_PAYLOAD
+        return RetrievalOutcome(payload=payload, parsed=parse_responses_payload(payload),
+                                latency_ms=42)
+
+    monkeypatch.setattr("engine.retrievers.openai_api.retrieve", _fake)
+    tenant = make_tenant(db_session)  # 2 queries x 2 personas (no generic) + 2 twins
+    run_id = _pending_run(db_session, tenant)
+    run_mode_a(run_id)
+    run = db_session.get(Run, run_id)
+    db_session.refresh(run)
+
+    assert run.counts["kind_n:persona"] == 4 and run.counts["kind_n:nosearch"] == 2
+    kinds = {k["kind"]: k for k in
+             run_detail_payload(db_session, run, with_cost=True)["cost_by_engine"]["by_kind"]}
+    assert kinds["persona"]["label"] == "Persona answers" and kinds["persona"]["calls"] == 4
+    assert kinds["nosearch"]["calls"] == 2
+    total = sum(k["cost_usd"] for k in kinds.values())
+    assert total == pytest.approx(run.cost_usd, abs=1e-3)
+
+
+def _twin_run(db_session, monkeypatch, tenant, served: str) -> int:
+    """One diagnose-plan run on a fake OpenAI that reports `served` as its
+    model; returns how many no-search twins were actually bought."""
+    import copy
+
+    from engine.retrievers.openai_api import RetrievalOutcome, parse_responses_payload
+    from tests.test_runs import FIXTURE, NOSEARCH_PAYLOAD
+    from worker.jobs import run_mode_a
+
+    bought = []
+
+    async def _fake(persona_prompt, query_text, *, api_key, model, timeout_s,
+                    web_search=True, force_search=True):
+        payload = copy.deepcopy(FIXTURE if web_search else NOSEARCH_PAYLOAD)
+        payload["model"] = served
+        if not web_search:
+            bought.append(query_text)
+        return RetrievalOutcome(payload=payload, parsed=parse_responses_payload(payload),
+                                latency_ms=42)
+
+    monkeypatch.setattr("engine.retrievers.openai_api.retrieve", _fake)
+    run_mode_a(_pending_run(db_session, tenant))
+    return len(bought)
+
+
+def test_twin_is_kept_past_a_month_until_the_engine_changes_model(db_session, job_env,  # noqa: F811
+                                                                 monkeypatch):
+    tenant = make_tenant(db_session, queries=2, personas=1)
+    tenant.plan = "diagnose"
+    db_session.add(tenant)
+    db_session.commit()
+
+    assert _twin_run(db_session, monkeypatch, tenant, "gpt-5.6-terra-2026-10-01") == 2
+    assert _twin_run(db_session, monkeypatch, tenant, "gpt-5.6-terra-2026-10-01") == 0
+
+    # 45 days on: past the old monthly TTL, same model, so still not re-bought.
+    for r in db_session.exec(select(Result)).all():
+        r.created_at = r.created_at - timedelta(days=45)
+        db_session.add(r)
+    db_session.commit()
+    assert _twin_run(db_session, monkeypatch, tenant, "gpt-5.6-terra-2026-10-01") == 0
+
+    # The engine starts reporting a new snapshot: that run's answers show it,
+    # and the run after re-buys the twins against the new model.
+    assert _twin_run(db_session, monkeypatch, tenant, "gpt-5.6-terra-2026-12-01") == 0
+    assert _twin_run(db_session, monkeypatch, tenant, "gpt-5.6-terra-2026-12-01") == 2
+    assert _twin_run(db_session, monkeypatch, tenant, "gpt-5.6-terra-2026-12-01") == 0
+
+
+def test_twin_is_rebought_after_the_backstop_even_on_the_same_model(db_session, job_env,  # noqa: F811
+                                                                   monkeypatch):
+    tenant = make_tenant(db_session, queries=2, personas=1)
+    tenant.plan = "diagnose"
+    db_session.add(tenant)
+    db_session.commit()
+    assert _twin_run(db_session, monkeypatch, tenant, "m-1") == 2
+    for r in db_session.exec(select(Result)).all():
+        r.created_at = r.created_at - timedelta(days=95)
+        db_session.add(r)
+    db_session.commit()
+    assert _twin_run(db_session, monkeypatch, tenant, "m-1") == 2

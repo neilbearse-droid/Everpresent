@@ -293,6 +293,19 @@ def month_spend_usd(session: Session, tenant_id: int) -> float:
     return float(total) + float(other)
 
 
+# What each kind of paid call is, for the admin run page.
+CALL_KIND_LABELS = {
+    "first": "First answer per question",
+    "persona": "Persona answers",
+    "repeat": "Repeat samples",
+    "natural": "Unforced probes",
+    "nosearch": "No-search twins",
+    "shard": "Fan-out re-probes",
+    "capture": "Browser and SERP captures",
+    "extraction": "Untracked-rival extraction",
+}
+
+
 def cost_by_engine(session: Session, run: Run, results: list[Result]) -> dict:
     """Where a run's spend went, per engine (admin only: cost reveals the
     margin). Read from the `cost:<surface>` counters the worker books as it
@@ -334,12 +347,23 @@ def cost_by_engine(session: Session, run: Run, results: list[Result]) -> dict:
         for s in sorted(set(engine_cost) | set(answers),
                         key=lambda s: (-engine_cost.get(s, 0.0), s))
     ]
+    by_kind = [
+        {"kind": k, "label": CALL_KIND_LABELS.get(k, k),
+         "calls": int(counts.get(f"kind_n:{k}", 0) or 0), "cost_usd": round(c, 4),
+         "share_pct": round(100 * c / total, 1) if total else 0.0}
+        for k, c in sorted(
+            ((key.removeprefix("kind_cost:"), float(v)) for key, v in counts.items()
+             if key.startswith("kind_cost:")),
+            key=lambda kv: (-kv[1], kv[0]))
+    ]
     reprobe_total = round(sum(reprobe_cost.values()), 4)
     booked = sum(engine_cost.values()) + reprobe_total
     return {
         "source": source,
         "total_usd": round(total, 4),
         "engines": engines,
+        # What the money bought (runs from before the counters: empty).
+        "by_kind": by_kind,
         "reprobe": {
             "cost_usd": reprobe_total,
             "probes": int(counts.get("fanout_reprobed", 0) or 0),

@@ -168,6 +168,15 @@ def _add_cost(counts: dict, surface: str, cost: float, kind: str = "cost") -> No
     counts[key] = round(float(counts.get(key, 0.0)) + cost, 6)
 
 
+def _book_call(counts: dict, surface: str, kind: str, cost: float) -> None:
+    """Book one paid call: its cost against the engine (`cost:<surface>`) and
+    against the kind of call it was (`kind_cost:<kind>`, `kind_n:<kind>`), so
+    the run page can say what the money bought, not only which engine got it."""
+    _add_cost(counts, surface, cost)
+    _add_cost(counts, kind, cost, kind="kind_cost")
+    counts[f"kind_n:{kind}"] = int(counts.get(f"kind_n:{kind}", 0)) + 1
+
+
 # Adding a Mode A surface = one line here plus its adapter + cost function.
 A_ADAPTERS: dict[str, _AAdapter] = {
     "openai_api": _AAdapter(
@@ -380,6 +389,17 @@ _PersonaTuple = tuple[int | None, str, str, str]
 _QueryTuple = tuple[int | None, str, list[dict]]
 
 _GENERIC_SEGMENT = "generic"
+
+
+def _call_kind(wi: "_AWorkItem") -> str:
+    """What a Mode A call was for: the first answer to a question ("first"),
+    a persona's answer ("persona"), an extra sample of a generic cell
+    ("repeat"), or the variant's own name (natural, nosearch, shard)."""
+    if wi.variant != ResultVariant.search:
+        return str(wi.variant)
+    if wi.asked_text:
+        return "repeat"
+    return "first" if wi.persona_segment in ("", _GENERIC_SEGMENT) else "persona"
 
 
 def _persona_cell(persona: _PersonaTuple, overlay: str = "") -> _PersonaTuple:
@@ -646,13 +666,13 @@ def _persist_a_outcome(run_id: int, tenant_slug: str, index: int, item: dict[str
             result.error = item["error"]
             billed = float(item.get("cost") or 0.0)
             if billed:
-                _add_cost(counts, wi.surface, billed)
+                _book_call(counts, wi.surface, _call_kind(wi), billed)
                 counts["billed_failures"] = int(counts.get("billed_failures", 0)) + 1
                 run.cost_usd = round((run.cost_usd or 0.0) + billed, 6)
         else:
             outcome: openai_api.RetrievalOutcome = item["outcome"]
             counts["completed"] = int(counts.get("completed", 0)) + 1
-            _add_cost(counts, wi.surface, item["cost"])
+            _book_call(counts, wi.surface, _call_kind(wi), item["cost"])
             run.cost_usd = round((run.cost_usd or 0.0) + item["cost"], 6)
             result.latency_ms = outcome.latency_ms
             result.web_search_calls = outcome.parsed.web_search_calls
@@ -782,6 +802,26 @@ def _progress_publisher(run_id: int) -> Any:
     return publish
 
 
+def _serving_models(session: Session, tenant_id: int) -> dict[str, str]:
+    """The model each engine most recently reported serving for this tenant
+    (from its newest paid answer, never from a cloned twin)."""
+    out: dict[str, str] = {}
+    rows = session.exec(
+        select(Result.surface, Result.served_model)
+        .where(
+            Result.tenant_id == tenant_id,
+            Result.status == ResultStatus.ok,
+            Result.served_model != "",
+            Result.latency_ms > 0,  # cloned twins carry 0
+        )
+        .order_by(Result.id.desc())  # pyright: ignore[reportAttributeAccessIssue, reportOptionalMemberAccess]
+        .limit(500)
+    ).all()
+    for surface, served in rows:
+        out.setdefault(str(surface), served)
+    return out
+
+
 async def _run_mode_a(run_id: int) -> None:
     settings = get_settings()
 
@@ -842,9 +882,17 @@ async def _run_mode_a(run_id: int) -> None:
         # constant. Reuse a recent twin for the same (query, surface) when the
         # stored envelope was produced by the model this plan would use now —
         # a plan/model change invalidates automatically. TTL-bounded; 0 = off.
-        cached_twins: dict[tuple[str, str], tuple[str, str, Any, str]] = {}
+        # A twin whose serving model is known is kept until that model changes
+        # (the provider now reports a different one for this engine), with
+        # DIAGNOSIS_MAX_AGE_DAYS as the backstop for a provider that swaps a
+        # model without renaming it. A twin with no serving model on record
+        # (web UIs, rows from before it was stored) ages out on the plain TTL.
+        cached_twins: dict[tuple[str, str], tuple[str, str, Any, str, str]] = {}
         if personas and limits.diagnosis and settings.diagnosis_refresh_days > 0:
             cutoff = utcnow() - timedelta(days=settings.diagnosis_refresh_days)
+            max_age_cutoff = utcnow() - timedelta(
+                days=max(settings.diagnosis_max_age_days, settings.diagnosis_refresh_days))
+            serving_now = _serving_models(session, tenant.id)  # pyright: ignore[reportArgumentType]
             query_texts = {qtext for (_qid, qtext, _runs) in queries}
             candidates = session.exec(
                 select(Result)
@@ -861,7 +909,11 @@ async def _run_mode_a(run_id: int) -> None:
                 if key in cached_twins or r.query_text not in query_texts or not r.raw_uri:
                     continue
                 created = r.created_at if r.created_at.tzinfo else r.created_at.replace(tzinfo=UTC)
-                if created < cutoff:
+                current = serving_now.get(str(r.surface), "")
+                if r.served_model and current:
+                    if r.served_model != current or created < max_age_cutoff:
+                        continue  # the engine serves a different model now
+                elif created < cutoff:
                     continue
                 adapter = A_ADAPTERS.get(str(r.surface))
                 if adapter is None or not adapter.supports_nosearch:
@@ -879,7 +931,8 @@ async def _run_mode_a(run_id: int) -> None:
                     # Cloning with a fresh created_at would keep the twin
                     # perpetually "fresh", so it would be re-cloned every run and
                     # the TTL would never age it out.
-                    cached_twins[key] = (r.raw_uri, r.response_hash, created, expected)
+                    cached_twins[key] = (r.raw_uri, r.response_hash, created, expected,
+                                        r.served_model)
 
     # Only dispatch surfaces whose provider key is configured; an enabled
     # surface with no key is skipped with a clear reason, never a crash. If
@@ -980,7 +1033,8 @@ async def _run_mode_a(run_id: int) -> None:
     # Counters start from what the run already holds; the per-engine cost
     # counters and the resume count carry over, the rest is recomputed.
     counts = {k: v for k, v in prior_counts.items()
-              if k.startswith(("cost:", "reprobe_cost:")) or k == "resumed"}
+              if k.startswith(("cost:", "reprobe_cost:", "kind_cost:", "kind_n:"))
+              or k == "resumed"}
     counts.update({"planned": already + len(work), "completed": already, "failed": 0,
                    "withheld_by_cap": 0})
     if unconfigured:
@@ -1037,7 +1091,9 @@ async def _run_mode_a(run_id: int) -> None:
             qid_by_text = {qtext: qid for (qid, qtext, _runs) in queries}
             bpid0, bpname0, _bpprompt0, bpseg0 = baseline_twin
             cloned = 0
-            for (qtext, twin_surface), (uri, rhash, created_ts, twin_model) in cached_twins.items():
+            for (qtext, twin_surface), (
+                uri, rhash, created_ts, twin_model, twin_served
+            ) in cached_twins.items():
                 if twin_surface not in configured or (qtext, twin_surface) in have_twin:
                     continue
                 session.add(
@@ -1055,6 +1111,9 @@ async def _run_mode_a(run_id: int) -> None:
                         raw_uri=uri,
                         response_hash=rhash,
                         requested_model=twin_model,
+                        # Kept, so the next run can still tell whether the
+                        # engine has moved to another model since.
+                        served_model=twin_served,
                         latency_ms=0,
                         # Inherit the source capture's age so the TTL cutoff can
                         # eventually expire it (§audit worker-5).
@@ -1248,7 +1307,7 @@ async def _run_mode_b(run_id: int) -> None:
             counts["withheld_by_cap"] = counts.get("withheld_by_cap", 0) + (len(work) - index)
             break
         mode_b_cost += call_cost
-        _add_cost(counts, wi.surface, call_cost)
+        _book_call(counts, wi.surface, "capture", call_cost)
 
         adapter_module, model_label, rate_attr, timeout_attr = B_ADAPTERS[wi.surface]
         # Pace per surface: only wait out the remainder of THIS engine's
@@ -1294,6 +1353,7 @@ async def _run_mode_b(run_id: int) -> None:
                     call_cost += extra_cost
                     mode_b_cost += extra_cost
                     _add_cost(counts, wi.surface, extra_cost)
+                    _add_cost(counts, "capture", extra_cost, kind="kind_cost")
                 response_payload = {
                     "aio_summary": asdict(outcome.summary),
                     "aio_html": outcome.aio_html,
@@ -1660,6 +1720,8 @@ def _persist_reprobe_outcome(
         cost = float(item.get("cost") or 0.0)
         if cost:
             _add_cost(counts, wi.surface, cost, kind="reprobe_cost")
+            _add_cost(counts, "shard", cost, kind="kind_cost")
+            counts["kind_n:shard"] = int(counts.get("kind_n:shard", 0)) + 1
             counts["fanout_reprobe_cost_usd"] = round(
                 float(counts.get("fanout_reprobe_cost_usd", 0.0)) + cost, 6)
             # Probe spend accrues to the run, so the monthly cap sees it.
