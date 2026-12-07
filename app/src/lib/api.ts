@@ -169,6 +169,8 @@ export type CostByEngine = {
   source: "live" | "stored answers";
   total_usd: number;
   engines: { surface: string; label: string; answers: number; cost_usd: number; share_pct: number }[];
+  /** What the money bought; empty on runs from before it was recorded. */
+  by_kind?: { kind: string; label: string; calls: number; cost_usd: number; share_pct: number }[];
   reprobe: {
     cost_usd: number;
     probes: number;

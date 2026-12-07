@@ -174,6 +174,31 @@ export function RunDetailView({
               )}
             </tbody>
           </table>
+          {cost.by_kind && cost.by_kind.length > 0 && (
+            <>
+              <h2 className="mb-2 mt-5 text-sm font-medium">Cost by kind of call</h2>
+              <table className="bp-table w-full max-w-xl text-left">
+                <thead>
+                  <tr>
+                    <th>Kind</th>
+                    <th className="text-right">Calls</th>
+                    <th className="text-right">Cost</th>
+                    <th className="text-right">Share</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {cost.by_kind.map((k) => (
+                    <tr key={k.kind}>
+                      <td>{k.label}</td>
+                      <td className="text-right tabular-nums">{k.calls}</td>
+                      <td className="text-right tabular-nums">${k.cost_usd.toFixed(2)}</td>
+                      <td className="text-right tabular-nums">{k.share_pct}%</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </>
+          )}
         </div>
       )}
       <div className="card overflow-x-auto">

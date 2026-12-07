@@ -170,6 +170,10 @@ class Settings(BaseSettings):
     # reuse a recent twin for the same (query, surface, model) instead of
     # re-buying it every run. 0 disables the cache (always refresh).
     diagnosis_refresh_days: int = 30
+    # A twin whose serving model is on record is kept until the engine
+    # reports a different model, and at most this long (the backstop for a
+    # provider that changes a model without renaming it).
+    diagnosis_max_age_days: int = 90
 
     # Natural search-routing probe (§AEO-plan M2). OpenAI's search variant is
     # forced (to guarantee citations), so it can't reveal whether a prompt
