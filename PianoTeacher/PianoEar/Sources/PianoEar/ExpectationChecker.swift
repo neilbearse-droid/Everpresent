@@ -1,0 +1,197 @@
+import Foundation
+
+/// The checker's answer about one attempt at the expected notes.
+public struct Verdict: Sendable, Equatable {
+    /// What the lesson asked for.
+    public var expected: Set<Int>
+    /// Expected notes that were heard.
+    public var matched: Set<Int>
+    /// Expected notes that were not heard.
+    public var missing: Set<Int>
+    /// Notes that were clearly played but not expected. Deliberately
+    /// conservative: a false "wrong" is worse for a kid than a missed one.
+    public var wrong: Set<Int>
+    /// Best estimate of when the keys were struck (frame clock).
+    public var onsetTime: TimeInterval
+    /// When the verdict was reached (frame clock).
+    public var decidedAt: TimeInterval
+
+    /// Every expected note was heard together.
+    public var isCorrect: Bool { missing.isEmpty && !expected.isEmpty }
+}
+
+/// The heart of the app's listening: "did these specific notes just sound?"
+///
+/// Set the expected notes with `expect(_:)`, then feed every analysis frame
+/// to `process(_:)`. It returns a `Verdict`:
+/// - as soon as all expected notes have struck within the gather window
+///   (`isCorrect == true`; at most one per `expect` call), or
+/// - when a burst of playing ends without the expected notes, so the app can
+///   show what it heard (`isCorrect == false`).
+///
+/// Strikes from before the last `expect` call never count, so repeated
+/// notes each need their own fresh strike.
+public final class ExpectationChecker {
+    public let config: EarConfig
+    public let detector: StrikeDetector
+
+    public private(set) var expected: Set<Int> = []
+    private var satisfied = false
+
+    private var recent: [Strike] = []           // expected-note strikes this attempt
+    private var clusterStart: TimeInterval?
+    private var clusterMatched: Set<Int> = []
+    private var wrongCandidates: [Int: Int] = [:] // midi -> frames persisted
+    private var confirmedWrong: Set<Int> = []
+    private var onsetWatch: OnsetWatch?
+
+    private struct OnsetWatch {
+        var start: TimeInterval
+        var framesLeft: Int
+        var otherKeyStruck = false
+    }
+
+    /// Intervals (in semitones) at which the partials of a note fall on
+    /// other keys: octave, twelfth, two octaves, major 17th, 19th, minor 21st, three octaves.
+    static let harmonicIntervals: Set<Int> = [12, 19, 24, 28, 31, 34, 36]
+
+    public init(config: EarConfig = .default, noiseFloor: NoiseFloor? = nil) {
+        self.config = config
+        self.detector = StrikeDetector(config: config, noiseFloor: noiseFloor)
+    }
+
+    /// Starts a new attempt. Pass an empty set for a rest (nothing is judged).
+    public func expect(_ notes: Set<Int>) {
+        expected = notes
+        satisfied = false
+        recent.removeAll()
+        clusterStart = nil
+        clusterMatched.removeAll()
+        wrongCandidates.removeAll()
+        confirmedWrong.removeAll()
+        onsetWatch = nil
+    }
+
+    /// Runs the strike detector on a frame and judges it.
+    @discardableResult
+    public func process(_ frame: AnalysisFrame) -> Verdict? {
+        process(detector.process(frame))
+    }
+
+    /// Judges an already-detected frame (lets a future MIDI source, or a
+    /// view that also wants the strikes, share the detector).
+    @discardableResult
+    public func process(_ sf: StrikeFrame) -> Verdict? {
+        guard sf.isReady, !expected.isEmpty, !satisfied else { return nil }
+        let now = sf.time
+        let hop = config.hopSeconds
+
+        // 1. New strikes.
+        if sf.frame.isOnset, onsetWatch == nil {
+            onsetWatch = OnsetWatch(start: now, framesLeft: config.ringingOnsetWindowFrames)
+        }
+        for strike in sf.strikes {
+            if onsetWatch != nil, !expected.contains(strike.midi), !isHarmonicOfExpected(strike.midi) {
+                onsetWatch?.otherKeyStruck = true
+            }
+            if clusterStart == nil { clusterStart = now }
+            if expected.contains(strike.midi) {
+                recent.append(strike)
+                clusterMatched.insert(strike.midi)
+            } else if wrongCandidates[strike.midi] == nil, isWrongCandidate(strike, sf) {
+                wrongCandidates[strike.midi] = 0
+            }
+        }
+
+        // 2. A wrong note must stay loud for a few frames before it counts.
+        for (midi, frames) in wrongCandidates where !confirmedWrong.contains(midi) {
+            let k = Piano.index(midi)
+            let stillLoud = sf.sounding[k]
+                && sf.aboveFloorDB[k] >= Float(config.wrongPresenceDB)
+                && sf.frame.salienceDB[k] >= sf.loudestDB - Float(config.wrongRelativeToLoudestDB)
+                && !isExcusedAsHarmonic(midi, level: sf.frame.salienceDB[k], sf)
+            if stillLoud {
+                wrongCandidates[midi] = frames + 1
+                if frames + 1 >= config.wrongPersistFrames { confirmedWrong.insert(midi) }
+            } else {
+                wrongCandidates[midi] = nil
+            }
+        }
+
+        // 3. Chord gather: all expected notes within the window.
+        recent.removeAll { now - $0.time > config.gatherWindowSeconds }
+        let struck = Set(recent.map(\.midi))
+        if expected.isSubset(of: struck) {
+            let onset = (recent.map(\.time).min() ?? now) - config.onsetLatencyCompensationSeconds
+            let v = Verdict(expected: expected, matched: expected, missing: [], wrong: confirmedWrong,
+                            onsetTime: onset, decidedAt: now)
+            satisfied = true
+            return v
+        }
+
+        // 4. Re-strike of a key that is still ringing (see EarConfig.creditRingingOnOnset).
+        if var watch = onsetWatch {
+            watch.framesLeft -= 1
+            onsetWatch = watch
+            if watch.framesLeft <= 0 {
+                onsetWatch = nil
+                if config.creditRingingOnOnset, !watch.otherKeyStruck,
+                   expected.allSatisfy({ sf.isSounding($0) }) {
+                    satisfied = true
+                    return Verdict(expected: expected, matched: expected, missing: [], wrong: confirmedWrong,
+                                   onsetTime: watch.start - config.onsetLatencyCompensationSeconds, decidedAt: now)
+                }
+            }
+        }
+
+        // 5. A burst of playing ended without the expected notes.
+        if let start = clusterStart,
+           now - start >= config.gatherWindowSeconds + Double(config.wrongPersistFrames) * hop {
+            defer {
+                clusterStart = nil
+                clusterMatched.removeAll()
+                wrongCandidates.removeAll()
+                confirmedWrong.removeAll()
+            }
+            if !clusterMatched.isEmpty || !confirmedWrong.isEmpty {
+                let matched = clusterMatched.intersection(expected)
+                return Verdict(expected: expected, matched: matched, missing: expected.subtracting(matched),
+                               wrong: confirmedWrong, onsetTime: start - config.onsetLatencyCompensationSeconds,
+                               decidedAt: now)
+            }
+        }
+        return nil
+    }
+
+    /// True when `midi` could be a partial of an expected note, or of a lower
+    /// key that is really sounding. A lower key counts if its own fundamental
+    /// is really there, or if it is about as loud overall (a real parent note
+    /// contains this key's energy as a partial, so it is at least nearly as
+    /// loud). Bass keys can briefly look "sounding" from the smeared attack of
+    /// a higher note; those phantoms are much quieter.
+    private func isExcusedAsHarmonic(_ midi: Int, level: Float, _ sf: StrikeFrame) -> Bool {
+        for interval in Self.harmonicIntervals {
+            let lower = midi - interval
+            if expected.contains(lower) { return true }
+            guard lower >= config.lowestMIDI, sf.isSounding(lower) else { continue }
+            let li = Piano.index(lower)
+            if sf.frame.strictFundamental[li]
+                || sf.frame.salienceDB[li] >= level - Float(config.parentLoudnessMarginDB) { return true }
+        }
+        return false
+    }
+
+    private func isHarmonicOfExpected(_ midi: Int) -> Bool {
+        Self.harmonicIntervals.contains { expected.contains(midi - $0) }
+    }
+
+    /// The forgiving wrong-note rule: clearly loud, its own fundamental, and
+    /// not a harmonic of an expected note or of anything else sounding.
+    private func isWrongCandidate(_ strike: Strike, _ sf: StrikeFrame) -> Bool {
+        guard strike.strictFundamental,
+              strike.aboveFloorDB >= Float(config.wrongPresenceDB),
+              strike.levelDB >= sf.loudestDB - Float(config.wrongRelativeToLoudestDB)
+        else { return false }
+        return !isExcusedAsHarmonic(strike.midi, level: strike.levelDB, sf)
+    }
+}

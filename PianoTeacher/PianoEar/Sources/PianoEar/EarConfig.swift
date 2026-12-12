@@ -1,0 +1,174 @@
+import Foundation
+
+/// Every threshold and window length the listening engine uses, in one place.
+///
+/// Tune these against the scoring harness (`swift run -c release ear-harness`)
+/// and record the before/after numbers in the change. Decibel values are
+/// relative to a full-scale sine (0 dB = a sine of amplitude 1.0).
+public struct EarConfig: Sendable, Codable, Equatable {
+
+    // MARK: Framing
+
+    /// Time between analysis frames. 10 ms gives a verdict quickly.
+    public var hopSeconds: Double = 0.010
+    /// Analysis window for keys at or above `longWindowBelowMIDI`. Rounded to
+    /// the nearest power of two in samples (4096 at 48 kHz, about 85 ms).
+    public var shortWindowSeconds: Double = 0.085
+    /// Analysis window for bass keys, where adjacent semitones are only a few
+    /// hertz apart and a longer window is needed to tell them apart.
+    public var longWindowSeconds: Double = 0.170
+    /// Keys below this MIDI number are measured on the long window.
+    public var longWindowBelowMIDI: Int = 48
+    /// FFT length as a multiple of the window length. Zero padding makes the
+    /// peak-frequency interpolation more precise.
+    public var zeroPadFactor: Int = 2
+
+    // MARK: Supported range
+
+    /// Lowest key the engine will report (C2).
+    public var lowestMIDI: Int = 36
+    /// Highest key the engine will report (C7).
+    public var highestMIDI: Int = 96
+
+    // MARK: Per-key salience
+
+    /// Weight of harmonics 1, 2, 3... when summing a key's salience.
+    public var harmonicWeights: [Double] = [1.0, 0.8, 0.6, 0.45, 0.35, 0.25]
+    /// How far (in cents) a spectral peak may be from the key's fundamental
+    /// and still count as that key.
+    public var fundamentalToleranceCents: Double = 40
+    /// Tolerance for upper partials. Piano strings are slightly inharmonic,
+    /// so partials drift sharp; the expected drift is modelled below and this
+    /// is the slack around it.
+    public var partialToleranceCents: Double = 35
+    /// String inharmonicity coefficient B at middle C. Partial n of a string
+    /// sits at n * f0 * sqrt(1 + B n^2).
+    public var inharmonicityAtC4: Double = 0.00025
+    /// B grows roughly exponentially toward the treble: B(m) = B(C4) * e^(g (m - 60)).
+    public var inharmonicityGrowthPerSemitone: Double = 0.06
+    /// Partials above this frequency are ignored.
+    public var maxPartialHz: Double = 8000
+    /// Peaks quieter than this are not considered at all.
+    public var minimumPeakDB: Double = -130
+
+    /// A key's fundamental must reach at least this fraction of its strongest
+    /// partial (-20 dB) for the key to count as sounding on its own. This
+    /// stops a note lighting up the keys an octave or a twelfth below it.
+    public var fundamentalMinRatio: Double = 0.1
+    /// Bass fundamentals can be very weak on an upright. Below this key, a
+    /// key also counts as sounding if its 2nd and 3rd partials are both
+    /// present (the octave above has no 3rd partial of this key, the twelfth
+    /// above has no 2nd).
+    public var weakFundamentalBelowMIDI: Int = 52
+
+    // MARK: Onsets (spectral flux)
+
+    /// Flux is measured on bins between these frequencies.
+    public var fluxLowHz: Double = 30
+    public var fluxHighHz: Double = 6000
+    /// Log-magnitude floor used for flux, so silence does not create flux.
+    public var fluxFloorDB: Double = -90
+    /// The adaptive threshold is median(recent flux) * scale + offset.
+    public var fluxMedianFrames: Int = 40
+    public var fluxThresholdScale: Double = 2.0
+    public var fluxThresholdOffset: Double = 0.6
+    /// Minimum spacing between reported onsets.
+    public var onsetMinGapFrames: Int = 5
+
+    // MARK: Strike decisions
+
+    /// A key must be at least this far above its noise floor to count as sounding.
+    public var presenceDB: Double = 15
+    /// A strike needs the key's salience to have risen by this much compared
+    /// with the quietest it has been in the last `riseLookbackFrames`. A note
+    /// still ringing from earlier (or held by the pedal) does not rise, so it
+    /// is not a new strike.
+    public var riseDB: Double = 9
+    public var riseLookbackFrames: Int = 12
+    /// A smaller rise is enough when a broadband onset (spectral flux) was
+    /// seen in the last `onsetAssistFrames` frames. Re-striking a key that is
+    /// still ringing only adds a few dB, but it always makes a clear onset.
+    public var riseWithOnsetDB: Double = 4
+    public var onsetAssistFrames: Int = 4
+    /// Ignore keys this far below the loudest sounding key in the frame
+    /// (sympathetic resonance, leakage).
+    public var relativeToLoudestDB: Double = 18
+    /// A rise only becomes a strike if the key keeps sounding (and keeps
+    /// passing the own-note and loudness tests) for this many consecutive
+    /// frames, counting the first. The attack of any note briefly smears
+    /// energy over neighbouring keys for a frame or two; this filters that out.
+    public var strikeConfirmFrames: Int = 3
+    /// After a strike, the same key cannot strike again for this many frames.
+    public var refractoryFrames: Int = 10
+    /// When true, a key strike also needs a broadband spectral-flux onset
+    /// within `onsetGateFrames` frames. Guards against slow beating on long
+    /// ringing notes being read as new strikes.
+    public var requireGlobalOnset: Bool = false
+    public var onsetGateFrames: Int = 10
+
+    /// Octave and twelfth guard. If the key an octave (twelfth, two octaves)
+    /// below is sounding, this key's own fundamental must be at least this
+    /// multiple of that lower key's unshared partials (see
+    /// `StrikeDetector.isShadowed`), otherwise it is treated as the lower
+    /// note's harmonic.
+    public var octaveShadowRatio: Double = 1.1
+    public var twelfthShadowRatio: Double = 0.8
+    public var doubleOctaveShadowRatio: Double = 0.7
+    /// The ratios above are multiplied by this when the lower key is in the
+    /// bass (below `weakFundamentalBelowMIDI`), where 2nd partials are strong.
+    public var bassShadowRatioScale: Double = 2.0
+    /// A lower key can only shadow this one if its own fundamental is within
+    /// this many dB of its 2nd/3rd partials and of this key's fundamental.
+    public var shadowParentFundamentalDB: Double = 20
+
+    /// Re-strike attribution. Re-striking a key that is still ringing can add
+    /// almost nothing to its level (the new vibration can even partly cancel
+    /// the old), but it always makes a broadband onset. If an onset is seen,
+    /// no other key strikes within `ringingOnsetWindowFrames`, and every
+    /// expected key is sounding, the onset is credited to the expected keys.
+    public var creditRingingOnOnset: Bool = true
+    public var ringingOnsetWindowFrames: Int = 8
+
+    /// All notes of a chord must strike within this window.
+    public var gatherWindowSeconds: Double = 0.120
+
+    // MARK: Wrong notes (be forgiving)
+
+    /// A non-expected key is flagged only if it is this far above its floor...
+    public var wrongPresenceDB: Double = 24
+    /// ...is within this many dB of the loudest key...
+    public var wrongRelativeToLoudestDB: Double = 9
+    /// ...and stays that way (and unexplained as a harmonic) for this many
+    /// frames. Long enough for a bass note on the long window to show up and
+    /// claim its harmonics.
+    public var wrongPersistFrames: Int = 8
+    /// A lower sounding key whose fundamental is weak still excuses a
+    /// candidate as its harmonic if it is within this many dB of it.
+    public var parentLoudnessMarginDB: Double = 6
+
+    // MARK: Noise floor
+
+    /// With no calibration, the first frames after start are treated as
+    /// room silence and averaged into a floor.
+    public var autoFloorFrames: Int = 20
+    /// The floor is this percentile of each key's salience during silence...
+    public var floorPercentile: Double = 0.95
+    /// ...plus this margin.
+    public var floorMarginDB: Double = 3
+
+    // MARK: Timing
+
+    /// Subtracted from the frame time to estimate when the key was struck.
+    /// The window has to fill partly before a note is visible.
+    public var onsetLatencyCompensationSeconds: Double = 0.03
+
+    public init() {}
+
+    public static let `default` = EarConfig()
+
+    /// Inharmonicity coefficient for a key.
+    public func inharmonicity(_ midi: Int) -> Double {
+        let b = inharmonicityAtC4 * exp(inharmonicityGrowthPerSemitone * Double(midi - 60))
+        return min(max(b, 0.00005), 0.02)
+    }
+}
