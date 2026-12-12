@@ -18,6 +18,19 @@ enum MusicFont {
         case flat = 0xE260
         case natural = 0xE261
         case sharp = 0xE262
+        case restWhole = 0xE4E3
+        case restHalf = 0xE4E4
+        case restQuarter = 0xE4E5
+        case rest8th = 0xE4E6
+        case flag8thUp = 0xE240
+        case flag8thDown = 0xE241
+        case augmentationDot = 0xE1E7
+        case timeSig0 = 0xE080   // digits 0 to 9 follow in order
+
+        /// Time-signature digit glyph.
+        static func timeSigDigit(_ d: Int) -> Glyph {
+            Glyph(rawValue: 0xE080 + UInt16(max(0, min(9, d))))!
+        }
     }
 
     /// Call once at launch.
@@ -32,6 +45,8 @@ enum MusicFont {
     /// The glyph as a path with its origin at (0, 0) and y pointing down, plus
     /// its advance width. Nil if the font is not available.
     static func path(_ glyph: Glyph, staffSpace: CGFloat) -> (path: Path, width: CGFloat)? {
+        let key = GlyphKey(glyph: glyph.rawValue, size: staffSpace)
+        if let cached = cache.object(forKey: key) { return (cached.path, cached.width) }
         let font = CTFontCreateWithName(postScriptName as CFString, staffSpace * 4, nil)
         guard (CTFontCopyPostScriptName(font) as String) == postScriptName else { return nil }
         var character: UniChar = glyph.rawValue
@@ -41,6 +56,28 @@ enum MusicFont {
         var advance = CGSize.zero
         CTFontGetAdvancesForGlyphs(font, .horizontal, &glyphID, &advance, 1)
         let flipped = Path(cgPath).applying(CGAffineTransform(scaleX: 1, y: -1))
+        cache.setObject(CachedGlyph(path: flipped, width: advance.width), forKey: key)
         return (flipped, advance.width)
+    }
+
+    // Glyph paths are cached: a lesson score draws hundreds of them per frame
+    // while it scrolls. NSCache is thread-safe.
+    nonisolated(unsafe) private static let cache = NSCache<GlyphKey, CachedGlyph>()
+
+    private final class GlyphKey: NSObject {
+        let glyph: UInt16
+        let size: CGFloat
+        init(glyph: UInt16, size: CGFloat) { self.glyph = glyph; self.size = size }
+        override var hash: Int { glyph.hashValue ^ size.hashValue }
+        override func isEqual(_ object: Any?) -> Bool {
+            guard let other = object as? GlyphKey else { return false }
+            return other.glyph == glyph && other.size == size
+        }
+    }
+
+    private final class CachedGlyph {
+        let path: Path
+        let width: CGFloat
+        init(path: Path, width: CGFloat) { self.path = path; self.width = width }
     }
 }

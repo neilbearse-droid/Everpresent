@@ -5,8 +5,9 @@ shows a note, listens through its microphone, and says whether the right
 key was played. Built to the spec in Neil's build document; this folder is
 self-contained and has nothing to do with the Everpresent code around it.
 
-**Status: phase 1 (Ear, single notes) is built and ready for the first run on
-the real piano.** Phase 2 does not start until Neil has reviewed it.
+**Status: phases 1 (Ear, single notes) and 2 (Learn mode) are built and
+waiting for their first run on the real piano and iPad.** Phase 3 (intervals
+and chords) does not start until Neil has reviewed them.
 
 ## Layout
 
@@ -23,21 +24,30 @@ PianoTeacher/
       NoteInput.swift            NoteEvent, NoteInputSource protocol (MIDI later)
       Calibration.swift          noise floor, tuning estimate, level check
       NoiseFloor.swift, SampleRingBuffer.swift (lock-free), WAVFile.swift
+    Sources/PianoLessons/        lessons (no UIKit/SwiftUI)
+      Lesson.swift               lesson JSON format, validation, LessonLibrary
+      WaitMode.swift             Learn-mode flow: steps, verdicts, accuracy, stars
+      ScoreLayout.swift          where every note, rest, stem and finger goes
+      Lessons/*.json             the bundled lessons
     Sources/PianoSynth/          synthetic piano tones for tests
     Sources/EarScoring/          fixture runner + precision/recall report
     Sources/EarHarness/          `ear-harness` command line
     Tests/PianoEarTests/         unit tests (swift-testing)
     Tests/Fixtures/real/         real recordings from EarLab go here
+    tools/make_lessons.py        writes Lessons/*.json (beats always add up)
+    tools/render_scores.py       draws lesson layouts to HTML for checking
   PianoTeacherApp/
     PianoTeacher.xcodeproj       iPad app project (links ../PianoEar)
     PianoTeacher/
       App/                       app entry, home screen
       Audio/                     MicrophoneInput (AVAudioEngine tap), EarSession
-      Notation/                  Bravura glyphs, grand staff, on-screen keyboard
+      Notation/                  Bravura glyphs, ScoreView (scrolling lesson score),
+                                 grand staff, on-screen keyboard
+      Learn/                     lesson list (stars, unlocking) and LearnView
       Practice/                  Find the Note (phase 1 goal screen)
       Calibration/               set-up wizard: silence, A4, loud/soft
       EarLab/                    debug heat map + fixture recorder
-      Storage/                   SwiftData model for calibrations
+      Storage/                   SwiftData: calibrations, lesson results
       Resources/                 Bravura.otf + its SIL OFL licence
 ```
 
@@ -127,6 +137,54 @@ Known weak spots (as the spec predicted): the lowest bass (C2–D2) can still be
 heard as its octave or twelfth; semitone pairs below about C4 are hard to
 separate (phase 3 material).
 
+## Learn mode (phase 2)
+
+**Lessons** are JSON files in `PianoEar/Sources/PianoLessons/Lessons/`:
+
+```json
+{ "id": "03-five-finger-walk", "order": 3, "title": "Five-Finger Walk",
+  "summary": "Climb up to G and back down to C.", "tempo": 80,
+  "timeSignature": [4, 4], "keySignature": 0, "hands": "right",
+  "events": [ { "beat": 0, "duration": 1, "notes": [60], "hand": "right", "fingers": [1] }, ... ] }
+```
+
+`beat` counts quarter notes from the start, `notes` are MIDI numbers (empty =
+rest), `keySignature` is sharps (+) or flats (-). Durations the score can draw:
+4, 3, 2, 1.5, 1, 0.75 and 0.5 beats. A test checks every bundled lesson: valid,
+full bars, no overlaps, every note laid out.
+
+**The starter lessons**, all right hand unless noted. The songs are public
+domain tunes in our own simple arrangements.
+
+| # | Lesson | Teaches |
+|---|---|---|
+| 1 | Hello, Middle C | finding C4; quarter, half and whole notes |
+| 2 | C, D, E | fingers 1 to 3 |
+| 3 | Five-Finger Walk | C position, up and down |
+| 4 | Hot Cross Buns | eighth notes, repeated notes |
+| 5 | Left Hand Says Hello | bass clef, left-hand C position, a rest |
+| 6 | Ode to Joy | a real tune, dotted quarter + eighth |
+| 7 | Waltz in Three | 3/4 time, dotted half notes |
+
+![The seven lessons as the score renderer lays them out](docs/lesson-scores.png)
+
+**How Learn works:** the score shows the whole lesson and scrolls so the
+current note sits a third of the way across. The current note is blue,
+played notes turn green, and a wrong note turns the current one orange with
+"I heard F. Try E." (or just "Not quite" with helpers off). Notes struck
+together count as one step. A partly played chord with nothing wrong is not
+held against the kid. Stars: finishing earns 1, 75% of steps right first time
+earns 2, 90% earns 3. Each run is saved (stars, accuracy, wrong attempts,
+time). The next lesson unlocks when the previous one has any stars. A
+parent can unlock everything from the "Parent" menu in the lesson list.
+
+**Tested without a piano:** a synthetic kid plays every bundled lesson on the
+synthetic piano through the real analyser and checker. All 7 finish with 3
+stars and no false "wrong" flags. Hitting A4 instead of E4 is flagged once and
+the lesson carries on. (That test found a bug: a wrong note's attack could
+briefly look like a harmonic of a phantom bass key and never get flagged.
+Fixed in `ExpectationChecker`; the harness numbers did not change.)
+
 ## Neil: getting it onto the iPad
 
 1. On the Mac: open `PianoTeacherApp/PianoTeacher.xcodeproj` in Xcode 16 or later.
@@ -136,7 +194,9 @@ separate (phase 3 material).
    (The app code has not been compiled yet: it was written in a Linux container
    without the iOS SDK. Expect a few small compile fixes on first build; paste
    any errors back to Claude.)
-4. In the app: **Set Up the Piano** (30 seconds), then **Find the Note**.
+4. In the app: **Set Up the Piano** (30 seconds), then **Find the Note**,
+   then **Learn** > lesson 1. Hand the iPad to a kid and watch: can they get
+   through a lesson without help? Note anything confusing.
 5. Record fixtures: long-press the "Piano Teacher" title (or use the EarLab
    card in debug builds) > **Record fixtures**. Go through the prompts (about
    60, a few seconds each), press **Make zip to share**, AirDrop the zip to the
@@ -153,6 +213,14 @@ On the Mac you can also run the engine tests directly:
 - [x] Audio capture, EarLab, calibration, Find the Note screen
 - [ ] **On the real piano:** a note on the staff turns green when the right key is played
 - [ ] **Single-note bar on real fixtures:** 98% recall, under 1% false "wrong" flags
+
+## Phase 2 acceptance
+
+- [x] Score renderer: clefs, key and time signatures, whole to eighth notes and
+      rests, dots, accidentals, ledger lines, bar lines, finger numbers
+- [x] Lesson JSON format, 7 single-hand lessons, wait-mode flow, stars, saved results
+- [x] Every lesson completes end to end on the synthetic piano
+- [ ] **On the iPad:** a kid completes a lesson start to finish without help
 
 ## Notes for whoever works on this next
 

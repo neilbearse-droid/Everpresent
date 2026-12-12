@@ -1,0 +1,131 @@
+{
+ "id": "05-left-hand-hello",
+ "order": 5,
+ "title": "Left Hand Says Hello",
+ "summary": "Your left hand plays in the bass clef. Pinkie on C.",
+ "tempo": 80,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "left",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 1,
+   "notes": [
+    48
+   ],
+   "hand": "left",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 1.0,
+   "duration": 1,
+   "notes": [
+    50
+   ],
+   "hand": "left",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 1,
+   "notes": [
+    52
+   ],
+   "hand": "left",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 3.0,
+   "duration": 1,
+   "notes": [
+    53
+   ],
+   "hand": "left",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 2,
+   "notes": [
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 8.0,
+   "duration": 1,
+   "notes": [
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 9.0,
+   "duration": 1,
+   "notes": [
+    53
+   ],
+   "hand": "left",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 10.0,
+   "duration": 1,
+   "notes": [
+    52
+   ],
+   "hand": "left",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 11.0,
+   "duration": 1,
+   "notes": [
+    50
+   ],
+   "hand": "left",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 4,
+   "notes": [
+    48
+   ],
+   "hand": "left",
+   "fingers": [
+    5
+   ]
+  }
+ ]
+}

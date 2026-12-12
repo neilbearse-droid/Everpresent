@@ -8,6 +8,7 @@
 
 /* Begin PBXBuildFile section */
 		5A1000000000000000000010 /* PianoEar in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1000000000000000000011 /* PianoEar */; };
+		5A1000000000000000000013 /* PianoLessons in Frameworks */ = {isa = PBXBuildFile; productRef = 5A1000000000000000000014 /* PianoLessons */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -28,6 +29,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				5A1000000000000000000010 /* PianoEar in Frameworks */,
+				5A1000000000000000000013 /* PianoLessons in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -71,6 +73,7 @@
 			name = PianoTeacher;
 			packageProductDependencies = (
 				5A1000000000000000000011 /* PianoEar */,
+				5A1000000000000000000014 /* PianoLessons */,
 			);
 			productName = PianoTeacher;
 			productReference = 5A1000000000000000000002 /* PianoTeacher.app */;
@@ -278,6 +281,10 @@
 		5A1000000000000000000011 /* PianoEar */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = PianoEar;
+		};
+		5A1000000000000000000014 /* PianoLessons */ = {
+			isa = XCSwiftPackageProductDependency;
+			productName = PianoLessons;
 		};
 /* End XCSwiftPackageProductDependency section */
 	};

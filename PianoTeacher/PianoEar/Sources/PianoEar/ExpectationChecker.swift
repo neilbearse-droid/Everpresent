@@ -16,6 +16,16 @@ public struct Verdict: Sendable, Equatable {
     /// When the verdict was reached (frame clock).
     public var decidedAt: TimeInterval
 
+    public init(expected: Set<Int>, matched: Set<Int>, missing: Set<Int>, wrong: Set<Int>,
+                onsetTime: TimeInterval, decidedAt: TimeInterval) {
+        self.expected = expected
+        self.matched = matched
+        self.missing = missing
+        self.wrong = wrong
+        self.onsetTime = onsetTime
+        self.decidedAt = decidedAt
+    }
+
     /// Every expected note was heard together.
     public var isCorrect: Bool { missing.isEmpty && !expected.isEmpty }
 }
@@ -103,18 +113,24 @@ public final class ExpectationChecker {
             }
         }
 
-        // 2. A wrong note must stay loud for a few frames before it counts.
+        // 2. A wrong note must stay loud, and not look like a harmonic of
+        //    something else, for several frames in a row before it counts.
+        //    A frame where it looks like a harmonic restarts the count but
+        //    keeps the candidate: the attack of a real wrong note can briefly
+        //    smear into a phantom key below it (e.g. A4 lights D3 for a
+        //    frame or two), and that must not hide the wrong note for good.
         for (midi, frames) in wrongCandidates where !confirmedWrong.contains(midi) {
             let k = Piano.index(midi)
             let stillLoud = sf.sounding[k]
                 && sf.aboveFloorDB[k] >= Float(config.wrongPresenceDB)
                 && sf.frame.salienceDB[k] >= sf.loudestDB - Float(config.wrongRelativeToLoudestDB)
-                && !isExcusedAsHarmonic(midi, level: sf.frame.salienceDB[k], sf)
-            if stillLoud {
+            if !stillLoud {
+                wrongCandidates[midi] = nil
+            } else if isExcusedAsHarmonic(midi, level: sf.frame.salienceDB[k], sf) {
+                wrongCandidates[midi] = 0
+            } else {
                 wrongCandidates[midi] = frames + 1
                 if frames + 1 >= config.wrongPersistFrames { confirmedWrong.insert(midi) }
-            } else {
-                wrongCandidates[midi] = nil
             }
         }
 
@@ -185,13 +201,14 @@ public final class ExpectationChecker {
         Self.harmonicIntervals.contains { expected.contains(midi - $0) }
     }
 
-    /// The forgiving wrong-note rule: clearly loud, its own fundamental, and
-    /// not a harmonic of an expected note or of anything else sounding.
+    /// The forgiving wrong-note rule starts here: a strike that is clearly
+    /// loud and has its own fundamental becomes a candidate. Whether it is
+    /// just a harmonic of something else is judged frame by frame in step 2.
+    /// Octaves and twelfths of an expected note are never candidates.
     private func isWrongCandidate(_ strike: Strike, _ sf: StrikeFrame) -> Bool {
-        guard strike.strictFundamental,
-              strike.aboveFloorDB >= Float(config.wrongPresenceDB),
-              strike.levelDB >= sf.loudestDB - Float(config.wrongRelativeToLoudestDB)
-        else { return false }
-        return !isExcusedAsHarmonic(strike.midi, level: strike.levelDB, sf)
+        strike.strictFundamental
+            && strike.aboveFloorDB >= Float(config.wrongPresenceDB)
+            && strike.levelDB >= sf.loudestDB - Float(config.wrongRelativeToLoudestDB)
+            && !isHarmonicOfExpected(strike.midi)
     }
 }

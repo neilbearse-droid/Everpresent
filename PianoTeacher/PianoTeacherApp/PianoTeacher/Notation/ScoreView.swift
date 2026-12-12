@@ -1,0 +1,271 @@
+import PianoEar
+import PianoLessons
+import SwiftUI
+
+/// How one lesson event is coloured on the score.
+enum EventState: Hashable {
+    case upcoming, current, done, wrong
+
+    var shading: GraphicsContext.Shading {
+        switch self {
+        case .upcoming: .foreground
+        case .current: .color(.blue)
+        case .done: .color(.green)
+        case .wrong: .color(.orange)
+        }
+    }
+}
+
+/// A whole lesson on a grand staff, drawn from a `ScoreLayout`.
+///
+/// The clefs, key and time signature stay fixed at the left; the music
+/// slides along so the current note sits about a third of the way across.
+/// All positions come from `ScoreLayout` (in staff spaces and diatonic
+/// steps), so this view only converts units and draws glyphs.
+struct ScoreView: View {
+    let layout: ScoreLayout
+    /// Colour per event index; missing entries are `.upcoming`.
+    var states: [Int: EventState] = [:]
+    /// The event to keep in view.
+    var focusEvent: Int?
+
+    var body: some View {
+        GeometryReader { geo in
+            let space = Self.space(for: geo.size.height)
+            let visible = geo.size.width / space
+            let scroll = scrollOffset(visibleSpaces: visible)
+            ZStack(alignment: .topLeading) {
+                Canvas { context, size in
+                    let g = Geometry(space: space)
+                    g.drawStaffLines(in: &context, from: 0, to: size.width)
+                    drawMusic(g, in: &context)
+                }
+                .frame(width: max(layout.width * space, geo.size.width), height: geo.size.height)
+                .offset(x: -scroll * space)
+                .animation(.easeInOut(duration: 0.35), value: scroll)
+
+                Canvas { context, size in
+                    let g = Geometry(space: space)
+                    context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(uiColor: .systemBackground)))
+                    g.drawStaffLines(in: &context, from: 0, to: size.width)
+                    drawHeader(g, in: &context)
+                }
+                .frame(width: layout.headerWidth * space, height: geo.size.height)
+            }
+            .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
+            .clipped()
+        }
+        .accessibilityElement()
+        .accessibilityLabel("Music score")
+    }
+
+    /// The staff space that fits the height: the score is 22 spaces tall.
+    static func space(for height: CGFloat) -> CGFloat { min(height / 22, 26) }
+
+    /// How far (in staff spaces) the music is scrolled left.
+    private func scrollOffset(visibleSpaces: Double) -> Double {
+        guard layout.width > visibleSpaces, let focusEvent, let x = layout.eventX[focusEvent] else { return 0 }
+        let target = x - layout.headerWidth - (visibleSpaces - layout.headerWidth) / 3
+        return min(max(0, target), layout.width - visibleSpaces)
+    }
+
+    // MARK: - Drawing
+
+    private func drawHeader(_ g: Geometry, in context: inout GraphicsContext) {
+        // System line joining the staves at the very left.
+        var bar = Path()
+        bar.move(to: CGPoint(x: g.left, y: g.y(ScoreLayout.bottomStep(.treble) + 8, .treble)))
+        bar.addLine(to: CGPoint(x: g.left, y: g.y(ScoreLayout.bottomStep(.bass), .bass)))
+        context.stroke(bar, with: .foreground, lineWidth: g.lineWidth * 3)
+
+        // Clefs: the G clef's origin sits on the G4 line, the F clef's on F3.
+        let clefX = g.left + g.space * 0.8
+        g.glyph(.gClef, x: clefX, y: g.y(32, .treble), in: &context, fallback: "𝄞")
+        g.glyph(.fClef, x: clefX, y: g.y(24, .bass), in: &context, fallback: "𝄢")
+
+        for mark in layout.keySignature {
+            let glyph: MusicFont.Glyph = mark.accidental == .sharp ? .sharp : .flat
+            g.glyph(glyph, x: mark.x * g.space, y: g.y(mark.step, mark.staff), in: &context,
+                    fallback: mark.accidental == .sharp ? "♯" : "♭")
+        }
+
+        let ts = layout.timeSignature
+        for staff in [ScoreLayout.Staff.treble, .bass] {
+            let mid = ScoreLayout.middleStep(staff)
+            g.number(ts.top, centreX: ts.x * g.space, y: g.y(mid + 2, staff), in: &context)
+            g.number(ts.bottom, centreX: ts.x * g.space, y: g.y(mid - 2, staff), in: &context)
+        }
+    }
+
+    private func drawMusic(_ g: Geometry, in context: inout GraphicsContext) {
+        let s = g.space
+        let topY = g.y(ScoreLayout.bottomStep(.treble) + 8, .treble)
+        let bottomY = g.y(ScoreLayout.bottomStep(.bass), .bass)
+
+        // Bar lines run through both staves.
+        for x in layout.barlines {
+            var p = Path()
+            p.move(to: CGPoint(x: x * s, y: topY))
+            p.addLine(to: CGPoint(x: x * s, y: bottomY))
+            context.stroke(p, with: .foreground, lineWidth: g.lineWidth * 1.4)
+        }
+        // Final double bar: thin then thick.
+        let fx = layout.finalBarline * s
+        for (dx, w) in [(-s * 0.55, g.lineWidth * 1.4), (0, g.lineWidth * 5)] {
+            var p = Path()
+            p.move(to: CGPoint(x: fx + dx, y: topY))
+            p.addLine(to: CGPoint(x: fx + dx, y: bottomY))
+            context.stroke(p, with: .foreground, lineWidth: w)
+        }
+
+        // Soft highlight behind the current event.
+        if let focusEvent, let x = layout.eventX[focusEvent], states[focusEvent] != .done {
+            let rect = CGRect(x: x * s - s * 1.6, y: topY - s * 2.5, width: s * 3.2, height: bottomY - topY + s * 5)
+            let colour: Color = states[focusEvent] == .wrong ? .orange : .blue
+            context.fill(Path(roundedRect: rect, cornerRadius: s * 0.8), with: .color(colour.opacity(0.10)))
+        }
+
+        for rest in layout.rests {
+            let shading = (states[rest.eventIndex] ?? .upcoming).shading
+            let glyph: MusicFont.Glyph = switch rest.kind {
+            case .whole: .restWhole
+            case .half: .restHalf
+            case .quarter: .restQuarter
+            case .eighth: .rest8th
+            }
+            let y = g.y(rest.step, rest.staff)
+            if let p = MusicFont.path(glyph, staffSpace: s) {
+                context.fill(p.path.offsetBy(dx: rest.x * s - p.width / 2, dy: y), with: shading)
+                if rest.dotted { g.dot(x: rest.x * s + p.width / 2 + s * 0.4, y: g.y(rest.step + 1, rest.staff), shading: shading, in: &context) }
+            }
+        }
+
+        for head in layout.heads {
+            let shading = (states[head.eventIndex] ?? .upcoming).shading
+            let x = head.x * s
+            let y = g.y(head.step, head.staff)
+            let headGlyph: MusicFont.Glyph = switch head.kind {
+            case .whole: .noteheadWhole
+            case .half: .noteheadHalf
+            case .filled: .noteheadBlack
+            }
+            let headPath = MusicFont.path(headGlyph, staffSpace: s)
+            let headWidth = headPath?.width ?? s * 1.18
+
+            for ledger in head.ledgers {
+                var p = Path()
+                let ly = g.y(ledger, head.staff)
+                p.move(to: CGPoint(x: x - headWidth * 0.8, y: ly))
+                p.addLine(to: CGPoint(x: x + headWidth * 0.8, y: ly))
+                context.stroke(p, with: .foreground, lineWidth: max(1, s * 0.16))
+            }
+            if let headPath {
+                context.fill(headPath.path.offsetBy(dx: x - headWidth / 2, dy: y), with: shading)
+            } else {
+                let rect = CGRect(x: x - headWidth / 2, y: y - s / 2, width: headWidth, height: s)
+                if head.kind == .filled {
+                    context.fill(Path(ellipseIn: rect), with: shading)
+                } else {
+                    context.stroke(Path(ellipseIn: rect), with: shading, lineWidth: s * 0.2)
+                }
+            }
+            if let accidental = head.accidental {
+                let glyph: MusicFont.Glyph = switch accidental {
+                case .sharp: .sharp
+                case .flat: .flat
+                case .natural: .natural
+                }
+                if let p = MusicFont.path(glyph, staffSpace: s) {
+                    context.fill(p.path.offsetBy(dx: x - headWidth / 2 - p.width - s * 0.25, dy: y), with: shading)
+                }
+            }
+            if head.dotted {
+                // Dots sit in a space: a note on a line gets its dot just above.
+                let dotStep = head.step % 2 == 0 ? head.step + 1 : head.step
+                g.dot(x: x + headWidth / 2 + s * 0.45, y: g.y(dotStep, head.staff), shading: shading, in: &context)
+            }
+        }
+
+        for stem in layout.stems {
+            let shading = (states[stem.eventIndex] ?? .upcoming).shading
+            let x = stem.x * s
+            let from = g.y(stem.fromStep, stem.staff)
+            let to = g.y(stem.toStep, stem.staff)
+            var p = Path()
+            p.move(to: CGPoint(x: x, y: from))
+            p.addLine(to: CGPoint(x: x, y: to))
+            context.stroke(p, with: shading, lineWidth: max(1, s * 0.12))
+            if stem.flags > 0, let flag = MusicFont.path(stem.up ? .flag8thUp : .flag8thDown, staffSpace: s) {
+                context.fill(flag.path.offsetBy(dx: x - s * 0.06, dy: to), with: shading)
+            }
+        }
+
+        for finger in layout.fingers {
+            let state = states[finger.eventIndex] ?? .upcoming
+            let colour: Color = switch state {
+            case .upcoming: .secondary
+            case .current: .blue
+            case .done: .green
+            case .wrong: .orange
+            }
+            context.draw(Text("\(finger.number)").font(.system(size: s * 1.25, weight: .bold, design: .rounded)).foregroundStyle(colour),
+                         at: CGPoint(x: finger.x * s, y: g.y(finger.step, finger.staff)))
+        }
+    }
+
+    /// Converts layout units to points.
+    struct Geometry {
+        let space: CGFloat
+        var left: CGFloat { space * 0.4 }
+        var lineWidth: CGFloat { max(1, space * 0.1) }
+
+        // Treble top line 4 spaces down, 5 spaces between the staves.
+        var trebleBottomY: CGFloat { 8 * space }
+        var bassBottomY: CGFloat { trebleBottomY + 9 * space }
+
+        func y(_ step: Double, _ staff: ScoreLayout.Staff) -> CGFloat {
+            let bottomY = staff == .treble ? trebleBottomY : bassBottomY
+            return bottomY - CGFloat(step - Double(ScoreLayout.bottomStep(staff))) * space / 2
+        }
+        func y(_ step: Int, _ staff: ScoreLayout.Staff) -> CGFloat { y(Double(step), staff) }
+
+        func drawStaffLines(in context: inout GraphicsContext, from x0: CGFloat, to x1: CGFloat) {
+            for staff in [ScoreLayout.Staff.treble, .bass] {
+                for line in 0..<5 {
+                    let ly = y(ScoreLayout.bottomStep(staff) + 2 * line, staff)
+                    var p = Path()
+                    p.move(to: CGPoint(x: x0, y: ly))
+                    p.addLine(to: CGPoint(x: x1, y: ly))
+                    context.stroke(p, with: .foreground, lineWidth: lineWidth)
+                }
+            }
+        }
+
+        func glyph(_ glyph: MusicFont.Glyph, x: CGFloat, y: CGFloat, in context: inout GraphicsContext, fallback: String) {
+            if let p = MusicFont.path(glyph, staffSpace: space) {
+                context.fill(p.path.offsetBy(dx: x, dy: y), with: .foreground)
+            } else {
+                context.draw(Text(fallback).font(.system(size: space * 3)), at: CGPoint(x: x + space, y: y))
+            }
+        }
+
+        /// A time-signature number centred on `centreX`.
+        func number(_ n: Int, centreX: CGFloat, y: CGFloat, in context: inout GraphicsContext) {
+            let digits = String(n).compactMap { $0.wholeNumberValue }.compactMap { MusicFont.path(.timeSigDigit($0), staffSpace: space) }
+            guard !digits.isEmpty else {
+                context.draw(Text("\(n)").font(.system(size: space * 2.2, weight: .heavy, design: .serif)), at: CGPoint(x: centreX, y: y))
+                return
+            }
+            var x = centreX - digits.reduce(0) { $0 + $1.width } / 2
+            for d in digits {
+                context.fill(d.path.offsetBy(dx: x, dy: y), with: .foreground)
+                x += d.width
+            }
+        }
+
+        func dot(x: CGFloat, y: CGFloat, shading: GraphicsContext.Shading, in context: inout GraphicsContext) {
+            let r = space * 0.2
+            context.fill(Path(ellipseIn: CGRect(x: x - r, y: y - r, width: 2 * r, height: 2 * r)), with: shading)
+        }
+    }
+}

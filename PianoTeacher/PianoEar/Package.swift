@@ -9,6 +9,7 @@
 // Targets:
 //   PianoEar     the engine itself (the only thing the iPad app links)
 //   PianoSynth   synthetic piano tones for test fixtures
+//   PianoLessons lesson format, bundled lessons, wait mode, notation layout
 //   EarScoring   the fixture runner and precision/recall report
 //   ear-harness  command-line front end for EarScoring
 //
@@ -20,16 +21,19 @@ let package = Package(
     products: [
         .library(name: "PianoEar", targets: ["PianoEar"]),
         .library(name: "PianoSynth", targets: ["PianoSynth"]),
+        .library(name: "PianoLessons", targets: ["PianoLessons"]),
         .executable(name: "ear-harness", targets: ["EarHarness"]),
     ],
     targets: [
         .target(name: "PianoEar"),
         .target(name: "PianoSynth", dependencies: ["PianoEar"]),
+        // Lesson format, bundled lessons, wait-mode logic and notation layout.
+        .target(name: "PianoLessons", dependencies: ["PianoEar"], resources: [.copy("Lessons")]),
         .target(name: "EarScoring", dependencies: ["PianoEar", "PianoSynth"]),
         .executableTarget(name: "EarHarness", dependencies: ["EarScoring"]),
         .testTarget(
             name: "PianoEarTests",
-            dependencies: ["PianoEar", "PianoSynth", "EarScoring"]
+            dependencies: ["PianoEar", "PianoSynth", "EarScoring", "PianoLessons"]
         ),
     ]
 )

@@ -1,0 +1,289 @@
+import Foundation
+import PianoEar
+
+/// Where everything in a lesson goes on a grand staff.
+///
+/// Units: x in staff spaces from the left edge; vertical positions are
+/// diatonic steps (C4 = 28, each line or space is one step). The app turns
+/// these into points. Kept free of SwiftUI so it can be tested anywhere.
+///
+/// v1 vocabulary: treble and bass clefs, whole to eighth notes and rests,
+/// dots, sharps, flats, naturals, key and time signatures, ledger lines,
+/// bar lines and finger numbers. Eighths get flags (no beams yet); chords
+/// with seconds overlap their heads (not used in early lessons).
+public struct ScoreLayout: Sendable {
+    public enum Staff: Sendable { case treble, bass }
+
+    public enum Accidental: Sendable, Equatable { case sharp, flat, natural }
+
+    public enum HeadKind: Sendable { case whole, half, filled }
+
+    public enum RestKind: Sendable { case whole, half, quarter, eighth }
+
+    public struct Head: Sendable {
+        public var midi: Int
+        public var staff: Staff
+        public var step: Int
+        public var x: Double
+        public var kind: HeadKind
+        public var accidental: Accidental?
+        public var dotted: Bool
+        /// Ledger line steps needed for this head.
+        public var ledgers: [Int]
+        public var eventIndex: Int
+    }
+
+    public struct Stem: Sendable {
+        public var staff: Staff
+        public var x: Double
+        /// From the note end of the stem to its free end, in steps.
+        public var fromStep: Double
+        public var toStep: Double
+        public var up: Bool
+        public var flags: Int
+        public var eventIndex: Int
+    }
+
+    public struct Rest: Sendable {
+        public var staff: Staff
+        public var x: Double
+        public var kind: RestKind
+        /// Step of the glyph's reference point (SMuFL origin).
+        public var step: Int
+        public var dotted: Bool
+        public var eventIndex: Int
+    }
+
+    public struct Finger: Sendable {
+        public var staff: Staff
+        public var x: Double
+        public var step: Double
+        public var number: Int
+        public var eventIndex: Int
+        /// 0 = nearest the staff (chords stack their fingers).
+        public var row: Int = 0
+    }
+
+    public struct KeySignatureMark: Sendable {
+        public var staff: Staff
+        public var x: Double
+        public var step: Int
+        public var accidental: Accidental
+    }
+
+    public private(set) var heads: [Head] = []
+    public private(set) var stems: [Stem] = []
+    public private(set) var rests: [Rest] = []
+    public private(set) var fingers: [Finger] = []
+    public private(set) var barlines: [Double] = []
+    public private(set) var finalBarline: Double = 0
+    public private(set) var keySignature: [KeySignatureMark] = []
+    public private(set) var timeSignature: (top: Int, bottom: Int, x: Double)
+    /// Clefs, key and time signature sit left of this; notes scroll to its right.
+    public private(set) var headerWidth: Double = 0
+    public private(set) var width: Double = 0
+    /// x of each event (by index into `Lesson.events`).
+    public private(set) var eventX: [Int: Double] = [:]
+
+    // Staff geometry in steps.
+    public static let trebleBottom = 30   // E4
+    public static let bassBottom = 18     // G2
+    public static func bottomStep(_ staff: Staff) -> Int { staff == .treble ? trebleBottom : bassBottom }
+    public static func middleStep(_ staff: Staff) -> Int { bottomStep(staff) + 4 }
+
+    public init(lesson: Lesson) {
+        timeSignature = (lesson.timeSignature.first ?? 4, lesson.timeSignature.last ?? 4, 0)
+        layOut(lesson)
+    }
+
+    // MARK: - Spelling
+
+    /// Letter (C = 0 ... B = 6), octave and alteration (-1, 0, +1) for a key,
+    /// sharps or flats depending on the key signature.
+    public static func spell(_ midi: Int, preferFlats: Bool) -> (letter: Int, octave: Int, alter: Int) {
+        let pc = ((midi % 12) + 12) % 12
+        let sharp: [(Int, Int)] = [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (3, 0), (3, 1), (4, 0), (4, 1), (5, 0), (5, 1), (6, 0)]
+        let flat: [(Int, Int)] = [(0, 0), (1, -1), (1, 0), (2, -1), (2, 0), (3, 0), (4, -1), (4, 0), (5, -1), (5, 0), (6, -1), (6, 0)]
+        let (letter, alter) = (preferFlats ? flat : sharp)[pc]
+        return (letter, midi / 12 - 1, alter)
+    }
+
+    /// Letters altered by a key signature: positive = sharps, negative = flats.
+    public static func keyAlterations(_ fifths: Int) -> [Int: Int] {
+        let sharpOrder = [3, 0, 4, 1, 5, 2, 6]   // F C G D A E B
+        let flatOrder = [6, 2, 5, 1, 4, 0, 3]    // B E A D G C F
+        var out: [Int: Int] = [:]
+        if fifths > 0 { for l in sharpOrder.prefix(fifths) { out[l] = 1 } }
+        if fifths < 0 { for l in flatOrder.prefix(-fifths) { out[l] = -1 } }
+        return out
+    }
+
+    // MARK: - Layout
+
+    private mutating func layOut(_ lesson: Lesson) {
+        let preferFlats = lesson.keySignature < 0
+        let keyAlter = Self.keyAlterations(lesson.keySignature)
+
+        // Header: clef (about 3.5 spaces), key signature, time signature.
+        var x = 4.2
+        let sharpSteps = [38, 35, 39, 36, 33, 37, 34]   // treble F5 C5 G5 D5 A4 E5 B4
+        let flatSteps = [34, 37, 33, 36, 32, 35, 31]    // treble B4 E5 A4 D5 G4 C5 F4
+        let count = abs(lesson.keySignature)
+        for i in 0..<min(count, 7) {
+            let step = lesson.keySignature > 0 ? sharpSteps[i] : flatSteps[i]
+            let acc: Accidental = lesson.keySignature > 0 ? .sharp : .flat
+            keySignature.append(KeySignatureMark(staff: .treble, x: x, step: step, accidental: acc))
+            keySignature.append(KeySignatureMark(staff: .bass, x: x, step: step - 14, accidental: acc))
+            x += 1.0
+        }
+        if count > 0 { x += 0.6 }
+        timeSignature.x = x + 0.9
+        x += 2.6
+        headerWidth = x
+
+        // Horizontal positions: every onset beat and every bar line.
+        let barBeats = lesson.beatsPerBar
+        let end = lesson.lengthInBeats
+        var positions = Set(lesson.events.map(\.beat))
+        var b = barBeats
+        while b < end - 1e-9 { positions.insert(b); b += barBeats }
+        let sorted = positions.sorted()
+        let accidentalBeats = Set(lesson.events.enumerated().filter { needsAccidentalRoom($0.element, preferFlats: preferFlats, keyAlter: keyAlter) }.map(\.element.beat))
+
+        x += 1.2
+        var beatX: [Double: Double] = [:]
+        for (i, p) in sorted.enumerated() {
+            let isBar = p > 0 && abs((p / barBeats).rounded() - p / barBeats) < 1e-9
+            if isBar {
+                barlines.append(x)
+                x += 1.4
+            }
+            if accidentalBeats.contains(p) { x += 1.0 }
+            beatX[p] = x
+            let next = i + 1 < sorted.count ? sorted[i + 1] : end
+            let gap = max(0, next - p)
+            x += 1.4 + 2.2 * gap.squareRoot()
+        }
+        finalBarline = x
+        width = x + 1
+
+        // Notes, rests, stems.
+        var measureAlter: [Int: Int] = [:]   // diatonic step -> alteration in force this bar
+        var currentBar = -1
+        let order = lesson.events.indices.sorted { lesson.events[$0].beat < lesson.events[$1].beat }
+        for i in order {
+            let e = lesson.events[i]
+            let bar = Int((e.beat / barBeats + 1e-9).rounded(.down))
+            if bar != currentBar { measureAlter = [:]; currentBar = bar }
+            let ex = beatX[e.beat] ?? x
+            eventX[i] = ex
+            let staff: Staff = e.hand == .left ? .bass : (e.hand == .right ? .treble : ((e.notes.min() ?? 60) >= 60 ? .treble : .bass))
+            let (base, dotted) = Self.baseDuration(e.duration)
+
+            if e.isRest {
+                // A rest that fills the whole bar is always a whole rest,
+                // centred in the bar (in any time signature).
+                let fullBar = abs(e.duration - barBeats) < 1e-9
+                let kind: RestKind
+                if fullBar { kind = .whole } else {
+                    switch base {
+                    case 4: kind = .whole
+                    case 2: kind = .half
+                    case 1: kind = .quarter
+                    default: kind = .eighth
+                    }
+                }
+                let mid = Self.middleStep(staff)
+                let step = kind == .whole ? mid + 2 : mid
+                var rx = ex
+                if fullBar {
+                    let start = bar == 0 ? headerWidth + 1.2 : (barlines.indices.contains(bar - 1) ? barlines[bar - 1] : ex)
+                    let stop = barlines.indices.contains(bar) ? barlines[bar] : finalBarline
+                    rx = (start + stop) / 2
+                }
+                rests.append(Rest(staff: staff, x: rx, kind: kind, step: step, dotted: dotted && !fullBar, eventIndex: i))
+                continue
+            }
+
+            let headKind: HeadKind = base >= 4 ? .whole : (base >= 2 ? .half : .filled)
+            var steps: [Int] = []
+            for n in e.notes.sorted() {
+                let s = Self.spell(n, preferFlats: preferFlats)
+                let step = s.octave * 7 + s.letter
+                let inForce = measureAlter[step] ?? keyAlter[s.letter] ?? 0
+                var accidental: Accidental?
+                if s.alter != inForce {
+                    accidental = s.alter == 1 ? .sharp : (s.alter == -1 ? .flat : .natural)
+                    measureAlter[step] = s.alter
+                }
+                heads.append(Head(midi: n, staff: staff, step: step, x: ex, kind: headKind, accidental: accidental,
+                                  dotted: dotted, ledgers: Self.ledgers(step: step, staff: staff), eventIndex: i))
+                steps.append(step)
+            }
+
+            if headKind != .whole, let lo = steps.min(), let hi = steps.max() {
+                let mid = Self.middleStep(staff)
+                let up = Double(lo + hi) / 2 < Double(mid)
+                let length = 7.0
+                let flags = base == 0.5 ? 1 : 0
+                if up {
+                    // Stem reaches at least the middle line.
+                    let top = max(Double(hi) + length, Double(mid))
+                    stems.append(Stem(staff: staff, x: ex + 0.59, fromStep: Double(lo), toStep: top, up: true, flags: flags, eventIndex: i))
+                } else {
+                    let bottom = min(Double(lo) - length, Double(mid))
+                    stems.append(Stem(staff: staff, x: ex - 0.59, fromStep: Double(hi), toStep: bottom, up: false, flags: flags, eventIndex: i))
+                }
+            }
+
+            if let f = e.fingers, !f.isEmpty, let lo = steps.min(), let hi = steps.max() {
+                // Right hand above the staff, left hand below, clear of the
+                // notes and of any stem pointing that way. Rows are evened
+                // out across the whole lesson below.
+                let above = staff == .treble
+                let top = Self.bottomStep(staff) + 8
+                let stem = stems.last(where: { $0.eventIndex == i })
+                let highest = max(hi, top, Int((stem?.up == true ? stem!.toStep : 0).rounded(.up)) - 1)
+                let lowest = min(lo, Self.bottomStep(staff), Int((stem?.up == false ? stem!.toStep : 99).rounded(.down)) + 1)
+                for (k, number) in zip(f.indices, f) {
+                    let row = above ? f.count - 1 - k : k
+                    let base = above ? Double(highest + 4) : Double(lowest - 4)
+                    fingers.append(Finger(staff: staff, x: ex, step: base, number: number, eventIndex: i, row: row))
+                }
+            }
+        }
+
+        // One steady row of finger numbers per staff: as far out as the
+        // furthest note or stem needs, so the numbers do not bounce around.
+        let trebleRow = fingers.filter { $0.staff == .treble }.map(\.step).max()
+        let bassRow = fingers.filter { $0.staff == .bass }.map(\.step).min()
+        for k in fingers.indices {
+            if fingers[k].staff == .treble, let r = trebleRow { fingers[k].step = r + 3 * Double(fingers[k].row) }
+            if fingers[k].staff == .bass, let r = bassRow { fingers[k].step = r - 3 * Double(fingers[k].row) }
+        }
+    }
+
+    private func needsAccidentalRoom(_ e: LessonEvent, preferFlats: Bool, keyAlter: [Int: Int]) -> Bool {
+        e.notes.contains { n in
+            let s = Self.spell(n, preferFlats: preferFlats)
+            return s.alter != (keyAlter[s.letter] ?? 0) || s.alter != 0
+        }
+    }
+
+    /// Undotted value and whether it is dotted: 3 -> (2, true).
+    public static func baseDuration(_ d: Double) -> (Double, Bool) {
+        for base in [4.0, 2, 1, 0.5] {
+            if abs(d - base) < 1e-9 { return (base, false) }
+            if abs(d - base * 1.5) < 1e-9 { return (base, true) }
+        }
+        return (1, false)
+    }
+
+    /// Ledger lines between the staff and a note outside it.
+    public static func ledgers(step: Int, staff: Staff) -> [Int] {
+        let bottom = bottomStep(staff), top = bottom + 8
+        if step <= bottom - 2 { return Array(stride(from: bottom - 2, through: step, by: -2)) }
+        if step >= top + 2 { return Array(stride(from: top + 2, through: step, by: 2)) }
+        return []
+    }
+}

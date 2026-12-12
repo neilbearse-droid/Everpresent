@@ -1,7 +1,10 @@
+import PianoLessons
 import SwiftData
 import SwiftUI
 
 enum Route: Hashable {
+    case lessons
+    case learn(String)   // lesson id
     case findTheNote, calibration, earLab, fixtureRecorder
 }
 
@@ -25,6 +28,9 @@ struct HomeView: View {
                 }
 
                 HStack(spacing: 24) {
+                    HomeCard(title: "Learn", subtitle: "Lessons and songs, one note at a time", symbol: "music.note.list", color: .green) {
+                        path.append(.lessons)
+                    }
                     HomeCard(title: "Find the Note", subtitle: "A note appears. Play it!", symbol: "music.note", color: .blue) {
                         path.append(.findTheNote)
                     }
@@ -42,6 +48,18 @@ struct HomeView: View {
             .padding(40)
             .navigationDestination(for: Route.self) { route in
                 switch route {
+                case .lessons: LessonListView(path: $path)
+                case .learn(let id):
+                    if let lesson = LessonLibrary.all.first(where: { $0.id == id }) {
+                        LearnView(lesson: lesson) { nextID in
+                            // Swap this lesson for the next one in the stack.
+                            path.removeLast()
+                            path.append(.learn(nextID))
+                        }
+                        .id(id)
+                    } else {
+                        ContentUnavailableView("Lesson not found", systemImage: "questionmark.folder")
+                    }
                 case .findTheNote: FindTheNoteView()
                 case .calibration: CalibrationView()
                 case .earLab: EarLabView(path: $path)

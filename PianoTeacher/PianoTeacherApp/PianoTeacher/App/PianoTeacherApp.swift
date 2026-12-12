@@ -14,6 +14,6 @@ struct PianoTeacherApp: App {
             HomeView()
                 .environment(ear)
         }
-        .modelContainer(for: PianoSetup.self)
+        .modelContainer(for: [PianoSetup.self, LessonResult.self])
     }
 }

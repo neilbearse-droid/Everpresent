@@ -33,7 +33,6 @@ public enum Scorer {
         let analyzer = SpectralAnalyzer(sampleRate: trial.audio.sampleRate, config: config, tuning: trial.tuning)
         let checker = ExpectationChecker(config: config)
         let samples = trial.audio.samples
-        let rate = trial.audio.sampleRate
         let chunk = 256   // feed in small buffers, as the audio tap does
 
         var stepIndex = -1
