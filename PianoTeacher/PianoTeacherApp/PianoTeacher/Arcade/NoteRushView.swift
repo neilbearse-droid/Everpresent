@@ -19,7 +19,7 @@ struct NoteRushView: View {
 
     @State private var phase: Phase = .ready
     @State private var rush = NoteRush(pool: [60, 62, 64, 65, 67], seed: 1)
-    @State private var pool = ArcadeNotes.Pool(notes: [60, 62, 64, 65, 67], name: "", usesBass: false)
+    @State private var pool = ArcadeNotes.pool(finishedLessons: [])
     @State private var preferFlat = false
     @State private var endsAt = Date()
     @State private var remaining = NoteRush.seconds
