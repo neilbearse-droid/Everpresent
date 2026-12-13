@@ -343,6 +343,54 @@ The harness numbers are unchanged.
 - [x] Full starter curriculum (30 lessons)
 - [ ] **On the iPad:** Play mode timing feels fair after the timing check
 
+## Pip, the listening teacher
+
+The main way to learn is now a path of lessons with Pip, an original
+songbird drawn in SwiftUI (`Teacher/Pip.swift`). Home opens on a big
+"Continue with Pip" card. The old Learn and Play screens are still there
+as "Practise slowly" and "Play in time" in each lesson's popover, and in
+the Practice Room.
+
+- **Path** (`Teacher/PathView.swift`): six units of five lessons
+  (`Course.units`), on a winding trail. Done lessons turn gold (a crown
+  for three stars), the next one pulses with Pip beside it, and later ones
+  are locked until the one before has stars. The sidebar shows today's XP
+  against a daily goal of 50, and the streak.
+- **A lesson** (`Teacher/TeacherView.swift`) is 5 to 7 challenges from
+  `Teacher.challenges(for:)`:
+  1. Find it: play the first note or chord.
+  2. Listen and copy: Pip plays two bars through the speaker while the keys
+     and notes light up, then listens while the kid plays them back.
+  3. Name the note: tap the right letter (no piano).
+  4. Listen and copy the next bit.
+  5. Ear training: Pip plays one of two or three glowing keys without
+     saying which; the kid plays the one they heard.
+  6. One more phrase on longer pieces.
+  7. Read and play: the whole piece from the music.
+- **Gentle retries.** No hearts. A wrong note means "try again" (with what
+  Pip heard if note names are on); after two misses Pip lights the key.
+  "Hear it again" replays the demo; "Show me" plays and lights the next
+  note. XP per challenge: 10 first try, 2 less per miss (never below 4), 3
+  after "Show me". Plus 10 for finishing and 5 for a perfect lesson.
+- **Demos and the microphone.** The audio session is now `.playAndRecord`
+  (speaker output). While Pip plays, `EarSession.demo` tells the checker
+  to expect nothing and drops every verdict, then waits a quarter of a
+  second for the room to quieten before listening. The voice
+  (`DemoVoice`) is tuned to the piano's measured A4, so the demo matches
+  the real piano.
+- **Tests** (`TeacherTests`): every lesson gives a varied run; phrases
+  cover the whole piece; the ear hears Pip's voice as exactly the notes
+  meant (so the demo is in tune); a synthetic kid copies every phrase of
+  every lesson; and in ear training the wrong glowing key is flagged while
+  the right one is accepted.
+
+### Pip acceptance (Neil)
+
+- [ ] Pip's demo is clear from the music stand and not too loud.
+- [ ] The ear never marks Pip's own playing (watch for a "Nice!" before the kid plays).
+- [ ] A kid can finish lesson 1 with Pip without help.
+- [ ] Ear training feels fair (the glowing keys are easy to tell apart).
+
 ## Notes for whoever works on this next
 
 - After changing a public struct in PianoEar (for example adding a field to
