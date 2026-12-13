@@ -263,6 +263,86 @@ On the Mac you can also run the engine tests directly:
 - [x] Hands-together lessons complete in wait mode on the synthetic piano
 - [ ] **On the iPad:** the interval and triad bars on real recordings
 
+## Play mode and progress (phase 4)
+
+**Play mode** (Lessons → Play): after one bar of count-in, the music
+scrolls past a blue hit line at 50, 75 or 100% of the lesson's tempo. Each
+step is judged when it is played: *on time* within 75 ms of its beat,
+*early* or *late* within 150 ms, otherwise *missed*. A note played more
+than 150 ms early isn't counted, so the kid can play it again on the beat.
+Wrong notes are flagged on the keyboard but never stop the music. The score
+gives 1 point for on time and 0.7 for early or late. Stars: 50% earns one,
+75% two, 90% three. The metronome is visual only (beat dots), so the iPad
+stays silent.
+The timing logic is `PlayModeSession` in `PianoLessons`, pure and tested.
+
+**Timing Check** (home screen): the kid plays middle C on 8 beats. The
+median gap between beat and heard onset is saved and taken off every
+Play-mode note (`LatencyEstimator`). Default 30 ms.
+
+**Players:** up to six local profiles (name and colour, no passwords),
+picked on the home screen. Stars, results and practice time belong to the
+current player. Results from before profiles existed count for everyone.
+
+**Practice time and streaks:** every listening screen logs the time it was
+open, at most 30 minutes per visit (`PracticeLog`). A day with at least a
+minute counts toward the streak. If today has no practice yet, the streak
+still counts up to yesterday, so it doesn't look broken first thing in the
+morning (`PracticeStats`).
+
+**Grown-ups** (press and hold the grey card): for each kid, the streak,
+minutes this week and over 4 weeks, lessons finished, stars, a 28-day
+minutes chart, and the last thing played. Settings there: unlock all
+lessons, helpers on or off, and the timing offset.
+
+**Free Play:** names each note it hears and lights it on a 5-octave
+keyboard.
+
+**The full curriculum, 30 lessons:**
+
+| # | Lesson | # | Lesson |
+|---|---|---|---|
+| 14 | Find Every C | 23 | Meet B Flat (key of F) |
+| 15 | Steps and Skips | 24 | Fourths and Fifths |
+| 16 | Left Hand Walk | 25 | Left Hand Fifths |
+| 17 | Mary Had a Little Lamb | 26 | Right Hand Chords |
+| 18 | Au Clair de la Lune | 27 | Au Clair, Hands Together |
+| 19 | Frère Jacques | 28 | Jingle Bells (chorus) |
+| 20 | Middle C Position | 29 | Minuet in G |
+| 21 | G Position | 30 | Minuet in G, Hands Together |
+| 22 | Meet F Sharp (key of G) | | |
+
+All are public-domain tunes in our own simple arrangements.
+
+**Tested on the synthetic piano:**
+- All 30 lessons finish in Learn mode with 3 stars, with no false "wrong"
+  flags. The both-hands lessons also finish with the left hand 0.25 s early.
+- In Play mode, steady playing earns 3 stars on four lessons.
+- Dragging 110 ms behind is judged late, not missed.
+- Skipped notes are missed, and exactly those.
+- Half speed works.
+- The tap-along finds the ear's own delay.
+
+**Ear fixes found by the new tests:**
+- A key still ringing from the step before can't "strike" in the first
+  0.1 s of a new step (`ringingRestrikeGuardSeconds`). Without this, the
+  attack of a new E lifted a fading D next to it, and the D counted for the
+  next step.
+- The ringing re-strike rule needs a fresh onset that starts after the step
+  began.
+
+The harness numbers are unchanged.
+
+## Phase 4 acceptance
+
+- [x] Play mode: scrolling, hit line, judging (on time, early, late,
+      missed, within 150 ms), 50/75/100% speed, visual metronome only
+- [x] Timing check (tap-along latency)
+- [x] Profiles, stars per player, unlocking, parent override
+- [x] Daily streak and minutes per day; parent screen with 4 weeks
+- [x] Full starter curriculum (30 lessons)
+- [ ] **On the iPad:** Play mode timing feels fair after the timing check
+
 ## Notes for whoever works on this next
 
 - After changing a public struct in PianoEar (for example adding a field to

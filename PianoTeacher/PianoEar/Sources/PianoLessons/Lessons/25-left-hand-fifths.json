@@ -1,0 +1,119 @@
+{
+ "id": "25-left-hand-fifths",
+ "order": 25,
+ "title": "Left Hand Fifths",
+ "summary": "Pinkie and thumb together make a strong bass.",
+ "tempo": 72,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "left",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 1,
+   "notes": [
+    48,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    1
+   ]
+  },
+  {
+   "beat": 1.0,
+   "duration": 1,
+   "notes": [
+    48,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    1
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [
+    48,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    1
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 2,
+   "notes": [
+    50,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    4,
+    1
+   ]
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [
+    48,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    1
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 2,
+   "notes": [
+    48,
+    52
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    3
+   ]
+  },
+  {
+   "beat": 10.0,
+   "duration": 2,
+   "notes": [
+    48,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    1
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 4,
+   "notes": [
+    48,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    1
+   ]
+  }
+ ]
+}

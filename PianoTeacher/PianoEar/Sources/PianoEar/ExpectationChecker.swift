@@ -60,6 +60,10 @@ public final class ExpectationChecker {
     private var lastStrikeTime = [TimeInterval](repeating: -.infinity, count: Piano.keyCount)
     /// Recent frames' sounding keys, oldest first (about the last 0.3 s).
     private var soundingHistory: [(time: TimeInterval, sounding: [Bool])] = []
+    /// Time of the last frame seen when `expect` was called.
+    private var expectedSince: TimeInterval = -.infinity
+    /// Expected keys already sounding when `expect` was called.
+    private var ringingAtExpect: Set<Int> = []
 
     private struct OnsetWatch {
         var start: TimeInterval
@@ -86,6 +90,10 @@ public final class ExpectationChecker {
         detector.expectedKeys = notes
         detector.shadowRelaxedKeys = notes.filter { m in [12, 19, 24].contains { notes.contains(m - $0) } }
         satisfied = false
+        expectedSince = previous?.time ?? -.infinity
+        // "Ringing" = sounding in any of the last few frames: a fading
+        // note can drop out of `sounding` for a frame or two.
+        ringingAtExpect = notes.filter { m in soundingHistory.contains { $0.sounding[Piano.index(m)] } }
         recent.removeAll()
         clusterStart = nil
         clusterMatched.removeAll()
@@ -119,8 +127,10 @@ public final class ExpectationChecker {
 
         // 1. New strikes. An onset opens a "ringing re-strike" watch when
         //    some expected keys were already sounding just before it (see
-        //    step 4).
-        if sf.frame.isOnset, onsetWatch == nil, let before {
+        //    step 4). Only a fresh onset counts: one that starts after this
+        //    attempt began. The tail of the onset that finished the last
+        //    step must not credit a note still ringing from before it.
+        if sf.frame.isOnset, onsetWatch == nil, let before, !before.frame.isOnset, before.time >= expectedSince {
             var ringing: [Int: Float] = [:]
             for m in expected where before.isSounding(m) { ringing[m] = before.frame.salienceDB[Piano.index(m)] }
             if !ringing.isEmpty {
@@ -137,6 +147,7 @@ public final class ExpectationChecker {
             }
             if clusterStart == nil { clusterStart = now }
             if expected.contains(strike.midi) {
+                if ringingAtExpect.contains(strike.midi), strike.time - expectedSince < config.ringingRestrikeGuardSeconds { continue }
                 recent.append(strike)
                 clusterMatched.insert(strike.midi)
             } else if wrongCandidates[strike.midi] == nil, isWrongCandidate(strike, sf) {

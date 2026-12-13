@@ -150,6 +150,11 @@ public struct EarConfig: Sendable, Codable, Equatable {
     /// least this much level after the onset.
     public var ringingRestrikeRiseDB: Double = 1.5
 
+    /// A key still ringing when a new step starts cannot be struck again
+    /// by a real hand this soon. A "strike" of it in this window is the
+    /// attack of the previous step's note leaking into its neighbour.
+    public var ringingRestrikeGuardSeconds: Double = 0.1
+
     /// All notes of a chord must strike within this window.
     public var gatherWindowSeconds: Double = 0.120
     /// An expected note that is still held keeps counting toward its chord

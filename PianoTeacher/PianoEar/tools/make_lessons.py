@@ -120,6 +120,138 @@ L.append(multi('13-twinkle-together', 13, 'Twinkle, Twinkle', 'A traditional tun
     part('left', [('C3',w,5), ('F3',h,2),('E3',h,3), ('D3',h,4),('C3',h,5), ('G3',h,1),('C3',h,5)]),
 ], 'both', tempo=90))
 
+# ---- Phase 4: the rest of the starter curriculum (14-30) -------------------
+# Every note name from C2 to C7, with sharps (F#4) and flats (Bb4).
+_PC = {'C':0,'D':2,'E':4,'F':5,'G':7,'A':9,'B':11}
+for _oct in range(2, 8):
+    for _l, _v in _PC.items():
+        _m = 12 * (_oct + 1) + _v
+        N[f'{_l}{_oct}'] = _m
+        N[f'{_l}#{_oct}'] = _m + 1
+        N[f'{_l}b{_oct}'] = _m - 1
+
+def keyed(lesson, key):
+    lesson['keySignature'] = key
+    return lesson
+
+RH_G = {'G4':1,'A4':2,'B4':3,'C5':4,'D5':5}
+RH_F = {'F4':1,'G4':2,'A4':3,'Bb4':4,'C5':5}
+RH_FS = {'F#4':1,'G4':2,'A4':3,'B4':4}
+LH_MID = {'C4':1,'B3':2,'A3':3,'G3':4,'F3':5}
+def f(fingers, name): return fingers.get(name)
+def rh(seq, fingers=RH_FINGER):
+    return part('right', [(n, d, f(fingers, n)) if n != 'R' and f(fingers, n) else (n, d) for n, d in seq])
+def lh(seq, fingers=LH_FINGER):
+    return part('left', [(n, d, f(fingers, n)) if n != 'R' and f(fingers, n) else (n, d) for n, d in seq])
+
+# 14. Find every C: the C just left of the two black keys, in three places.
+L.append(multi('14-find-every-c', 14, 'Find Every C', 'C sits just left of the two black keys. Find three of them.', [
+    rh([('C4',w), ('R',w), ('C5',w), ('C4',h),('R',h), ('C5',w)]),
+    lh([('R',w), ('C3',w), ('R',w), ('R',h),('C3',h), ('R',w)]),
+], 'both'))
+
+# 15. Steps (next key) and skips (one key missed out).
+L.append(lesson('15-steps-and-skips', 15, 'Steps and Skips', 'A step goes to the next key; a skip jumps over one.',
+    [('C4',q),('D4',q),('E4',q),('C4',q), ('E4',q),('F4',q),('G4',h),
+     ('G4',q),('E4',q),('F4',q),('D4',q), ('E4',q),('D4',q),('C4',h)], 'right', fingers=RH_FINGER))
+
+# 16. The left hand walks the whole C position.
+L.append(lesson('16-left-hand-walk', 16, 'Left Hand Walk', 'All five left-hand fingers, up and back.',
+    [('C3',q),('D3',q),('E3',q),('F3',q), ('G3',q),('F3',q),('E3',q),('D3',q),
+     ('C3',q),('E3',q),('G3',q),('E3',q), ('C3',w)], 'left', fingers=LH_FINGER))
+
+# 17. Mary Had a Little Lamb (traditional; Lowell Mason's 1830s tune).
+L.append(lesson('17-mary-had-a-little-lamb', 17, 'Mary Had a Little Lamb', 'A traditional song with lots of repeated notes.',
+    [('E4',q),('D4',q),('C4',q),('D4',q), ('E4',q),('E4',q),('E4',h), ('D4',q),('D4',q),('D4',h), ('E4',q),('G4',q),('G4',h),
+     ('E4',q),('D4',q),('C4',q),('D4',q), ('E4',q),('E4',q),('E4',q),('E4',q), ('D4',q),('D4',q),('E4',q),('D4',q), ('C4',w)],
+    'right', tempo=100, fingers=RH_FINGER))
+
+AU_CLAIR = [('C4',q),('C4',q),('C4',q),('D4',q), ('E4',h),('D4',h), ('C4',q),('E4',q),('D4',q),('D4',q), ('C4',w)] * 2
+
+# 18. Au clair de la lune (traditional French).
+L.append(lesson('18-au-clair-de-la-lune', 18, 'Au Clair de la Lune', 'A gentle French song from the 1700s.',
+    AU_CLAIR, 'right', tempo=90, fingers=RH_FINGER))
+
+# 19. Frère Jacques (traditional). The low G of "ding, dang, dong" goes
+#     to the left hand.
+FJ = [('C4',q),('D4',q),('E4',q),('C4',q)] * 2 + [('E4',q),('F4',q),('G4',h)] * 2 \
+   + [('G4',e),('A4',e),('G4',e),('F4',e),('E4',q),('C4',q)] * 2 + [('C4',q),('R',q),('C4',h)] * 2
+L.append(multi('19-frere-jacques', 19, 'Frère Jacques', 'A round. Your left hand helps with "ding, dang, dong".', [
+    rh(FJ),
+    lh([('R',w)] * 6 + [('R',q),('G3',q),('R',h)] * 2, {'G3':1}),
+], 'both', tempo=90))
+
+# 20. Middle C position: both thumbs share middle C.
+L.append(multi('20-middle-c-position', 20, 'Middle C Position', 'Both thumbs on middle C. The hands take turns.', [
+    rh([('C4',q),('D4',q),('E4',q),('F4',q), ('G4',w), ('R',w), ('R',w), ('E4',q),('D4',q),('C4',h), ('R',w), ('R',h),('C4',h)]),
+    lh([('R',w), ('R',w), ('C4',q),('B3',q),('A3',q),('G3',q), ('F3',w), ('R',w), ('C4',q),('B3',q),('C4',h), ('G3',h),('R',h)], LH_MID),
+], 'both'))
+
+# 21. G position: the right hand moves up to G.
+L.append(lesson('21-g-position', 21, 'G Position', 'Move your right thumb up to the G above middle C.',
+    [('G4',q),('A4',q),('B4',q),('C5',q), ('D5',w), ('D5',q),('C5',q),('B4',q),('A4',q), ('G4',w),
+     ('G4',q),('B4',q),('D5',q),('B4',q), ('G4',w)], 'right', fingers=RH_G))
+
+# 22. F sharp: the key of G has one sharp.
+L.append(keyed(lesson('22-meet-f-sharp', 22, 'Meet F Sharp', 'The sharp at the start means every F is F sharp, the black key.',
+    [('G4',q),('A4',q),('B4',q),('G4',q), ('F#4',q),('G4',q),('A4',h), ('B4',q),('A4',q),('G4',q),('F#4',q), ('G4',w)],
+    'right', fingers=RH_FS), 1))
+
+# 23. B flat: the key of F has one flat.
+L.append(keyed(lesson('23-meet-b-flat', 23, 'Meet B Flat', 'The flat at the start means every B is B flat, the black key.',
+    [('F4',q),('G4',q),('A4',q),('Bb4',q), ('C5',w), ('C5',q),('Bb4',q),('A4',q),('G4',q), ('F4',w),
+     ('A4',q),('Bb4',q),('C5',q),('A4',q), ('F4',w)], 'right', fingers=RH_F), -1))
+
+# 24. Wider intervals in the right hand.
+L.append(multi('24-fourths-and-fifths', 24, 'Fourths and Fifths', 'Bigger gaps: thumb with finger 4, then thumb with pinkie.', [
+    part('right', [(['C4','E4'],h,[1,3]), (['C4','F4'],h,[1,4]), (['C4','G4'],w,[1,5]),
+                   (['D4','G4'],h,[2,5]), (['E4','G4'],h,[3,5]), (['C4','G4'],w,[1,5]),
+                   (['C4','F4'],h,[1,4]), (['D4','F4'],h,[2,4]), (['C4','G4'],w,[1,5])]),
+], 'right', tempo=72))
+
+# 25. Fifths in the left hand: a solid bass.
+L.append(multi('25-left-hand-fifths', 25, 'Left Hand Fifths', 'Pinkie and thumb together make a strong bass.', [
+    part('left', [(['C3','G3'],q,[5,1]), (['C3','G3'],q,[5,1]), (['C3','G3'],h,[5,1]),
+                  (['D3','G3'],h,[4,1]), (['C3','G3'],h,[5,1]),
+                  (['C3','E3'],h,[5,3]), (['C3','G3'],h,[5,1]), (['C3','G3'],w,[5,1])]),
+], 'left', tempo=72))
+
+# 26. Three chords in the right hand.
+L.append(multi('26-right-hand-chords', 26, 'Right Hand Chords', 'C, F and G chords. Only one or two fingers move each time.', [
+    part('right', [(['C4','E4','G4'],w,[1,3,5]), (['C4','F4','A4'],w,[1,4,5]), (['B3','D4','G4'],w,[1,2,5]), (['C4','E4','G4'],w,[1,3,5]),
+                   (['C4','E4','G4'],h,[1,3,5]), (['C4','F4','A4'],h,[1,4,5]), (['B3','D4','G4'],h,[1,2,5]), (['C4','E4','G4'],h,[1,3,5])]),
+], 'right', tempo=72))
+
+# 27. Au clair de la lune with a left hand. (No C3 under a C4: an octave
+#     struck by both hands at once is the ear's weakest case.)
+AU_LH = [(['E3','G3'],w,[3,1]), ('C3',w,5), (['E3','G3'],h,[3,1]), (['B2','G3'],h,[5,1]), (['E3','G3'],w,[3,1])] * 2
+L.append(multi('27-au-clair-together', 27, 'Au Clair, Hands Together', 'The French song again, with the left hand underneath.', [
+    rh(AU_CLAIR), part('left', AU_LH),
+], 'both', tempo=80))
+
+# 28. Jingle Bells (James Lord Pierpont, 1857), the chorus.
+L.append(multi('28-jingle-bells', 28, 'Jingle Bells', 'The chorus, with a left hand that keeps the beat.', [
+    rh([('E4',q),('E4',q),('E4',h), ('E4',q),('E4',q),('E4',h), ('E4',q),('G4',q),('C4',q),('D4',q), ('E4',w),
+        ('F4',q),('F4',q),('F4',q),('F4',q), ('F4',q),('E4',q),('E4',q),('E4',e),('E4',e), ('E4',q),('D4',q),('D4',q),('E4',q), ('D4',h),('G4',h)]),
+    part('left', [('C3',w,5), ('C3',w,5), ('C3',h,5),('G2',h), ('C3',w,5), (['C3','A3'],w,[5,2]), ('C3',w,5), ('G2',w), ('G2',h),('B2',h)]),
+], 'both', tempo=100))
+
+# 29. Minuet in G (attributed to Christian Petzold, c. 1725), first phrase,
+#     our simplified arrangement.
+MINUET = [('D5',q,5),('G4',e,1),('A4',e,2),('B4',e,3),('C5',e,4), ('D5',q,5),('G4',q,1),('G4',q,1),
+          ('E5',q,5),('C5',e,1),('D5',e,2),('E5',e,3),('F#5',e,4), ('G5',q,5),('G4',q,1),('G4',q,1),
+          ('C5',q,4),('D5',e,5),('C5',e,4),('B4',e,3),('A4',e,2), ('B4',q,3),('C5',e,4),('B4',e,3),('A4',e,2),('G4',e,1),
+          ('F#4',q,1),('G4',e,2),('A4',e,3),('B4',e,4),('G4',e,2), ('A4',dh,3)]
+L.append(keyed(multi('29-minuet-in-g', 29, 'Minuet in G', 'A real piece from the 1700s, right hand. Count in three.', [
+    part('right', MINUET),
+], 'right', tempo=80, ts=(3,4)), 1))
+
+# 30. Minuet in G, hands together.
+L.append(keyed(multi('30-minuet-together', 30, 'Minuet in G, Hands Together', 'The minuet with a left hand of long notes. Well done for getting here!', [
+    part('right', MINUET),
+    part('left', [(['G3','B3'],dh,[5,3]), ('B3',dh,3), ('A3',dh,4), ('B3',dh,3), ('A3',dh,4), ('G3',dh,5), ('D3',dh,5), (['D3','F#3'],dh,[5,3])]),
+], 'both', tempo=72, ts=(3,4)), 1))
+
 os.makedirs(OUT, exist_ok=True)
 for l in L:
     with open(os.path.join(OUT, l['id'] + '.json'), 'w') as f:

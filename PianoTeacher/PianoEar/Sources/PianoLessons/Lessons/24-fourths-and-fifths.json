@@ -1,0 +1,132 @@
+{
+ "id": "24-fourths-and-fifths",
+ "order": 24,
+ "title": "Fourths and Fifths",
+ "summary": "Bigger gaps: thumb with finger 4, then thumb with pinkie.",
+ "tempo": 72,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 2,
+   "notes": [
+    60,
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    3
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [
+    60,
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    4
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 4,
+   "notes": [
+    60,
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    5
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 2,
+   "notes": [
+    62,
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    2,
+    5
+   ]
+  },
+  {
+   "beat": 10.0,
+   "duration": 2,
+   "notes": [
+    64,
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    3,
+    5
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 4,
+   "notes": [
+    60,
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    5
+   ]
+  },
+  {
+   "beat": 16.0,
+   "duration": 2,
+   "notes": [
+    60,
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    4
+   ]
+  },
+  {
+   "beat": 18.0,
+   "duration": 2,
+   "notes": [
+    62,
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    2,
+    4
+   ]
+  },
+  {
+   "beat": 20.0,
+   "duration": 4,
+   "notes": [
+    60,
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    5
+   ]
+  }
+ ]
+}

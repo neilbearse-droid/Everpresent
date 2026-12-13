@@ -1,0 +1,261 @@
+{
+ "id": "20-middle-c-position",
+ "order": 20,
+ "title": "Middle C Position",
+ "summary": "Both thumbs on middle C. The hands take turns.",
+ "tempo": 80,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "both",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 0.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 1.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 3.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 4.0,
+   "duration": 4,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "left",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 9.0,
+   "duration": 1,
+   "notes": [
+    59
+   ],
+   "hand": "left",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 10.0,
+   "duration": 1,
+   "notes": [
+    57
+   ],
+   "hand": "left",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 11.0,
+   "duration": 1,
+   "notes": [
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 4,
+   "notes": [
+    53
+   ],
+   "hand": "left",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 16.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 16.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 17.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 18.0,
+   "duration": 2,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 20.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "left",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 20.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 21.0,
+   "duration": 1,
+   "notes": [
+    59
+   ],
+   "hand": "left",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 22.0,
+   "duration": 2,
+   "notes": [
+    60
+   ],
+   "hand": "left",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 24.0,
+   "duration": 2,
+   "notes": [
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 24.0,
+   "duration": 2,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 26.0,
+   "duration": 2,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 26.0,
+   "duration": 2,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  }
+ ]
+}

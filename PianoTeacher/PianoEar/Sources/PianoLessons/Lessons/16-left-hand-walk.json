@@ -1,0 +1,158 @@
+{
+ "id": "16-left-hand-walk",
+ "order": 16,
+ "title": "Left Hand Walk",
+ "summary": "All five left-hand fingers, up and back.",
+ "tempo": 80,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "left",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 1,
+   "notes": [
+    48
+   ],
+   "hand": "left",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 1.0,
+   "duration": 1,
+   "notes": [
+    50
+   ],
+   "hand": "left",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 1,
+   "notes": [
+    52
+   ],
+   "hand": "left",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 3.0,
+   "duration": 1,
+   "notes": [
+    53
+   ],
+   "hand": "left",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 1,
+   "notes": [
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 5.0,
+   "duration": 1,
+   "notes": [
+    53
+   ],
+   "hand": "left",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 6.0,
+   "duration": 1,
+   "notes": [
+    52
+   ],
+   "hand": "left",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 7.0,
+   "duration": 1,
+   "notes": [
+    50
+   ],
+   "hand": "left",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 1,
+   "notes": [
+    48
+   ],
+   "hand": "left",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 9.0,
+   "duration": 1,
+   "notes": [
+    52
+   ],
+   "hand": "left",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 10.0,
+   "duration": 1,
+   "notes": [
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 11.0,
+   "duration": 1,
+   "notes": [
+    52
+   ],
+   "hand": "left",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 4,
+   "notes": [
+    48
+   ],
+   "hand": "left",
+   "fingers": [
+    5
+   ]
+  }
+ ]
+}

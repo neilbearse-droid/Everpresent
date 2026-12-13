@@ -1,0 +1,111 @@
+{
+ "id": "14-find-every-c",
+ "order": 14,
+ "title": "Find Every C",
+ "summary": "C sits just left of the two black keys. Find three of them.",
+ "tempo": 80,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "both",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 0.0,
+   "duration": 4,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 4,
+   "notes": [
+    48
+   ],
+   "hand": "left",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 8.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 8.0,
+   "duration": 4,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 12.0,
+   "duration": 2,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 12.0,
+   "duration": 2,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 16.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 16.0,
+   "duration": 4,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  }
+ ]
+}

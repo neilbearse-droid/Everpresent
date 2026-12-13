@@ -40,7 +40,9 @@ struct LessonPlaythroughTests {
             for ei in step.eventIndexes {
                 let e = lesson.events[ei]
                 let early = e.hand == .left ? leftHandEarly : 0
-                let release = time(atBeat: e.beat + e.duration) - 0.06
+                // An early hand also lets go early: a key has to come up
+                // before the same hand can strike it again.
+                let release = time(atBeat: e.beat + e.duration) - early - 0.06
                 for m in e.notes {
                     notes.append(SynthNote(midi: m, start: stepTime[i] - early, velocity: e.hand == .left ? 0.35 : 0.4, release: release))
                 }
