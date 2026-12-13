@@ -52,6 +52,12 @@ public enum Course {
     public static func unit(containing lessonID: String) -> CourseUnit? {
         units.first { $0.lessonIDs.contains(lessonID) }
     }
+
+    /// The last lesson of each unit is its boss song: a bigger piece that
+    /// pays a bonus and guards the unit's treasure chest.
+    public static func isBoss(_ lessonID: String) -> Bool {
+        units.contains { $0.lessonIDs.last == lessonID }
+    }
 }
 
 // MARK: - Challenges
@@ -446,6 +452,8 @@ public enum XP {
     public static let lessonBonus = 10
     /// No mistakes at all.
     public static let perfectBonus = 5
+    /// Beating a unit's boss song.
+    public static let bossBonus = 25
     /// The default daily goal.
     public static let dailyGoal = 50
 
@@ -526,7 +534,10 @@ public struct TeacherRun: Sendable {
         return xp
     }
 
-    public var totalXP: Int { XP.total(perChallenge: xpEarned, mistakes: mistakes, usedHelp: usedHelp) }
+    public var totalXP: Int {
+        XP.total(perChallenge: xpEarned, mistakes: mistakes, usedHelp: usedHelp)
+            + (Course.isBoss(lesson.id) && isFinished ? XP.bossBonus : 0)
+    }
     public var stars: Int { XP.stars(cleanChallenges: cleanChallenges, of: challenges.count) }
     public var accuracy: Double { challenges.isEmpty ? 1 : Double(cleanChallenges) / Double(challenges.count) }
 }

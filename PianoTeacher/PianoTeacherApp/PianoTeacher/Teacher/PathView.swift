@@ -37,6 +37,9 @@ struct PathView: View {
     @AppStorage("dailyXPGoal") private var goal = XP.dailyGoal
     @State private var selected: String?
     @State private var showCloset = false
+    @State private var showTrophies = false
+    @State private var claimBurst = 0
+    @Query(sort: \Profile.createdAt) private var profiles: [Profile]
     @Environment(\.modelContext) private var modelContext
 
     private let lessons = LessonLibrary.all
@@ -46,8 +49,12 @@ struct PathView: View {
         let progress = LessonProgress.byLesson(mine)
         let next = nextLessonID(progress)
         HStack(alignment: .top, spacing: 28) {
-            sidebar(mine: mine, next: next)
-                .frame(width: 330)
+            ScrollView {
+                sidebar(mine: mine, next: next)
+                    .padding(.bottom, 30)
+            }
+            .scrollIndicators(.hidden)
+            .frame(width: 340)
 
             ScrollViewReader { proxy in
                 ScrollView {
@@ -70,6 +77,8 @@ struct PathView: View {
         .padding(.horizontal, 28)
         .screenBackground(player.tint)
         .sheet(isPresented: $showCloset) { ClosetView() }
+        .sheet(isPresented: $showTrophies) { TrophyRoomView(earned: earnedBadges(mine)) }
+        .overlay { ConfettiBurst(trigger: claimBurst).allowsHitTesting(false) }
         .navigationTitle("Your Path")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -81,9 +90,10 @@ struct PathView: View {
         let byDay = PracticeStats.secondsByDay(logs.filter { player.owns($0.profileID) }.map { (date: $0.date, seconds: $0.seconds) })
         let streak = PracticeStats.streak(byDay)
         let nextLesson = lessons.first { $0.id == next }
-        return VStack(spacing: 22) {
+        let records = mine.map(\.record)
+        return VStack(spacing: 18) {
             VStack(spacing: 4) {
-                Pip(mood: xp >= goal ? .cheering : .idle, size: 150)
+                Pip(mood: xp >= goal ? .cheering : .idle, size: 130)
                     .onTapGesture { showCloset = true }
                 Text(xp >= goal ? "Goal smashed! 🎉" : greeting(xp: xp))
                     .font(.title3.bold())
@@ -109,6 +119,16 @@ struct PathView: View {
             .padding(20)
             .glassPanel(cornerRadius: 28)
 
+            LevelCard(level: PlayerLevel(xp: Game.totalXP(records)),
+                      badges: earnedBadges(mine).count) { showTrophies = true }
+
+            QuestsCard(records: records, claimed: Set(mine.map(\.lessonID)),
+                       claim: claim, claimAll: claimAllBonus)
+
+            if profiles.count >= 2 {
+                FamilyCupCard(profiles: profiles, results: results, currentID: player.currentID)
+            }
+
             Button {
                 showCloset = true
             } label: {
@@ -133,6 +153,29 @@ struct PathView: View {
             }
             Spacer()
         }
+    }
+
+    private func earnedBadges(_ mine: [LessonResult]) -> Set<String> {
+        let streak = Game.streak(logs, owner: player.owns)
+        return Set(Achievements.earned(AchievementFacts(records: mine.map(\.record), streak: streak)).map(\.id))
+    }
+
+    /// Claim a finished quest's XP (stored like a chest, as its own result).
+    private func claim(_ q: Quest) {
+        insertReward(id: q.claimID(on: Date()), xp: q.reward)
+    }
+
+    private func claimAllBonus() {
+        insertReward(id: Game.allDoneID(on: Date()), xp: DailyQuests.allDoneBonus)
+    }
+
+    private func insertReward(id: String, xp: Int) {
+        let mine = results.filter { player.owns($0.profileID) }
+        guard !mine.contains(where: { $0.lessonID == id }) else { return }
+        modelContext.insert(LessonResult(lessonID: id, playedAt: Date(), stars: 0, accuracy: 1, wrongAttempts: 0,
+                                         seconds: 0, profileID: player.currentID, mode: "quest", xp: xp))
+        try? modelContext.save()
+        claimBurst += 1
     }
 
     private func greeting(xp: Int) -> String {
@@ -245,10 +288,18 @@ private struct PathNode: View {
     @State private var pulse = false
 
     var body: some View {
-        let size: CGFloat = state == .current ? 104 : 88
+        let boss = Course.isBoss(lesson.id)
+        let size: CGFloat = (state == .current ? 104 : 88) + (boss ? 18 : 0)
         VStack(spacing: 8) {
+            if boss && state != .current {
+                Label("BOSS SONG", systemImage: "crown.fill")
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(state == .locked ? Color.secondary : Color.yellow)
+                    .padding(.horizontal, 12).padding(.vertical, 6)
+                    .glassCapsule(tint: state == .locked ? nil : .purple.opacity(0.4))
+            }
             if state == .current {
-                Text("START")
+                Text(Course.isBoss(lesson.id) ? "BOSS SONG" : "START")
                     .font(.headline.weight(.heavy))
                     .foregroundStyle(unit.color)
                     .padding(.horizontal, 16).padding(.vertical, 8)
@@ -318,8 +369,8 @@ private struct PathNode: View {
         switch state {
         case .locked: "lock.fill"
         case .done: stars == 3 ? "crown.fill" : "checkmark"
-        case .current: "music.note"
-        case .open: "star.fill"
+        case .current: Course.isBoss(lesson.id) ? "crown.fill" : "music.note"
+        case .open: Course.isBoss(lesson.id) ? "crown.fill" : "star.fill"
         }
     }
 

@@ -26,6 +26,14 @@ struct LessonIntro: View {
                             .font(.headline.weight(.heavy))
                             .foregroundStyle(colour)
                     }
+                    if Course.isBoss(lesson.id) {
+                        Label("BOSS SONG · +\(XP.bossBonus) XP · opens the unit chest", systemImage: "crown.fill")
+                            .font(.headline.weight(.heavy))
+                            .foregroundStyle(.yellow)
+                            .padding(.horizontal, 14).padding(.vertical, 8)
+                            .glassCapsule(tint: .purple.opacity(0.5))
+                            .symbolEffect(.bounce, options: .repeating.speed(0.5))
+                    }
                     Text(lesson.title)
                         .font(.display(64))
                         .fixedSize(horizontal: false, vertical: true)

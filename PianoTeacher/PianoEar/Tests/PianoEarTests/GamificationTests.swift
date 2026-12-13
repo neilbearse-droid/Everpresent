@@ -1,0 +1,92 @@
+import Foundation
+import Testing
+@testable import PianoLessons
+
+struct GamificationTests {
+    let day = Date(timeIntervalSince1970: 1_765_800_000) // a fixed afternoon
+
+    @Test func levelsClimbAndGetHarder() {
+        #expect(PlayerLevel(xp: 0).level == 1)
+        #expect(PlayerLevel(xp: 59).level == 1)
+        #expect(PlayerLevel(xp: 60).level == 2)
+        #expect(PlayerLevel(xp: 60).into == 0)
+        #expect(PlayerLevel.cost(of: 5) > PlayerLevel.cost(of: 1))
+        #expect(PlayerLevel.levelsGained(from: 50, to: 160) == [2, 3])
+        #expect(PlayerLevel.levelsGained(from: 70, to: 80).isEmpty)
+        // A lesson is ~60-90 XP: the first levels come in the first lessons.
+        #expect(PlayerLevel(xp: 90).level == 2)
+        #expect(PlayerLevel(xp: 5000).title == "Maestro" || PlayerLevel(xp: 5000).level < 28)
+    }
+
+    @Test func questsAreStableVariedAndCompletable() {
+        let q = DailyQuests.quests(on: day)
+        #expect(q.count == 3)
+        #expect(Set(q.map(\.kind)).count == 3)
+        #expect(DailyQuests.quests(on: day) == q)
+        // Different days give different sets at least sometimes.
+        let week = (0..<7).map { DailyQuests.quests(on: day.addingTimeInterval(Double($0) * 86400)).map(\.id) }
+        #expect(Set(week.map { $0.joined() }).count > 2)
+
+        let lesson = PlayRecord(lessonID: "01-middle-c", date: day, stars: 3, accuracy: 1, xp: 85,
+                                mode: "teach", bestCombo: 6, earFirstTry: 2, greatRhythms: 1,
+                                duets: 1, spotDrills: 1, seconds: 700)
+        for quest in DailyQuests.pool where quest.target <= 2 || quest.kind == .xp || quest.kind == .combo || quest.kind == .minutes {
+            let today = quest.kind == .lessons ? [lesson, lesson] : [lesson]
+            if quest.kind == .threeStars && quest.target > 1 { continue }
+            #expect(quest.isDone(today: today, everBefore: []), "\(quest.title)")
+        }
+        let chest = PlayRecord(lessonID: "chest-unit-1", date: day, xp: 500, mode: "chest")
+        #expect(!Quest(kind: .xp, target: 40, reward: 1).isDone(today: [chest], everBefore: []))
+        #expect(!Quest(kind: .newLesson, target: 1, reward: 1).isDone(today: [lesson], everBefore: [lesson]))
+        #expect(Quest(kind: .xp, target: 40, reward: 1).claimID(on: day).hasPrefix("quest-2025"))
+    }
+
+    @Test func achievementsUnlockFromHistory() {
+        let empty = AchievementFacts(records: [], streak: 0)
+        #expect(Achievements.earned(empty).isEmpty)
+        let first = PlayRecord(lessonID: "01-middle-c", date: day, stars: 2, xp: 60, mode: "teach", bestCombo: 5)
+        let better = PlayRecord(lessonID: "01-middle-c", date: day.addingTimeInterval(60), stars: 3, xp: 70, mode: "teach")
+        let after = AchievementFacts(records: [first, better], streak: 3)
+        let ids = Set(Achievements.earned(after).map(\.id))
+        #expect(ids.isSuperset(of: ["first-lesson", "perfect", "combo-5", "streak-3", "comeback"]))
+        #expect(!ids.contains("combo-8"))
+        let new = Achievements.newlyEarned(before: AchievementFacts(records: [first], streak: 3), after: after)
+        #expect(Set(new.map(\.id)) == ["perfect", "comeback"])
+        #expect(Set(Achievements.all.map(\.id)).count == Achievements.all.count)
+
+        let unit = Course.units[0].lessonIDs.map { PlayRecord(lessonID: $0, date: day, stars: 3, mode: "teach") }
+        let unitIDs = Set(Achievements.earned(AchievementFacts(records: unit, streak: 0)).map(\.id))
+        #expect(unitIDs.isSuperset(of: ["unit-1", "unit-gold"]))
+    }
+
+    @Test func familyCupRanksThisWeekOnly() {
+        let a = UUID(), b = UUID()
+        let start = FamilyCup.weekStart(of: day)
+        #expect(Calendar.current.component(.weekday, from: start) == 2)
+        let old = PlayRecord(lessonID: "x", date: start.addingTimeInterval(-3600), xp: 999)
+        let s = FamilyCup.standings([
+            a: [PlayRecord(lessonID: "x", date: day, xp: 50), old],
+            b: [PlayRecord(lessonID: "x", date: day, xp: 80)],
+        ], now: day)
+        #expect(s.map(\.playerID) == [b, a])
+        #expect(s.map(\.xp) == [80, 50])
+        let tie = FamilyCup.standings([a: [PlayRecord(lessonID: "x", date: day, xp: 10)],
+                                       b: [PlayRecord(lessonID: "x", date: day, xp: 10)]], now: day)
+        #expect(tie.map(\.rank) == [1, 1])
+    }
+}
+
+struct BossTests {
+    @Test func everyUnitEndsInABossThatPaysMore() {
+        for u in Course.units {
+            #expect(Course.isBoss(u.lessonIDs.last!))
+            #expect(!Course.isBoss(u.lessonIDs.first!))
+        }
+        let boss = LessonLibrary.all.first { Course.isBoss($0.id) }!
+        var run = TeacherRun(lesson: boss)
+        while !run.isFinished { run.complete() }
+        let plain = XP.total(perChallenge: Array(repeating: XP.forChallenge(mistakes: 0, usedHelp: false), count: run.challenges.count),
+                             mistakes: 0, usedHelp: false)
+        #expect(run.totalXP >= plain + XP.bossBonus) // plus combo bonuses
+    }
+}

@@ -1,3 +1,4 @@
+import PianoLessons
 import Foundation
 import SwiftData
 
@@ -22,8 +23,21 @@ final class LessonResult {
     var tempoPercent: Int?
     /// XP earned (teacher lessons; older results have none).
     var xp: Int = 0
+    // Game stats for quests and badges (teacher lessons only).
+    var bestCombo: Int = 0
+    var earFirstTry: Int = 0
+    var greatRhythms: Int = 0
+    var duets: Int = 0
+    var spotDrills: Int = 0
 
     var isPlay: Bool { mode == "play" }
+
+    /// How the game layer (levels, quests, badges) sees this result.
+    var record: PlayRecord {
+        PlayRecord(lessonID: lessonID, date: playedAt, stars: stars, accuracy: accuracy, xp: xp, mode: mode,
+                   bestCombo: bestCombo, earFirstTry: earFirstTry, greatRhythms: greatRhythms,
+                   duets: duets, spotDrills: spotDrills, seconds: seconds)
+    }
 
     init(lessonID: String, playedAt: Date, stars: Int, accuracy: Double, wrongAttempts: Int, seconds: Double,
          profileID: UUID? = nil, mode: String? = nil, tempoPercent: Int? = nil, xp: Int = 0) {

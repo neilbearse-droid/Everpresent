@@ -53,6 +53,13 @@ struct TeacherView: View {
     @State private var repeatsDone = 0
     /// Steps that went wrong in this challenge (for spot practice).
     @State private var trouble = TroubleSpots()
+    // Game stats for quests and badges.
+    @State private var earFirstTry = 0
+    @State private var greatRhythms = 0
+    @State private var duets = 0
+    @State private var spotDrills = 0
+    @State private var rewards = GameRewards()
+    @Query private var logs: [PracticeLog]
 
     enum Phase: Equatable { case intro, demonstrating, listening, choosing, correct }
 
@@ -105,7 +112,7 @@ struct TeacherView: View {
         .overlay {
             if showFinish {
                 TeacherFinishView(run: run, xpToday: xpToday, hasNext: nextLessonID != nil,
-                                  unlocked: unlockedItems, chestUnit: chestUnit,
+                                  unlocked: unlockedItems, chestUnit: chestUnit, rewards: rewards,
                                   openChest: openChest,
                                   again: restart,
                                   next: { if let nextLessonID { onNext?(nextLessonID) } },
@@ -730,6 +737,12 @@ struct TeacherView: View {
     private func succeed(_ c: Challenge) {
         counter += 1
         let hadTrouble = mistakesHere > 0 || revealed
+        switch c.kind {
+        case .whichNote where !hadTrouble: earFirstTry += 1
+        case .improvise: duets += 1
+        case .spotPractice: spotDrills += 1
+        default: break
+        }
         line = TeacherLines.pick(hadTrouble ? Coach.persistence : TeacherLines.praise, counter)
         if c.kind == .spotPractice { line = Coach.spotProgress(done: c.repeats, of: c.repeats) }
         if c.kind == .nameNote, let a = c.answer { line = "Yes, that's \(letter(a))! " + line }
@@ -806,6 +819,7 @@ struct TeacherView: View {
             line = Coach.rhythm(result, n: counter)
             retryRhythm(c)
         } else {
+            if result.grade == .great { greatRhythms += 1 }
             succeed(c)
             line = Coach.rhythm(result, n: counter) + (run.combo >= 3 ? " \(run.combo) in a row!" : "")
         }
@@ -854,8 +868,30 @@ struct TeacherView: View {
         stars[lesson.id] = max(stars[lesson.id] ?? 0, run.stars)
         let opened = Set(mine.map(\.lessonID).filter { $0.hasPrefix("chest-") })
         chestUnit = Treasure.chestsToOpen(starsByLesson: stars, opened: opened).first
+        rewards = gameRewards(mine)
         save()
         showFinish = true
+    }
+
+    /// Level, badges and quests this lesson moved.
+    private func gameRewards(_ mine: [LessonResult]) -> GameRewards {
+        let before = mine.map(\.record)
+        let now = PlayRecord(lessonID: lesson.id, date: Date(), stars: run.stars, accuracy: run.accuracy,
+                             xp: run.totalXP, mode: "teach", bestCombo: run.bestCombo, earFirstTry: earFirstTry,
+                             greatRhythms: greatRhythms, duets: duets, spotDrills: spotDrills,
+                             seconds: Date().timeIntervalSince(startedAt))
+        let after = before + [now]
+        let streak = Game.streak(logs, owner: player.owns)
+        var r = GameRewards()
+        r.levelBefore = PlayerLevel(xp: Game.totalXP(before))
+        r.levelAfter = PlayerLevel(xp: Game.totalXP(after))
+        r.badges = Achievements.newlyEarned(before: AchievementFacts(records: before, streak: streak),
+                                            after: AchievementFacts(records: after, streak: max(streak, 1)))
+        let (todayBefore, older) = Game.split(before)
+        r.questsReady = DailyQuests.quests(on: Date()).filter {
+            !$0.isDone(today: todayBefore, everBefore: older) && $0.isDone(today: todayBefore + [now], everBefore: older)
+        }
+        return r
     }
 
     private func openChest() {
@@ -880,15 +916,22 @@ struct TeacherView: View {
         unlockedItems = []
         chestUnit = nil
         run = TeacherRun(lesson: lesson)
+        earFirstTry = 0; greatRhythms = 0; duets = 0; spotDrills = 0
         startedAt = Date()
         begin()
     }
 
     private func save() {
-        modelContext.insert(LessonResult(lessonID: lesson.id, playedAt: Date(), stars: run.stars,
+        let result = LessonResult(lessonID: lesson.id, playedAt: Date(), stars: run.stars,
                                          accuracy: run.accuracy, wrongAttempts: run.mistakes,
                                          seconds: Date().timeIntervalSince(startedAt),
-                                         profileID: player.currentID, mode: "teach", xp: run.totalXP))
+                                         profileID: player.currentID, mode: "teach", xp: run.totalXP)
+        result.bestCombo = run.bestCombo
+        result.earFirstTry = earFirstTry
+        result.greatRhythms = greatRhythms
+        result.duets = duets
+        result.spotDrills = spotDrills
+        modelContext.insert(result)
         try? modelContext.save()
     }
 }
@@ -913,6 +956,7 @@ private struct TeacherFinishView: View {
     let hasNext: Bool
     let unlocked: [WardrobeItem]
     let chestUnit: Int?
+    let rewards: GameRewards
     let openChest: () -> Void
     let again: () -> Void
     let next: () -> Void
@@ -925,7 +969,8 @@ private struct TeacherFinishView: View {
         ZStack {
             Color.black.opacity(0.2).ignoresSafeArea()
             HStack(spacing: 40) {
-                Pip(mood: .cheering, size: 240)
+                Pip(mood: .cheering, size: 220)
+                ScrollView {
                 VStack(alignment: .leading, spacing: 18) {
                     Text(run.stars == 3 ? "Brilliant!" : "Lesson complete!")
                         .font(.display(54))
@@ -937,6 +982,7 @@ private struct TeacherFinishView: View {
                             stat("\(run.bestCombo)", "in a row", "flame.fill", .orange)
                         }
                     }
+                    GameRewardsStrip(rewards: rewards)
                     if let chestUnit {
                         TreasureChest(unit: chestUnit, open: openChest)
                     }
@@ -961,6 +1007,10 @@ private struct TeacherFinishView: View {
                     .controlSize(.extraLarge)
                     .font(.title3.bold())
                 }
+                .padding(.vertical, 4)
+                }
+                .scrollBounceBehavior(.basedOnSize)
+                .scrollIndicators(.hidden)
                 .frame(maxWidth: 560)
             }
             .padding(48)

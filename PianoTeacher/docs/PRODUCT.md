@@ -1,0 +1,48 @@
+# Piano Teacher: product direction
+
+**The promise:** ten minutes a day at a real piano, and you can feel yourself
+getting better. Pip teaches, the piano is the controller, and the game makes
+coming back every day the easy choice.
+
+## The loop
+
+1. **Today** (path sidebar): daily goal, three quests, Family Cup standings.
+2. **Play** a 2-minute lesson with Pip: hear it, copy it, read it, own it.
+3. **Reward**, layered so there is always something just about to happen:
+   - every challenge: sparks, chime, XP, combo flame
+   - every lesson: stars, level bar, quest ticks, badges, new clothes for Pip
+   - every unit: a boss song and a treasure chest
+   - every week: the Family Cup
+4. **Come back tomorrow:** new quests, the streak, and the next node pulsing.
+
+## Game systems (rules in `PianoLessons/Gamification.swift`)
+
+| System | Why it works | Details |
+|---|---|---|
+| **Levels and titles** | A visible long arc. Early levels come fast so the first lesson ends in a level-up. | 60 XP for level 2, +30 per level. Titles: Key Finder → Maestro. |
+| **Daily quests** | Three small, specific goals turn "practise" into "do this". | Easy, skill and stretch quest each day, same for both kids. Claim for XP; all three gives a +30 bonus. |
+| **Achievements** | Reward habits and skills, not only volume. | 18 bronze, silver and gold badges: Golden Ears, Human Metronome, Comeback Kid, Week Warrior… Trophy Room on the path. |
+| **Combos** | Reward focus within a lesson. | +2 XP at 3 in a row, +4 at 5. |
+| **Boss songs** | A unit has a climax. | The last lesson of each unit: +25 XP, crown on the path, opens the chest. |
+| **Treasure chests** | A surprise at the end of each unit. | +50 XP. |
+| **Pip's closet** | Self-expression, and a reason to earn XP. | 12 items by XP. |
+| **Family Cup** | Siblings push each other. | Weekly XP race, resets Monday, crown for the leader. Only friendly, never shown in lessons. |
+| **Streaks** | The daily habit. | 1 minute counts. Badges at 3, 7 and 30 days. |
+
+## Guardrails
+
+- **Never punish learning.** No hearts, no lost XP, no "fail" screens. Mistakes
+  cost a little XP on that challenge, never the lesson.
+- **Music first.** Every reward comes from playing the real piano; nothing can
+  be bought or ground out without playing.
+- **Short sessions.** Lessons are 1 to 3 minutes; the daily goal is about two
+  lessons.
+- **Sibling rivalry stays friendly.** The cup is weekly and resets; the
+  younger kid can win with consistency.
+
+## Next bets
+
+1. Real-piano recordings to make the ear rock solid (everything rests on it).
+2. Weekly "concert": record your best boss song and play it back for family.
+3. Streak freeze earned from quests.
+4. Seasonal events (holiday songs in December).
