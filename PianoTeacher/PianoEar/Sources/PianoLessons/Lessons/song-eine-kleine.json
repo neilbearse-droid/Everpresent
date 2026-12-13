@@ -1,0 +1,238 @@
+{
+ "id": "song-eine-kleine",
+ "order": 54,
+ "title": "Eine kleine Nachtmusik",
+ "summary": "Mozart, 1787. G major: watch for F sharp. Crisp and bright!",
+ "tempo": 96,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 1,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 1.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 1.5,
+   "duration": 0.5,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 3.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 3.5,
+   "duration": 0.5,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 4.5,
+   "duration": 0.5,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 5.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 5.5,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [
+    74
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 1,
+   "notes": [
+    72
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 9.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 9.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 10.0,
+   "duration": 1,
+   "notes": [
+    72
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 11.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 11.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 12.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 13.0,
+   "duration": 0.5,
+   "notes": [
+    66
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 13.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  }
+ ],
+ "kind": "song"
+}

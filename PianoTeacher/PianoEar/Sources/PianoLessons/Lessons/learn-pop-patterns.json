@@ -1,0 +1,247 @@
+{
+ "id": "learn-pop-patterns",
+ "order": 79,
+ "title": "Pop Piano Patterns",
+ "summary": "Left hand on the beat, right hand fills in: boom-chick.",
+ "tempo": 88,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "both",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 1,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 0.0,
+   "duration": 1,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 1.0,
+   "duration": 3,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 1.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 2.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 3.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 4.0,
+   "duration": 1,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 4.0,
+   "duration": 1,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 5.0,
+   "duration": 3,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 5.0,
+   "duration": 1,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 6.0,
+   "duration": 1,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 7.0,
+   "duration": 1,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 8.0,
+   "duration": 1,
+   "notes": [
+    57
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 8.0,
+   "duration": 1,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 9.0,
+   "duration": 3,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 9.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 10.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 11.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 12.0,
+   "duration": 1,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 12.0,
+   "duration": 1,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 13.0,
+   "duration": 3,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 13.0,
+   "duration": 1,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 14.0,
+   "duration": 1,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 15.0,
+   "duration": 1,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 16.0,
+   "duration": 1,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 16.0,
+   "duration": 1,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 17.0,
+   "duration": 3,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 17.0,
+   "duration": 3,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  }
+ ],
+ "kind": "learn",
+ "concept": "pop-patterns"
+}

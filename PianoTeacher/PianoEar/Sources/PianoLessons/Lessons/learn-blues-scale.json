@@ -1,0 +1,171 @@
+{
+ "id": "learn-blues-scale",
+ "order": 84,
+ "title": "The Blues Scale",
+ "summary": "Six notes with attitude: C, E\u266d, F, F\u266f, G, B\u266d.",
+ "tempo": 88,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 1.0,
+   "duration": 1,
+   "notes": [
+    63
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 3.0,
+   "duration": 1,
+   "notes": [
+    66
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 5.0,
+   "duration": 1,
+   "notes": [
+    70
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [
+    72
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 1,
+   "notes": [
+    72
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 9.0,
+   "duration": 1,
+   "notes": [
+    70
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 10.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 11.0,
+   "duration": 1,
+   "notes": [
+    66
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 13.0,
+   "duration": 1,
+   "notes": [
+    63
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  }
+ ],
+ "kind": "learn",
+ "concept": "blues-scale"
+}

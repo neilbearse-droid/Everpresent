@@ -1,0 +1,587 @@
+{
+ "id": "song-oh-susanna",
+ "order": 16,
+ "title": "Oh! Susanna",
+ "summary": "Stephen Foster, 1848. Quarter notes all the way, and one little stretch up to A.",
+ "tempo": 100,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 1.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 3.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 5.0,
+   "duration": 1,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 6.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 7.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 9.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 10.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 11.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 13.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 16.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 17.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 18.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 19.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 20.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 21.0,
+   "duration": 1,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 22.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 23.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 24.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 25.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 26.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 27.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 28.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 29.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 30.0,
+   "duration": 2,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 32.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 33.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 34.0,
+   "duration": 2,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 36.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 37.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 38.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 39.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 40.0,
+   "duration": 4,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 44.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 45.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 46.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 47.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 48.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 49.0,
+   "duration": 1,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 50.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 51.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 52.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 53.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 54.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 55.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 56.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 57.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 58.0,
+   "duration": 2,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  }
+ ],
+ "kind": "song"
+}

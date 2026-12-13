@@ -1,0 +1,155 @@
+{
+ "id": "learn-syncopation",
+ "order": 78,
+ "title": "Syncopation",
+ "summary": "Notes that land between the beats. The secret of groove.",
+ "tempo": 88,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 1.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 0.5,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 4.5,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 5.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 8.0,
+   "duration": 0.5,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 8.5,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 9.5,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 10.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 11.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 4,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  }
+ ],
+ "kind": "learn",
+ "concept": "syncopation"
+}

@@ -1,0 +1,640 @@
+{
+ "id": "song-neon-nights",
+ "order": 82,
+ "title": "Neon Nights",
+ "summary": "An original synth-pop groove in A minor. Every riff starts on the \"and\".",
+ "tempo": 100,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "both",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 2,
+   "notes": [
+    57
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 0.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 0.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 1.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 1.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [
+    57
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 2.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 2.5,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 3.0,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 3.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 4.0,
+   "duration": 2,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 4.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 4.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 5.0,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 5.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 6.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 6.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 7.0,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 7.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 8.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 8.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 8.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 9.0,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 9.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 10.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 10.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 10.5,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 11.0,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 11.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 12.0,
+   "duration": 2,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 12.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 12.5,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 13.0,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 13.5,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 14.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 14.5,
+   "duration": 0.5,
+   "notes": [
+    76
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 15.0,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 15.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 16.0,
+   "duration": 2,
+   "notes": [
+    57
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 16.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 16.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 17.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 17.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 18.0,
+   "duration": 2,
+   "notes": [
+    57
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 18.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 18.5,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 19.0,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 19.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 20.0,
+   "duration": 2,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 20.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 20.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 21.0,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 21.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 22.0,
+   "duration": 2,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 22.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 22.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 23.0,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 23.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 24.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 24.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 24.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 25.0,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 25.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 26.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 26.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 26.5,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 27.0,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 27.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 28.0,
+   "duration": 2,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 28.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 28.5,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 29.0,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 29.5,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 30.0,
+   "duration": 2,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 30.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 30.5,
+   "duration": 0.5,
+   "notes": [
+    76
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 31.0,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 31.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 32.0,
+   "duration": 4,
+   "notes": [
+    57
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 32.0,
+   "duration": 4,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  }
+ ],
+ "kind": "song"
+}

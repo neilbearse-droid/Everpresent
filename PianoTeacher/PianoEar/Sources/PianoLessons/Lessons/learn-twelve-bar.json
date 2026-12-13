@@ -1,0 +1,281 @@
+{
+ "id": "learn-twelve-bar",
+ "order": 83,
+ "title": "The 12-Bar Blues",
+ "summary": "Twelve bars, three chords: the road map behind rock and roll.",
+ "tempo": 100,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "left",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 0.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 4.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 4.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 8.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 8.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 10.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 12.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 12.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 16.0,
+   "duration": 2,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 16.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 18.0,
+   "duration": 2,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 20.0,
+   "duration": 2,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 20.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 22.0,
+   "duration": 2,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 24.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 24.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 26.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 28.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 28.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 30.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 32.0,
+   "duration": 2,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 32.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 34.0,
+   "duration": 2,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 36.0,
+   "duration": 2,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 36.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 38.0,
+   "duration": 2,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 40.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 40.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 42.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 44.0,
+   "duration": 2,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 44.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 46.0,
+   "duration": 2,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  }
+ ],
+ "kind": "learn",
+ "concept": "twelve-bar"
+}

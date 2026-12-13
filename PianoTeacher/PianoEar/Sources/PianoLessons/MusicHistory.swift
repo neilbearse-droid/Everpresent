@@ -3,13 +3,13 @@ import Foundation
 // Music history: who wrote each song, when, and why it matters. Every song
 // lesson opens with a short story card and ends with one quick question
 // about it (retrieval practice). Finishing a song collects its card for the
-// Time Machine, a timeline from the Baroque to the 20th century.
+// Time Machine, a timeline from the Baroque to today's pop.
 //
 // Facts are kept short, true and checkable. "The story goes" marks a famous
 // tale that historians aren't sure of.
 
 public enum Era: String, Sendable, CaseIterable, Identifiable {
-    case baroque, classical, romantic, folk, american
+    case baroque, classical, romantic, folk, american, modern
     public var id: String { rawValue }
 
     public var name: String {
@@ -19,6 +19,7 @@ public enum Era: String, Sendable, CaseIterable, Identifiable {
         case .romantic: "Romantic"
         case .folk: "Folk tunes"
         case .american: "American songs"
+        case .modern: "Modern & Pop"
         }
     }
 
@@ -29,6 +30,7 @@ public enum Era: String, Sendable, CaseIterable, Identifiable {
         case .romantic: "1820–1900"
         case .folk: "Centuries old"
         case .american: "1800s–1900s"
+        case .modern: "1900–today"
         }
     }
 
@@ -39,6 +41,7 @@ public enum Era: String, Sendable, CaseIterable, Identifiable {
         case .romantic: "Big feelings, big stories, and national pride."
         case .folk: "Songs passed from person to person, long before anyone wrote down who made them."
         case .american: "Hymns, spirituals and parlour songs that grew into jazz and pop."
+        case .modern: "Recordings, radio and electric sound: doo-wop, rock, synths and the chord loops behind today's hits."
         }
     }
 
@@ -50,6 +53,7 @@ public enum Era: String, Sendable, CaseIterable, Identifiable {
         case .romantic: "purple"
         case .folk: "green"
         case .american: "pink"
+        case .modern: "teal"
         }
     }
 }
@@ -95,6 +99,147 @@ public enum MusicHistory {
     public static var timeline: [MusicStory] { all.sorted { $0.year < $1.year } }
 
     public static let all: [MusicStory] = [
+        // MARK: The deep expansion
+        MusicStory(id: "foster", name: "Stephen Foster", detail: "1826–1864 · USA", era: .american, year: 1848,
+                   facts: ["Oh! Susanna came out in 1848. Gold rush miners sang it on their way to California in 1849.",
+                           "Foster was one of the first Americans to try to earn a living just from writing songs.",
+                           "He also wrote Camptown Races and Beautiful Dreamer."],
+                   listenFor: "The tune climbs C, D, E, G, then stretches up to A: the banjo bouncing on his knee.",
+                   question: "Who sang Oh! Susanna on the way to California?", options: ["Gold miners", "Astronauts", "Pirates"], answer: 0,
+                   lessonIDs: ["song-oh-susanna"]),
+        MusicStory(id: "we-wish-you", name: "We Wish You a Merry Christmas", detail: "Traditional · England", era: .folk, year: 1800,
+                   facts: ["It comes from the West Country of England, where carolers went door to door singing for treats.",
+                           "The singers demand figgy pudding, a steamed pudding made with figs, and won't go until they get some!",
+                           "It's in 3/4, so it swings like a waltz."],
+                   listenFor: "Every line climbs one step higher than the last, then the end comes home to C.",
+                   question: "What do the carolers demand?", options: ["Figgy pudding", "Hot chocolate", "Presents"], answer: 0,
+                   lessonIDs: ["song-we-wish-you"]),
+        MusicStory(id: "eine-kleine", name: "Mozart's Night Music", detail: "1787 · Vienna", era: .classical, year: 1787,
+                   facts: ["Eine kleine Nachtmusik means “a little night music”. Mozart finished it in Vienna in 1787.",
+                           "It wasn't published until 1827, decades after Mozart died.",
+                           "Nobody knows who it was written for, or whether Mozart ever heard it played."],
+                   listenFor: "The opening leaps up the G major chord like a rocket: G, D, G, B, D.",
+                   question: "Eine kleine Nachtmusik means…", options: ["A little night music", "A big day song", "Night of the trolls"], answer: 0,
+                   lessonIDs: ["song-eine-kleine"]),
+        MusicStory(id: "burns", name: "Robert Burns", detail: "1759–1796 · Scotland", era: .folk, year: 1788,
+                   facts: ["Scotland's national poet wrote Auld Lang Syne down in 1788, from an old song he'd heard.",
+                           "“Auld lang syne” is Scots for “old long since”: the good old days.",
+                           "Around the world, people link arms and sing it at midnight on New Year's Eve."],
+                   listenFor: "Long-short, long-short: every dotted rhythm is a step in the dance.",
+                   question: "When do people usually sing Auld Lang Syne?", options: ["New Year's Eve", "Birthdays", "Halloween"], answer: 0,
+                   lessonIDs: ["song-auld-lang-syne"]),
+        MusicStory(id: "deck-the-halls", name: "Deck the Halls", detail: "Traditional · Wales", era: .folk, year: 1550,
+                   facts: ["The tune is Welsh and hundreds of years old. It began as a New Year's Eve song, Nos Galan.",
+                           "The English Christmas words came much later, in the 1860s.",
+                           "Fa-la-la is a nonsense refrain, like “la la la” in a pop chorus."],
+                   listenFor: "The second half echoes the first: fa-la-la-la-la, la-la-la-la.",
+                   question: "The Deck the Halls tune first came from…", options: ["Wales", "Russia", "Brazil"], answer: 0,
+                   lessonIDs: ["song-deck-the-halls"]),
+        MusicStory(id: "shanty", name: "Sea Shanties", detail: "1800s · at sea", era: .folk, year: 1840,
+                   facts: ["Shanties were work songs. Sailors sang them to haul ropes together, in time.",
+                           "In 2021 sea shanties went viral online, and millions of people learned them on their phones.",
+                           "This one uses the Dorian mode, which gives it a minor, salty flavour."],
+                   listenFor: "The same rhythm three times on A, then on G, like a crew heaving together.",
+                   question: "Sea shanties helped sailors…", options: ["Work together in time", "Find treasure", "Fall asleep"], answer: 0,
+                   lessonIDs: ["song-drunken-sailor"]),
+        MusicStory(id: "beethoven-fifth", name: "Beethoven's Fifth", detail: "1808 · Vienna", era: .classical, year: 1808,
+                   facts: ["Its first performance in 1808 was part of a concert about four hours long, in a freezing hall.",
+                           "In World War II its short-short-short-long rhythm meant V for Victory: V in Morse code is dot-dot-dot-dash.",
+                           "The four-note motif comes back again and again through the whole symphony."],
+                   listenFor: "Short-short-short-LONG, then the same motif one step lower.",
+                   question: "The famous motif goes…", options: ["Short-short-short-long", "Long-long-short", "Short-long-short-long"], answer: 0,
+                   lessonIDs: ["song-fate"]),
+        MusicStory(id: "leontovych", name: "Mykola Leontovych", detail: "1877–1921 · Ukraine", era: .modern, year: 1914,
+                   facts: ["It began as Shchedryk, a Ukrainian New Year's song about a swallow bringing good luck.",
+                           "English words came in 1936 and turned it into the Christmas favourite Carol of the Bells.",
+                           "The same four-note motif repeats through the whole piece, like ringing bells."],
+                   listenFor: "One motif passed from hand to hand: high, low, then higher still.",
+                   question: "Shchedryk is a song about a…", options: ["Swallow", "Snowman", "Sleigh"], answer: 0,
+                   lessonIDs: ["song-carol-of-the-bells"]),
+        MusicStory(id: "korobeiniki", name: "Korobeiniki", detail: "1861 · Russia", era: .folk, year: 1861,
+                   facts: ["The words come from an 1861 poem by Nikolay Nekrasov about peddlers selling goods from a box.",
+                           "In 1989 it became the music of Tetris on the Game Boy, and the whole world learned it.",
+                           "It's in a minor key yet full of energy: proof that minor isn't always sad."],
+                   listenFor: "A motif steps down from E and climbs back up. Listen for that shape again and again.",
+                   question: "Korobeiniki became world famous in…", options: ["A video game", "A movie", "A space mission"], answer: 0,
+                   lessonIDs: ["song-korobeiniki"]),
+        MusicStory(id: "vivaldi", name: "Antonio Vivaldi", detail: "1678–1741 · Italy", era: .baroque, year: 1725,
+                   facts: ["The Four Seasons are four violin concertos, published in 1725. Spring is the first.",
+                           "Each season came with a poem. In Spring you can hear birds singing and a thunderstorm.",
+                           "Vivaldi was a priest nicknamed “the Red Priest” because of his red hair."],
+                   listenFor: "Three repeated notes like a bird chirping, then a run back down.",
+                   question: "Vivaldi's nickname was…", options: ["The Red Priest", "The Iron Duke", "The Piano Man"], answer: 0,
+                   lessonIDs: ["song-spring"]),
+        MusicStory(id: "morning-mood", name: "Grieg's Morning Mood", detail: "1875 · Norway", era: .romantic, year: 1876,
+                   facts: ["Morning Mood is music for the play Peer Gynt, like In the Hall of the Mountain King.",
+                           "It sounds like a Norwegian sunrise, but in the play the sun rises over the Moroccan desert.",
+                           "A flute starts the tune and an oboe answers, passing it back and forth as the light grows."],
+                   listenFor: "G, E, D, C, D, E: the sun peeks up, again and again.",
+                   question: "In the play, the sun rises over…", options: ["A desert", "A city", "The sea"], answer: 0,
+                   lessonIDs: ["song-morning-mood"]),
+        MusicStory(id: "gruber", name: "Franz Xaver Gruber", detail: "1787–1863 · Austria", era: .romantic, year: 1818,
+                   facts: ["Silent Night was first sung on Christmas Eve 1818 in Oberndorf, Austria, with just a guitar.",
+                           "The story goes that the church organ was broken, so it was written for guitar.",
+                           "In the Christmas truce of 1914, soldiers on both sides of World War I sang it."],
+                   listenFor: "Long-short-long, rocking like a lullaby in two gentle beats.",
+                   question: "Silent Night was first played on…", options: ["A guitar", "A drum", "A harp"], answer: 0,
+                   lessonIDs: ["song-silent-night"]),
+        MusicStory(id: "moonlight", name: "Beethoven's Moonlight", detail: "1801 · Vienna", era: .classical, year: 1801,
+                   facts: ["Beethoven called it “Sonata quasi una fantasia”: a sonata like a fantasy.",
+                           "The nickname came from a poet, after Beethoven died. He said it was like moonlight on a lake.",
+                           "Beethoven dedicated it to Giulietta Guicciardi, one of his piano students."],
+                   listenFor: "Three notes at a time, rolling slowly, like ripples on dark water.",
+                   question: "Who gave the Moonlight Sonata its nickname?", options: ["A poet", "Beethoven", "A king"], answer: 0,
+                   lessonIDs: ["song-moonlight"]),
+        MusicStory(id: "greensleeves", name: "Greensleeves", detail: "1500s · England", era: .folk, year: 1580,
+                   facts: ["Greensleeves was famous by 1580. Shakespeare mentions it in one of his plays.",
+                           "Legend says Henry VIII wrote it. Historians doubt it: its style reached England after his time.",
+                           "Other words were set to it too, like the carol What Child Is This?"],
+                   listenFor: "In 6/8 the tune sways like a slow dance, with G sharp pulling home to A.",
+                   question: "Legend says Greensleeves was written by…", options: ["Henry VIII", "Mozart", "Elvis"], answer: 0,
+                   lessonIDs: ["song-greensleeves"]),
+        MusicStory(id: "joplin", name: "Scott Joplin", detail: "c.1868–1917 · USA", era: .american, year: 1902,
+                   facts: ["Joplin was the King of Ragtime. Ragtime means “ragged time”: syncopated rhythm.",
+                           "The Entertainer came out in 1902. It was a hit all over again in 1973 thanks to the film The Sting.",
+                           "His opera Treemonisha won a Pulitzer Prize in 1976, long after he died."],
+                   listenFor: "The melody lands between the beats: that's the rag in ragtime.",
+                   question: "Ragtime gets its name from…", options: ["Ragged, syncopated rhythm", "Old clothes", "A town called Rag"], answer: 0,
+                   lessonIDs: ["song-entertainer"]),
+        MusicStory(id: "boogie-woogie", name: "Boogie-Woogie", detail: "1920s–1940s · USA", era: .american, year: 1928,
+                   facts: ["Boogie-woogie is a blues piano style with a rolling left hand that never stops walking.",
+                           "It took off in the 1920s and filled dance halls in the 1930s and 40s.",
+                           "That driving left hand fed straight into rock and roll in the 1950s."],
+                   listenFor: "The left hand walks C, E, G, A every bar while the right hand stabs on the and of 4.",
+                   question: "In boogie-woogie the busiest hand is usually the…", options: ["Left hand", "Right hand", "Neither"], answer: 0,
+                   lessonIDs: ["song-level-up"]),
+        MusicStory(id: "blues", name: "The Blues", detail: "around 1900 · USA", era: .american, year: 1903,
+                   facts: ["The blues grew from African American music in the Deep South around 1900.",
+                           "W. C. Handy, called the Father of the Blues, published hit blues songs from 1912.",
+                           "Rock and roll took the 12-bar blues and turned it up: Johnny B. Goode (1958) is a 12-bar blues."],
+                   listenFor: "The riff moves to F at bar 5 and G at bar 9: the 12-bar road map.",
+                   question: "The blues grew up in…", options: ["The American South", "Ancient Rome", "Antarctica"], answer: 0,
+                   lessonIDs: ["song-riff-machine"]),
+        MusicStory(id: "fifties", name: "The 50s Progression", detail: "1950s · USA", era: .modern, year: 1955,
+                   facts: ["C, Am, F, G (I–vi–IV–V) was everywhere in 1950s doo-wop, so it's called the 50s progression.",
+                           "Stand by Me (1961) is built on it, and so are countless ballads since.",
+                           "Doo-wop groups sang close harmonies on street corners, voices in place of instruments."],
+                   listenFor: "Four chords that feel like home, then the hook rises to the high C.",
+                   question: "C, Am, F, G is nicknamed the…", options: ["50s progression", "Blues scale", "Royal road"], answer: 0,
+                   lessonIDs: ["song-hometown-lights"]),
+        MusicStory(id: "synth", name: "The Synthesizer", detail: "1964 · USA", era: .modern, year: 1964,
+                   facts: ["Robert Moog built one of the first popular synthesizers in 1964, making sound from electricity.",
+                           "In the 1980s, synth-pop bands built whole songs from synthesizers and drum machines.",
+                           "Most synthesizers are played from a piano keyboard, so what you learn here works on them too."],
+                   listenFor: "Each riff starts on the and, half a beat late: that's what makes it groove.",
+                   question: "Synthesizers make their sound from…", options: ["Electricity", "Strings", "Air"], answer: 0,
+                   lessonIDs: ["song-neon-nights"]),
+        MusicStory(id: "four-chords", name: "The Four-Chord Loop", detail: "1970s–today", era: .modern, year: 1970,
+                   facts: ["I–V–vi–IV is under Let It Be (1970) and Don't Stop Believin' (1981), among many others.",
+                           "In 2009 a comedy band played more than 30 hits over the same four chords to show how common it is.",
+                           "Start it on vi (Am, F, C, G) and the same chords sound moody instead of sunny."],
+                   listenFor: "The chords barely move under your hand: inversions keep it smooth.",
+                   question: "Start the loop on vi and it sounds…", options: ["Moodier", "Faster", "Out of tune"], answer: 0,
+                   lessonIDs: ["song-sunset-drive", "song-four-chords"]),
         MusicStory(id: "pachelbel", name: "Johann Pachelbel", detail: "1653–1706 · Germany", era: .baroque, year: 1680,
                    facts: ["His Canon was almost forgotten for about 250 years. A recording in 1968 made it world famous.",
                            "He taught Bach's big brother, who then taught young Johann Sebastian Bach.",

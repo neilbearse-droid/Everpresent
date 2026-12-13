@@ -1,0 +1,392 @@
+{
+ "id": "song-silent-night",
+ "order": 100,
+ "title": "Silent Night",
+ "summary": "Gruber, 1818. A gentle lullaby in 6/8.",
+ "tempo": 56,
+ "timeSignature": [
+  6,
+  8
+ ],
+ "keySignature": 0,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 1.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 1.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 2.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 3.0,
+   "duration": 3,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 6.0,
+   "duration": 1.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 7.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 8.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 9.0,
+   "duration": 3,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 12.0,
+   "duration": 2,
+   "notes": [
+    74
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 14.0,
+   "duration": 1,
+   "notes": [
+    74
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 15.0,
+   "duration": 3,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 18.0,
+   "duration": 2,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 20.0,
+   "duration": 1,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 21.0,
+   "duration": 3,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 24.0,
+   "duration": 2,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 26.0,
+   "duration": 1,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 27.0,
+   "duration": 1.5,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 28.5,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 29.0,
+   "duration": 1,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 30.0,
+   "duration": 1.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 31.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 32.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 33.0,
+   "duration": 3,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 36.0,
+   "duration": 2,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 38.0,
+   "duration": 1,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 39.0,
+   "duration": 1.5,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 40.5,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 41.0,
+   "duration": 1,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 42.0,
+   "duration": 1.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 43.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 44.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 45.0,
+   "duration": 3,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 48.0,
+   "duration": 2,
+   "notes": [
+    74
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 50.0,
+   "duration": 1,
+   "notes": [
+    74
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 51.0,
+   "duration": 1.5,
+   "notes": [
+    77
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 52.5,
+   "duration": 0.5,
+   "notes": [
+    74
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 53.0,
+   "duration": 1,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 54.0,
+   "duration": 3,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 57.0,
+   "duration": 3,
+   "notes": [
+    76
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 60.0,
+   "duration": 1.5,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 61.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 62.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 63.0,
+   "duration": 1.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 64.5,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 65.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 66.0,
+   "duration": 3,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 69.0,
+   "duration": 3,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  }
+ ],
+ "kind": "song"
+}

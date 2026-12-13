@@ -287,6 +287,110 @@ public enum Concepts {
             .quiz("6/8 is usually felt in…", ["2 big beats", "3 beats", "6 slow beats"], answer: 0),
         ], drill: Concept.Drill(notes: m("C4 D4 E4"), rhythms: [[0, 1.5, 3, 4.5], [0, 1, 1.5, 3], [0, 0.5, 1, 1.5]])),
 
+        // MARK: Level 1: motifs
+        Concept(id: "motifs", title: "Motifs", steps: [
+            .explain("A motif is a tiny musical idea, just a few notes. Composers repeat it, move it and build whole pieces from it.", .staff(m("C4 D4 E4 C4"))),
+            .find(m("C4"), "Here's a motif: C, D, E, C. Start it on C."),
+            .explain("Now the same shape, one step higher: D, E, F, D. That's called a sequence.", .staff(m("D4 E4 F4 D4"))),
+            .echo([0, 0.5, 1, 1.5], key: 64, "Beethoven's famous motif is short-short-short-LONG. Tap it."),
+            .ear(m("C4 G4"), answer: midi("G4"), "Which note started my motif: C or G?"),
+            .quiz("Moving a motif higher or lower is called…", ["A sequence", "A scale", "A chord"], answer: 0),
+        ], drill: Concept.Drill(notes: m("C4 D4 E4 G4"), rhythms: [[0, 0.5, 1, 1.5], [0, 0.5, 1, 2], [0, 1, 1.5, 2]],
+                        quizzes: [("A motif is…", ["A short musical idea", "A whole song", "A key signature"], 0),
+                                  ("Carol of the Bells is built on a motif of how many notes?", ["2", "4", "8"], 1)],
+                        earSets: [m("C4 E4 G4")])),
+
+        // MARK: Pop Studio
+        Concept(id: "chord-symbols", title: "Chord charts", steps: [
+            .explain("Pop players read chord charts: letters that name whole chords. A capital letter alone means a major chord.", .keys(m("C4 E4 G4"))),
+            .find(m("C4 E4 G4"), "C means C major: C, E, G. Play it."),
+            .explain("A small m means minor. Am is A minor: A, C, E. Same letters as C major, but darker.", .keys(m("C4 E4 A4"))),
+            .find(m("C4 E4 A4"), "Play Am, with C on the bottom: C, E, A."),
+            .explain("F is F, A, C. G is G, B, D. With C and Am that's four chords: enough for a thousand songs.", .keys(m("C4 F4 A4"))),
+            .find(m("C4 F4 A4"), "Play F: C, F, A."),
+            .quiz("What does the m in Dm mean?", ["Major", "Minor", "Middle"], answer: 1),
+            .quiz("Which notes make G?", ["G B D", "G A B", "G C E"], answer: 0),
+        ], drill: Concept.Drill(notes: m("C4 E4 G4 A4 F4"),
+                        quizzes: [("Em is…", ["E major", "E minor", "E and M"], 1),
+                                  ("Which chord is C, E, G?", ["C", "Am", "F"], 0),
+                                  ("Which is a minor chord?", ["F", "G", "Am"], 2)],
+                        earSets: [m("C4 E4 G4"), m("C4 E4 A4")])),
+
+        Concept(id: "pop-loop", title: "The pop loop", steps: [
+            .explain("Number the chords of a key with Roman numerals. In C: C is I, F is IV, G is V, and A minor is vi (small, because it's minor).", .keys(m("C4 F4 G4 A4"))),
+            .explain("I–V–vi–IV: C, G, Am, F. This one loop is under a huge number of hit songs.", .keys(m("E4 G4 C5"))),
+            .find(m("E4 G4 C5"), "I: play C, with C on top: E, G, C."),
+            .find(m("D4 G4 B4"), "V: G, with B on top: D, G, B."),
+            .find(m("E4 A4 C5"), "vi: Am: E, A, C."),
+            .find(m("F4 A4 C5"), "IV: F: F, A, C."),
+            .explain("Start the same loop on vi and it turns moody: Am, F, C, G. Same chords, different feeling.", .keys(m("E4 A4 C5"))),
+            .quiz("In C major, vi is…", ["A minor", "G", "F"], answer: 0),
+        ], drill: Concept.Drill(notes: m("C4 G4 A4 F4"),
+                        quizzes: [("I–V–vi–IV in C is…", ["C G Am F", "C F G C", "Am F C G"], 0),
+                                  ("Why is vi written in small letters?", ["It's quiet", "It's a minor chord", "It's short"], 1)],
+                        earSets: [m("C4 F4 G4")])),
+
+        Concept(id: "inversions", title: "Inversions", steps: [
+            .explain("An inversion is a chord with its notes in a different order. C, E, G and E, G, C are both C major.", .keys(m("C4 E4 G4"))),
+            .find(m("C4 E4 G4"), "Root position: C on the bottom."),
+            .find(m("E4 G4 C5"), "First inversion: move C to the top. E, G, C."),
+            .find(m("G4 C5 E5"), "Second inversion: G on the bottom. G, C, E."),
+            .explain("Pianists pick the inversion that keeps the hand still. From C to F, only two fingers move.", .keys(m("C4 F4 A4"))),
+            .find(m("C4 F4 A4"), "F with C on the bottom: C, F, A. Your thumb stays put."),
+            .quiz("E, G, C is which chord?", ["C major", "E minor", "G major"], answer: 0),
+        ], drill: Concept.Drill(notes: m("C4 E4 G4 C5"),
+                        quizzes: [("Inversions help you…", ["Play louder", "Move your hand less", "Play faster scales"], 1),
+                                  ("B, D, G is which chord?", ["B minor", "G major", "D major"], 1)],
+                        earSets: [m("C4 E4 G4")])),
+
+        Concept(id: "syncopation", title: "Syncopation", steps: [
+            .explain("Count 1 and 2 and 3 and 4 and. Syncopation puts notes on the ands, between the beats.", .rhythm([0, 0.5, 1, 1.5, 2, 2.5, 3, 3.5], key: 60)),
+            .echo([0, 1, 2, 3], key: 60, "First, straight on the beats. Tap it."),
+            .echo([0, 0.5, 1.5, 2], key: 60, "Now push one note early, onto the and. Tap it."),
+            .explain("Ragtime, funk and pop all live on the off-beat. It's what makes music groove.", .rhythm([0.5, 1.5, 2.5, 3.5], key: 64)),
+            .echo([0.5, 1.5, 2.5, 3.5], key: 64, "All four on the ands. Tap it."),
+            .quiz("Syncopated notes land…", ["Only on beat 1", "Between the beats", "After the song"], answer: 1),
+        ], drill: Concept.Drill(notes: m("C4 E4 G4"), rhythms: [[0, 0.5, 1.5, 2], [0.5, 1.5, 2.5, 3.5], [0, 1.5, 2, 3]],
+                        quizzes: [("Ragtime is famous for…", ["Syncopation", "Silence", "Slow tempos"], 0)])),
+
+        Concept(id: "pop-patterns", title: "Pop piano patterns", steps: [
+            .explain("Pop pianists split the work: the left hand plays the bass note on the beat, the right hand fills in the chord.", .keys(m("C3 C4 E4 G4"))),
+            .find(m("C3"), "Left hand: bass note C, on beat 1."),
+            .find(m("C4 E4 G4"), "Right hand: the C chord on 2, 3 and 4."),
+            .explain("Boom, chick, chick, chick. Change the bass note and the chord together and the whole band is in your hands.", .rhythm([0, 1, 2, 3], key: 48)),
+            .find(m("A3"), "Left hand: A for the Am bar."),
+            .quiz("In boom-chick, the left hand plays…", ["The bass note on the beat", "The melody", "Nothing"], answer: 0),
+        ], drill: Concept.Drill(notes: m("C3 G3 A3 F3"), rhythms: [[0, 1, 2, 3], [0, 1, 1.5, 2.5]],
+                        quizzes: [("The bass note of Am is…", ["A", "C", "E"], 0),
+                                  ("The bass note of F is…", ["A", "F", "C"], 1)],
+                        earSets: [m("C3 F3 G3")])),
+
+        Concept(id: "twelve-bar", title: "The 12-bar blues", steps: [
+            .explain("The 12-bar blues is a road map: four bars of I, two of IV, two of I, then V, IV, I, V. In C: C, F, G.", .keys(m("C3 F3 G3"))),
+            .find(m("C3"), "Bars 1 to 4 sit on I. Play the C."),
+            .find(m("F3"), "Bars 5 and 6 move to IV. Play the F."),
+            .find(m("G3"), "Bar 9 is V. Play the G."),
+            .explain("Blues grew up in the American South around 1900. Rock and roll took the same twelve bars and turned up the volume.", .nothing),
+            .quiz("How many bars are in a 12-bar blues?", ["8", "12", "16"], answer: 1),
+            .quiz("In C, the IV chord is…", ["F", "G", "D"], answer: 0),
+        ], drill: Concept.Drill(notes: m("C3 F3 G3"),
+                        quizzes: [("Bar 9 of a 12-bar blues is…", ["I", "IV", "V"], 2),
+                                  ("The 12-bar blues uses which chords?", ["I, IV, V", "I, ii, iii", "Only I"], 0)],
+                        earSets: [m("C3 F3 G3")])),
+
+        Concept(id: "blues-scale", title: "The blues scale", steps: [
+            .explain("The blues scale has six notes. In C: C, E♭, F, F♯, G, B♭. The flats give it its attitude.", .keys(m("C4 Eb4 F4 F#4 G4 Bb4"))),
+            .find(m("Eb4"), "Play E♭: the black key just left of E."),
+            .find(m("F#4"), "Play F♯: the 'blue note' that slides into G."),
+            .find(m("Bb4"), "Play B♭."),
+            .ear(m("E4 Eb4"), answer: midi("Eb4"), "Bluesy or bright? Was that E♭ or E?"),
+            .explain("A riff is a short phrase you repeat. Make one from the blues scale and you're writing rock.", .staff(m("C4 Eb4 F4 F#4 G4"))),
+            .quiz("Which note is NOT in the C blues scale?", ["E♭", "B♭", "D"], answer: 2),
+        ], drill: Concept.Drill(notes: m("C4 Eb4 F4 F#4 G4 Bb4"), rhythms: [[0, 0.5, 1, 1.5, 2], [0, 0.5, 1, 2, 2.5]],
+                        quizzes: [("A riff is…", ["A repeated short phrase", "A key signature", "A rest"], 0),
+                                  ("How many notes are in the blues scale?", ["5", "6", "7"], 1)],
+                        earSets: [m("E4 Eb4"), m("F4 F#4 G4")])),
+
         // MARK: Level 3
         Concept(id: "arpeggios", title: "Arpeggios", steps: [
             .explain("An arpeggio is a chord played one note at a time, like a harp.", .keys(m("C4 E4 G4 C5"))),

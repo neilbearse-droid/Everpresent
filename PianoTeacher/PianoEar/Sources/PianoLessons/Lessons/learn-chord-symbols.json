@@ -1,0 +1,107 @@
+{
+ "id": "learn-chord-symbols",
+ "order": 71,
+ "title": "Reading Chord Charts",
+ "summary": "C, Am, F, G: letters that name whole chords.",
+ "tempo": 80,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 2,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 4.0,
+   "duration": 2,
+   "notes": [
+    60,
+    64,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [
+    60,
+    64,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 8.0,
+   "duration": 2,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 10.0,
+   "duration": 2,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 12.0,
+   "duration": 2,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 16.0,
+   "duration": 4,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  }
+ ],
+ "kind": "learn",
+ "concept": "chord-symbols"
+}

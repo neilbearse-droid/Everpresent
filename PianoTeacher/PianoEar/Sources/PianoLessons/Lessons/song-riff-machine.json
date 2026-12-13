@@ -1,0 +1,696 @@
+{
+ "id": "song-riff-machine",
+ "order": 87,
+ "title": "Riff Machine",
+ "summary": "An original blues riff that follows the 12-bar road map: C, F, G.",
+ "tempo": 96,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 0.5,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 0.5,
+   "duration": 0.5,
+   "notes": [
+    63
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 1.0,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 1.5,
+   "duration": 0.5,
+   "notes": [
+    66
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 2.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 3.0,
+   "duration": 0.5,
+   "notes": [
+    70
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 3.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 4.0,
+   "duration": 0.5,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 4.5,
+   "duration": 0.5,
+   "notes": [
+    63
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 5.0,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 5.5,
+   "duration": 0.5,
+   "notes": [
+    66
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 6.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 7.0,
+   "duration": 0.5,
+   "notes": [
+    70
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 7.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 8.0,
+   "duration": 0.5,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 8.5,
+   "duration": 0.5,
+   "notes": [
+    63
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 9.0,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 9.5,
+   "duration": 0.5,
+   "notes": [
+    66
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 10.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 11.0,
+   "duration": 0.5,
+   "notes": [
+    70
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 11.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 12.0,
+   "duration": 0.5,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 12.5,
+   "duration": 0.5,
+   "notes": [
+    63
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 13.0,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 13.5,
+   "duration": 0.5,
+   "notes": [
+    66
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 14.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 15.0,
+   "duration": 0.5,
+   "notes": [
+    70
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 15.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 16.0,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 16.5,
+   "duration": 0.5,
+   "notes": [
+    68
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 17.0,
+   "duration": 0.5,
+   "notes": [
+    70
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 17.5,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 18.0,
+   "duration": 1,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 19.0,
+   "duration": 0.5,
+   "notes": [
+    75
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 19.5,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 20.0,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 20.5,
+   "duration": 0.5,
+   "notes": [
+    68
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 21.0,
+   "duration": 0.5,
+   "notes": [
+    70
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 21.5,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 22.0,
+   "duration": 1,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 23.0,
+   "duration": 0.5,
+   "notes": [
+    75
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 23.5,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 24.0,
+   "duration": 0.5,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 24.5,
+   "duration": 0.5,
+   "notes": [
+    63
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 25.0,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 25.5,
+   "duration": 0.5,
+   "notes": [
+    66
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 26.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 27.0,
+   "duration": 0.5,
+   "notes": [
+    70
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 27.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 28.0,
+   "duration": 0.5,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 28.5,
+   "duration": 0.5,
+   "notes": [
+    63
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 29.0,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 29.5,
+   "duration": 0.5,
+   "notes": [
+    66
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 30.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 31.0,
+   "duration": 0.5,
+   "notes": [
+    70
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 31.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 32.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 32.5,
+   "duration": 0.5,
+   "notes": [
+    70
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 33.0,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 33.5,
+   "duration": 0.5,
+   "notes": [
+    73
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 34.0,
+   "duration": 1,
+   "notes": [
+    74
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 35.0,
+   "duration": 0.5,
+   "notes": [
+    77
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 35.5,
+   "duration": 0.5,
+   "notes": [
+    74
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 36.0,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 36.5,
+   "duration": 0.5,
+   "notes": [
+    68
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 37.0,
+   "duration": 0.5,
+   "notes": [
+    70
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 37.5,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 38.0,
+   "duration": 1,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 39.0,
+   "duration": 0.5,
+   "notes": [
+    75
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 39.5,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 40.0,
+   "duration": 0.5,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 40.5,
+   "duration": 0.5,
+   "notes": [
+    63
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 41.0,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 41.5,
+   "duration": 0.5,
+   "notes": [
+    66
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 42.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 43.0,
+   "duration": 0.5,
+   "notes": [
+    70
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 43.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 44.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 44.5,
+   "duration": 0.5,
+   "notes": [
+    70
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 45.0,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 45.5,
+   "duration": 0.5,
+   "notes": [
+    73
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 46.0,
+   "duration": 1,
+   "notes": [
+    74
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 47.0,
+   "duration": 0.5,
+   "notes": [
+    77
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 47.5,
+   "duration": 0.5,
+   "notes": [
+    74
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 48.0,
+   "duration": 4,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  }
+ ],
+ "kind": "song"
+}

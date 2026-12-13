@@ -13,6 +13,7 @@ extension Era {
         case .romantic: .purple
         case .folk: .green
         case .american: .pink
+        case .modern: .teal
         }
     }
 
@@ -23,6 +24,7 @@ extension Era {
         case .romantic: "mountain.2.fill"
         case .folk: "leaf.fill"
         case .american: "star.fill"
+        case .modern: "waveform"
         }
     }
 }

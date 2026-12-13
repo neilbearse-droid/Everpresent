@@ -1,0 +1,208 @@
+{
+ "id": "song-fate",
+ "order": 68,
+ "title": "Symphony No. 5 (the opening)",
+ "summary": "Beethoven, 1808. Four notes that knock at the door: short-short-short-LONG.",
+ "tempo": 96,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": -3,
+ "hands": "both",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 0.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 0.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 1.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 1.5,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [
+    63
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 4.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 4.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 4.5,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 5.0,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 5.5,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [
+    62
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 8.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 8.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 8.5,
+   "duration": 0.5,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 9.0,
+   "duration": 0.5,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 9.5,
+   "duration": 0.5,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 10.0,
+   "duration": 2,
+   "notes": [
+    51
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 12.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 12.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 12.5,
+   "duration": 0.5,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 13.0,
+   "duration": 0.5,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 13.5,
+   "duration": 0.5,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [
+    50
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 16.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 16.0,
+   "duration": 4,
+   "notes": [
+    60,
+    63,
+    67
+   ],
+   "hand": "right"
+  }
+ ],
+ "kind": "song"
+}

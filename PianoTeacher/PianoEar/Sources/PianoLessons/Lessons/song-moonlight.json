@@ -1,0 +1,522 @@
+{
+ "id": "song-moonlight",
+ "order": 104,
+ "title": "Moonlight Sonata (opening)",
+ "summary": "Beethoven, 1801. Slow, rolling broken chords. Keep them smooth and quiet.",
+ "tempo": 48,
+ "timeSignature": [
+  6,
+  8
+ ],
+ "keySignature": 0,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 0.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 1.0,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 1.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 2.5,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 3.0,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 3.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 4.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 5.0,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 5.5,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 6.0,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 6.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 7.0,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 7.5,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 8.5,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 9.0,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 9.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 10.0,
+   "duration": 0.5,
+   "notes": [
+    74
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 10.5,
+   "duration": 0.5,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 11.0,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 11.5,
+   "duration": 0.5,
+   "notes": [
+    74
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 12.5,
+   "duration": 0.5,
+   "notes": [
+    68
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 13.0,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 13.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 14.0,
+   "duration": 0.5,
+   "notes": [
+    68
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 14.5,
+   "duration": 0.5,
+   "notes": [
+    71
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 15.0,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 15.5,
+   "duration": 0.5,
+   "notes": [
+    68
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 16.0,
+   "duration": 0.5,
+   "notes": [
+    74
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 16.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 17.0,
+   "duration": 0.5,
+   "notes": [
+    68
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 17.5,
+   "duration": 0.5,
+   "notes": [
+    74
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 18.0,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 18.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 19.0,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 19.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 20.0,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 20.5,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 21.0,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 21.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 22.0,
+   "duration": 0.5,
+   "notes": [
+    72
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 22.5,
+   "duration": 1.5,
+   "notes": [
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  }
+ ],
+ "kind": "song"
+}

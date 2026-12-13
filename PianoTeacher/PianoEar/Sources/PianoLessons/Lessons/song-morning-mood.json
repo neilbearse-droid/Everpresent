@@ -1,0 +1,368 @@
+{
+ "id": "song-morning-mood",
+ "order": 99,
+ "title": "Morning Mood",
+ "summary": "Grieg, 1875. A sunrise in 6/8: two gentle beats per bar.",
+ "tempo": 60,
+ "timeSignature": [
+  6,
+  8
+ ],
+ "keySignature": 0,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 0.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 1.0,
+   "duration": 0.5,
+   "notes": [
+    62
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 1.5,
+   "duration": 0.5,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 2.0,
+   "duration": 0.5,
+   "notes": [
+    62
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 2.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 3.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 3.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 4.0,
+   "duration": 0.5,
+   "notes": [
+    62
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 4.5,
+   "duration": 0.5,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 5.0,
+   "duration": 0.5,
+   "notes": [
+    62
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 5.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 6.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 6.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 7.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 7.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 8.0,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 8.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 9.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 9.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 10.0,
+   "duration": 0.5,
+   "notes": [
+    62
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 10.5,
+   "duration": 1.5,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 12.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 12.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 13.0,
+   "duration": 0.5,
+   "notes": [
+    62
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 13.5,
+   "duration": 0.5,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 14.0,
+   "duration": 0.5,
+   "notes": [
+    62
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 14.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 15.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 15.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 16.0,
+   "duration": 0.5,
+   "notes": [
+    62
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 16.5,
+   "duration": 0.5,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 17.0,
+   "duration": 0.5,
+   "notes": [
+    62
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 17.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 18.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 18.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 19.0,
+   "duration": 0.5,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 19.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 20.0,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 20.5,
+   "duration": 0.5,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 21.0,
+   "duration": 0.5,
+   "notes": [
+    62
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 21.5,
+   "duration": 0.5,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 22.0,
+   "duration": 0.5,
+   "notes": [
+    62
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 22.5,
+   "duration": 1.5,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  }
+ ],
+ "kind": "song"
+}

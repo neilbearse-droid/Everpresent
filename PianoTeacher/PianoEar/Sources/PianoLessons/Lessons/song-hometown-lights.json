@@ -1,0 +1,552 @@
+{
+ "id": "song-hometown-lights",
+ "order": 73,
+ "title": "Hometown Lights",
+ "summary": "An original ballad on the 50s chord loop: C, Am, F, G. Then sing out the hook.",
+ "tempo": 84,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "both",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 1,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 0.0,
+   "duration": 1,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 1.0,
+   "duration": 3,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 1.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 2.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 3.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 4.0,
+   "duration": 1,
+   "notes": [
+    57
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 4.0,
+   "duration": 1,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 5.0,
+   "duration": 3,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 5.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 6.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 7.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 8.0,
+   "duration": 1,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 8.0,
+   "duration": 1,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 9.0,
+   "duration": 3,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 9.0,
+   "duration": 1,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 10.0,
+   "duration": 1,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 11.0,
+   "duration": 1,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 12.0,
+   "duration": 1,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 12.0,
+   "duration": 1,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 13.0,
+   "duration": 3,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 13.0,
+   "duration": 1,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 14.0,
+   "duration": 1,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 15.0,
+   "duration": 1,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 16.0,
+   "duration": 1,
+   "notes": [
+    48
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 16.0,
+   "duration": 1,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 17.0,
+   "duration": 3,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 17.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 18.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 19.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 20.0,
+   "duration": 1,
+   "notes": [
+    57
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 20.0,
+   "duration": 1,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 21.0,
+   "duration": 3,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 21.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 22.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 23.0,
+   "duration": 1,
+   "notes": [
+    60,
+    64,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 24.0,
+   "duration": 1,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 24.0,
+   "duration": 1,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 25.0,
+   "duration": 3,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 25.0,
+   "duration": 1,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 26.0,
+   "duration": 1,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 27.0,
+   "duration": 1,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 28.0,
+   "duration": 1,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 28.0,
+   "duration": 1,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 29.0,
+   "duration": 3,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 29.0,
+   "duration": 1,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 30.0,
+   "duration": 1,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 31.0,
+   "duration": 1,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 32.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 32.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 33.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 34.0,
+   "duration": 1,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 35.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 36.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 36.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 37.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 38.0,
+   "duration": 2,
+   "notes": [
+    60
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 40.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 40.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 41.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 42.0,
+   "duration": 1,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 43.0,
+   "duration": 1,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 44.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 44.0,
+   "duration": 4,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 48.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 48.0,
+   "duration": 4,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  }
+ ],
+ "kind": "song"
+}

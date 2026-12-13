@@ -37,7 +37,8 @@
       "learn-steps-skips",
       "15-steps-and-skips",
       "18-au-clair-de-la-lune",
-      "song-lightly-row"
+      "song-lightly-row",
+      "song-oh-susanna"
      ]
     },
     {
@@ -77,7 +78,8 @@
      "lessons": [
       "learn-three-four",
       "07-waltz-in-three",
-      "song-amazing-grace"
+      "song-amazing-grace",
+      "song-we-wish-you"
      ]
     },
     {
@@ -147,7 +149,8 @@
       "learn-key-signatures",
       "practice-g-major",
       "29-minuet-in-g",
-      "30-minuet-together"
+      "30-minuet-together",
+      "song-eine-kleine"
      ]
     },
     {
@@ -158,7 +161,9 @@
       "learn-dotted-quarter",
       "practice-dotted",
       "06-ode-to-joy",
-      "12-ode-to-joy-together"
+      "12-ode-to-joy-together",
+      "song-auld-lang-syne",
+      "song-deck-the-halls"
      ]
     },
     {
@@ -169,7 +174,71 @@
       "learn-major-minor",
       "practice-minor-five",
       "song-happy-birthday",
-      "song-mountain-king"
+      "song-mountain-king",
+      "song-drunken-sailor"
+     ]
+    },
+    {
+     "title": "Motifs",
+     "subtitle": "Small ideas, big pieces",
+     "color": "blue",
+     "lessons": [
+      "learn-motifs",
+      "practice-motifs",
+      "song-fate",
+      "song-carol-of-the-bells",
+      "song-korobeiniki"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Pop Studio",
+   "subtitle": "Chord charts, grooves and the blues: play the songs you love",
+   "units": [
+    {
+     "title": "Chord Charts",
+     "subtitle": "Letters that name whole chords",
+     "color": "purple",
+     "lessons": [
+      "learn-chord-symbols",
+      "practice-chord-symbols",
+      "song-hometown-lights"
+     ]
+    },
+    {
+     "title": "The Pop Loop",
+     "subtitle": "I\u2013V\u2013vi\u2013IV and smooth inversions",
+     "color": "pink",
+     "lessons": [
+      "learn-pop-loop",
+      "learn-inversions",
+      "practice-inversions",
+      "song-sunset-drive"
+     ]
+    },
+    {
+     "title": "Grooves",
+     "subtitle": "Syncopation and pop piano patterns",
+     "color": "orange",
+     "lessons": [
+      "learn-syncopation",
+      "learn-pop-patterns",
+      "practice-grooves",
+      "song-entertainer",
+      "song-neon-nights"
+     ]
+    },
+    {
+     "title": "Blues and Riffs",
+     "subtitle": "The 12-bar blues and the blues scale",
+     "color": "teal",
+     "lessons": [
+      "learn-twelve-bar",
+      "learn-blues-scale",
+      "practice-blues",
+      "song-level-up",
+      "song-riff-machine"
      ]
     }
    ]
@@ -186,7 +255,8 @@
       "learn-scales",
       "practice-c-scale",
       "practice-g-scale",
-      "song-canon"
+      "song-canon",
+      "song-spring"
      ]
     },
     {
@@ -206,7 +276,9 @@
      "lessons": [
       "learn-six-eight",
       "practice-six-eight",
-      "song-row-row"
+      "song-row-row",
+      "song-morning-mood",
+      "song-silent-night"
      ]
     }
    ]
@@ -222,7 +294,8 @@
      "lessons": [
       "learn-arpeggios",
       "practice-broken-chords",
-      "song-prelude-in-c"
+      "song-prelude-in-c",
+      "song-moonlight"
      ]
     },
     {
@@ -232,7 +305,8 @@
      "lessons": [
       "learn-minor-keys",
       "practice-a-minor-scale",
-      "song-fur-elise"
+      "song-fur-elise",
+      "song-greensleeves"
      ]
     }
    ]

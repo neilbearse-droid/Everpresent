@@ -1,0 +1,219 @@
+{
+ "id": "practice-grooves",
+ "order": 80,
+ "title": "Groove Drill",
+ "summary": "Chords on the off-beats. Count 1-and-2-and.",
+ "tempo": 80,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 0.5,
+   "duration": 0.5,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 1.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 1.5,
+   "duration": 0.5,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 2.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 2.5,
+   "duration": 0.5,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 3.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 3.5,
+   "duration": 0.5,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 4.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 4.5,
+   "duration": 0.5,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 5.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 5.5,
+   "duration": 0.5,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 6.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 6.5,
+   "duration": 0.5,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 7.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 7.5,
+   "duration": 0.5,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 8.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 8.5,
+   "duration": 0.5,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 9.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 9.5,
+   "duration": 0.5,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 10.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 10.5,
+   "duration": 0.5,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 11.0,
+   "duration": 0.5,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 11.5,
+   "duration": 0.5,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 12.0,
+   "duration": 4,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  }
+ ],
+ "kind": "practice",
+ "concept": "syncopation"
+}

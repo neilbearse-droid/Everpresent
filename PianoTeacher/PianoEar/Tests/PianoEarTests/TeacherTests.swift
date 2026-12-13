@@ -176,7 +176,7 @@ struct TeacherTests {
     /// From never played to Level 3, and every unit teaches before it
     /// drills, and drills before it plays songs.
     @Test func courseTeachesConceptsBeforeSongs() {
-        #expect(Course.stages.map(\.name) == ["First Steps", "Prep A", "Prep B", "Level 1", "Level 2", "Level 3"])
+        #expect(Course.stages.map(\.name) == ["First Steps", "Prep A", "Prep B", "Level 1", "Pop Studio", "Level 2", "Level 3"])
         let ids = Course.units.flatMap(\.lessonIDs)
         #expect(ids == LessonLibrary.all.sorted { $0.order < $1.order }.map(\.id))
         #expect(Set(ids).count == LessonLibrary.all.count)
@@ -233,7 +233,11 @@ struct TeacherTests {
         #expect(kinds.firstIndex(of: .rhythmEcho)! < kinds.firstIndex(of: .listenAndCopy)!)
         #expect(kinds.firstIndex(of: .copyByEar)! < kinds.firstIndex(of: .listenAndCopy)!)
         #expect(kinds.last == .readAndPlay)
-        #expect(kinds.contains(.improvise))           // even-numbered lessons
+        // A duet with Pip in every other song (even-numbered lessons).
+        #expect(kinds.contains(.improvise) == Self.lesson("06-ode-to-joy").order.isMultiple(of: 2))
+        let duets = LessonLibrary.all.filter { $0.lessonKind == .song }
+            .filter { Teacher.challenges(for: $0).contains { $0.kind == .improvise } }
+        #expect(duets.count >= 10, "only \(duets.count) songs have a duet")
         // The warm-up reviews the lesson before.
         let previous = Set(Teacher.singleNotes(in: Teacher.previousLesson(before: Self.lesson("06-ode-to-joy"))!))
         let warm = WaitModeSession.steps(for: run[0].phrase)[0].notes

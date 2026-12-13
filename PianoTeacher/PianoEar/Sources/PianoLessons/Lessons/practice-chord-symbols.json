@@ -1,0 +1,107 @@
+{
+ "id": "practice-chord-symbols",
+ "order": 72,
+ "title": "Chord Chart Drill",
+ "summary": "Six chords from their names: C, Dm, Em, F, G, Am.",
+ "tempo": 80,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 2,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [
+    62,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 4.0,
+   "duration": 2,
+   "notes": [
+    59,
+    64,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 8.0,
+   "duration": 2,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 10.0,
+   "duration": 2,
+   "notes": [
+    60,
+    64,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 12.0,
+   "duration": 2,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 16.0,
+   "duration": 4,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right"
+  }
+ ],
+ "kind": "practice",
+ "concept": "chord-symbols"
+}
