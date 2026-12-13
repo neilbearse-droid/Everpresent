@@ -96,6 +96,9 @@ struct HomeView: View {
         }
         .task {
             if ear.calibration == nil { ear.apply(PianoSetup.latest(in: modelContext)) }
+            #if DEBUG
+            openSmokeRoute()
+            #endif
         }
         .onChange(of: profiles.map(\.profileID), initial: true) { _, ids in
             // Keep a valid player selected.
@@ -103,6 +106,39 @@ struct HomeView: View {
         }
     }
 }
+
+#if DEBUG
+extension HomeView {
+    /// CI smoke test: `-smokeRoute learn:01-middle-c` (a launch argument,
+    /// read through UserDefaults) opens that screen straight away, with a
+    /// sample player, so a simulator run can check it draws without crashing.
+    fileprivate func openSmokeRoute() {
+        guard let spec = UserDefaults.standard.string(forKey: "smokeRoute") else { return }
+        if profiles.isEmpty {
+            let p = Profile(name: "Sam", color: .teal)
+            modelContext.insert(p)
+            modelContext.insert(PracticeLog(profileID: p.profileID, date: Date().addingTimeInterval(-86_400), seconds: 600, activity: "learn"))
+            modelContext.insert(PracticeLog(profileID: p.profileID, date: Date(), seconds: 300, activity: "play"))
+            try? modelContext.save()
+            player.currentID = p.profileID
+        }
+        let parts = spec.split(separator: ":").map(String.init)
+        let route: Route? = switch parts.first {
+        case "lessons": .lessons
+        case "learn" where parts.count > 1: .learn(parts[1])
+        case "play" where parts.count > 1: .play(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)
+        case "findTheNote": .findTheNote
+        case "freePlay": .freePlay
+        case "calibration": .calibration
+        case "timingCheck": .timingCheck
+        case "parent": .parent
+        case "earLab": .earLab
+        default: nil
+        }
+        if let route { path = [route] }
+    }
+}
+#endif
 
 /// "Who's playing?" One big chip per kid, plus one to add a player.
 private struct PlayerPicker: View {

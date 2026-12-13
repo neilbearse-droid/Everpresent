@@ -25,11 +25,13 @@ enum MusicFont {
         case flag8thUp = 0xE240
         case flag8thDown = 0xE241
         case augmentationDot = 0xE1E7
-        case timeSig0 = 0xE080   // digits 0 to 9 follow in order
+        case timeSig0 = 0xE080, timeSig1, timeSig2, timeSig3, timeSig4,
+             timeSig5, timeSig6, timeSig7, timeSig8, timeSig9
 
-        /// Time-signature digit glyph.
+        /// Time-signature digit glyph. (Every digit needs its own case: an
+        /// enum raw value with no case is nil, and this crashed on 4/4.)
         static func timeSigDigit(_ d: Int) -> Glyph {
-            Glyph(rawValue: 0xE080 + UInt16(max(0, min(9, d))))!
+            Glyph(rawValue: 0xE080 + UInt16(max(0, min(9, d)))) ?? .timeSig0
         }
     }
 
