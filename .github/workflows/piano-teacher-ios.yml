@@ -84,4 +84,7 @@ jobs:
       - name: PianoEar tests (macOS)
         working-directory: PianoTeacher/PianoEar
         timeout-minutes: 15
-        run: swift test -c release -Xswiftc -enable-testing 2>&1 | tail -15
+        run: |
+          set -o pipefail
+          swift test -c release -Xswiftc -enable-testing 2>&1 | tee test.log | grep -E "✘|recorded an issue|Test run" | grep -v "^◇" | cut -c1-400 | head -60 || true
+          grep -q "Test run with .* passed" test.log
