@@ -117,6 +117,24 @@ public struct EarConfig: Sendable, Codable, Equatable {
     /// The ratios above are multiplied by this when the lower key is in the
     /// bass (below `weakFundamentalBelowMIDI`), where 2nd partials are strong.
     public var bassShadowRatioScale: Double = 2.0
+    /// When a chord expects both a key and its octave, twelfth or double
+    /// octave below, the octave guard is eased by this much for the upper
+    /// key: the two were asked for together, so the upper key only has to
+    /// show some energy of its own, not a lot.
+    public var expectedPairShadowRelaxDB: Double = 3
+    /// For an expected octave pair, the upper key also counts when the lower
+    /// key's 4th partial is at least this much above its 3rd (an upper note
+    /// boosts only the lower note's even partials).
+    public var octavePairEvenBoostDB: Double = 2.5
+    /// The octave guard lets a key through when its own fundamental rose by
+    /// at least `shadowEscapeRiseDB` over the last few frames while the lower
+    /// key's unshared partials rose at least `shadowEscapeMarginDB` less: a
+    /// fresh note over a lower note that is only ringing.
+    public var shadowEscapeRiseDB: Double = 9
+    public var shadowEscapeMarginDB: Double = 6
+    /// ...and only if the lower key was already ringing steadily: its
+    /// unshared partials rose by no more than this.
+    public var shadowEscapeMaxLowerRiseDB: Double = 4
     /// A lower key can only shadow this one if its own fundamental is within
     /// this many dB of its 2nd/3rd partials and of this key's fundamental.
     public var shadowParentFundamentalDB: Double = 20
@@ -128,11 +146,30 @@ public struct EarConfig: Sendable, Codable, Equatable {
     /// expected key is sounding, the onset is credited to the expected keys.
     public var creditRingingOnOnset: Bool = true
     public var ringingOnsetWindowFrames: Int = 8
+    /// In a chord, a key credited as "re-struck while ringing" must gain at
+    /// least this much level after the onset.
+    public var ringingRestrikeRiseDB: Double = 1.5
 
     /// All notes of a chord must strike within this window.
     public var gatherWindowSeconds: Double = 0.120
+    /// An expected note that is still held keeps counting toward its chord
+    /// for this long after it was struck, so a chord whose hands land a few
+    /// hundred milliseconds apart is still accepted (kids in wait mode do
+    /// this all the time). Set it to `gatherWindowSeconds` for strict timing.
+    public var heldNoteGatherSeconds: Double = 1.0
 
     // MARK: Wrong notes (be forgiving)
+
+    /// A key that was sounding at any point between these two times before
+    /// it "struck" is never flagged as wrong: it is a note still ringing
+    /// from an earlier step, lifted for a moment by a new note's attack or a
+    /// shared overtone, not a fresh mistake. (The minimum age skips the
+    /// strike's own attack.)
+    public var wrongRingingLookbackSeconds: Double = 0.25
+    public var wrongRingingMinAgeSeconds: Double = 0.03
+    /// A lower key only excuses a wrong-looking key as its overtone if it
+    /// actually struck within this many seconds.
+    public var parentStrikeMemorySeconds: Double = 6
 
     /// A non-expected key is flagged only if it is this far above its floor...
     public var wrongPresenceDB: Double = 24

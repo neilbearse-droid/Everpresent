@@ -1,0 +1,476 @@
+{
+ "id": "12-ode-to-joy-together",
+ "order": 12,
+ "title": "Ode to Joy, Hands Together",
+ "summary": "The tune you know, with chords underneath.",
+ "tempo": 90,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "both",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 4,
+   "notes": [
+    48,
+    52,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    3,
+    1
+   ]
+  },
+  {
+   "beat": 0.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 1.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 3.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 4,
+   "notes": [
+    47,
+    50,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    3,
+    1
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 5.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 6.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 7.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 4,
+   "notes": [
+    48,
+    52,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    3,
+    1
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 9.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 10.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 11.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 4,
+   "notes": [
+    47,
+    50,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    3,
+    1
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 1.5,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 13.5,
+   "duration": 0.5,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 16.0,
+   "duration": 4,
+   "notes": [
+    48,
+    52,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    3,
+    1
+   ]
+  },
+  {
+   "beat": 16.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 17.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 18.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 19.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 20.0,
+   "duration": 4,
+   "notes": [
+    47,
+    50,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    3,
+    1
+   ]
+  },
+  {
+   "beat": 20.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 21.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 22.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 23.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 24.0,
+   "duration": 4,
+   "notes": [
+    52,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    3,
+    1
+   ]
+  },
+  {
+   "beat": 24.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 25.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 26.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 27.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 28.0,
+   "duration": 2,
+   "notes": [
+    47,
+    50,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    3,
+    1
+   ]
+  },
+  {
+   "beat": 28.0,
+   "duration": 1.5,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 29.5,
+   "duration": 0.5,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 30.0,
+   "duration": 2,
+   "notes": [
+    48,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    1
+   ]
+  },
+  {
+   "beat": 30.0,
+   "duration": 2,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  }
+ ]
+}

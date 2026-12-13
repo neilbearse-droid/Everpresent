@@ -1,0 +1,119 @@
+{
+ "id": "09-thirds",
+ "order": 9,
+ "title": "Thirds",
+ "summary": "Two keys at once, with one key skipped between them.",
+ "tempo": 80,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 2,
+   "notes": [
+    60,
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    3
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [
+    62,
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    2,
+    4
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 4,
+   "notes": [
+    64,
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    3,
+    5
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 2,
+   "notes": [
+    62,
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    2,
+    4
+   ]
+  },
+  {
+   "beat": 10.0,
+   "duration": 2,
+   "notes": [
+    60,
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    3
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 1,
+   "notes": [
+    62,
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    2,
+    4
+   ]
+  },
+  {
+   "beat": 13.0,
+   "duration": 1,
+   "notes": [
+    64,
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    3,
+    5
+   ]
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [
+    60,
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    3
+   ]
+  }
+ ]
+}

@@ -16,13 +16,15 @@ def glyph(code, x, y, colour='black'):
     gs[name].draw(TransformPen(pen, (k, 0, 0, -k, x, y)))
     return f'<path d="{pen.getCommands()}" fill="{colour}"/>'
 def adv(code): return font['hmtx'][cmap[code]][0] * 4 * S / upm
+A = 4
 def Y(step, staff):
-    bottom = 8 * S if staff == 't' else 17 * S
+    bottom = (A + 4) * S if staff == 't' else (A + 13) * S
     return bottom - (step - (30 if staff == 't' else 18)) * S / 2
 COL = {}
 out = []
 for f in sorted(glob.glob(os.path.join(sys.argv[2], '*.json'))):
-    L = json.load(open(f)); W = L["width"] * S + 20; H = 22 * S
+    L = json.load(open(f)); W = L["width"] * S + 20
+    A = L.get("above", 4); H = (A + 13 + L.get("below", 5)) * S
     o = [f'<div style="font:bold 16px sans-serif">{L["title"]}</div><svg width="{W}" height="{H}" style="background:white">']
     for st in 'tb':
         for i in range(5):
@@ -45,14 +47,17 @@ for f in sorted(glob.glob(os.path.join(sys.argv[2], '*.json'))):
     for r in L['rests']:
         c = {'whole': 0xE4E3, 'half': 0xE4E4, 'quarter': 0xE4E5, 'eighth': 0xE4E6}[r['kind']]
         o.append(glyph(c, r['x'] * S - adv(c) / 2, Y(r['step'], r['s'])))
+    left = {}
+    for h in L['heads']: left[h['e']] = min(left.get(h['e'], 0), h.get('dx', 0))
     for h in L['heads']:
-        c = {'whole': 0xE0A2, 'half': 0xE0A3, 'filled': 0xE0A4}[h['kind']]; w = adv(c); x = h['x'] * S; y = Y(h['step'], h['s'])
+        c = {'whole': 0xE0A2, 'half': 0xE0A3, 'filled': 0xE0A4}[h['kind']]; w = adv(c); x = (h['x'] + h.get('dx', 0)) * S; y = Y(h['step'], h['s'])
+        cl = (h['x'] + left[h['e']]) * S
         for l in h['ledgers']:
             ly = Y(l, h['s']); o.append(f'<line x1="{x-w*.8}" x2="{x+w*.8}" y1="{ly}" y2="{ly}" stroke="black" stroke-width="{S*.16}"/>')
         o.append(glyph(c, x - w / 2, y))
         if h['acc']:
             a = {'sharp': 0xE262, 'flat': 0xE260, 'natural': 0xE261}[h['acc']]
-            o.append(glyph(a, x - w / 2 - adv(a) - S * .25, y))
+            o.append(glyph(a, cl - w / 2 - adv(a) - S * .25 - h.get('col', 0) * S * 1.1, y))
         if h['dot']:
             ds = h['step'] + 1 if h['step'] % 2 == 0 else h['step']
             o.append(f'<circle cx="{x + w/2 + S*.45}" cy="{Y(ds, h["s"])}" r="{S*.2}"/>')

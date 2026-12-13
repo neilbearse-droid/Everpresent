@@ -31,6 +31,11 @@ public struct ScoreLayout: Sendable {
         /// Ledger line steps needed for this head.
         public var ledgers: [Int]
         public var eventIndex: Int
+        /// Sideways shift of the notehead in staff spaces: in a chord with a
+        /// second, one of the two heads sits on the other side of the stem.
+        public var xOffset: Double = 0
+        /// Accidentals in a chord stack leftwards in columns; 0 is nearest.
+        public var accidentalColumn: Int = 0
     }
 
     public struct Stem: Sendable {
@@ -82,6 +87,12 @@ public struct ScoreLayout: Sendable {
     /// Clefs, key and time signature sit left of this; notes scroll to its right.
     public private(set) var headerWidth: Double = 0
     public private(set) var width: Double = 0
+    /// Staff spaces needed above the treble staff's top line and below the
+    /// bass staff's bottom line (at least 4 and 5).
+    public private(set) var spaceAbove: Double = 4
+    public private(set) var spaceBelow: Double = 5
+    /// Total height in staff spaces: margins, two staves and the 5-space gap.
+    public var height: Double { spaceAbove + 4 + 5 + 4 + spaceBelow }
     /// x of each event (by index into `Lesson.events`).
     public private(set) var eventX: [Int: Double] = [:]
 
@@ -149,6 +160,15 @@ public struct ScoreLayout: Sendable {
         while b < end - 1e-9 { positions.insert(b); b += barBeats }
         let sorted = positions.sorted()
         let accidentalBeats = Set(lesson.events.enumerated().filter { needsAccidentalRoom($0.element, preferFlats: preferFlats, keyAlter: keyAlter) }.map(\.element.beat))
+        // Chords with accidentals close together need extra columns of room.
+        var accidentalColumns: [Double: Int] = [:]
+        for e in lesson.events where accidentalBeats.contains(e.beat) {
+            let accSteps = e.notes.filter { needsAccidentalRoom(LessonEvent(beat: e.beat, duration: e.duration, notes: [$0], hand: e.hand), preferFlats: preferFlats, keyAlter: keyAlter) }
+                .map { n -> Int in let sp = Self.spell(n, preferFlats: preferFlats); return sp.octave * 7 + sp.letter }.sorted()
+            var cols = 1
+            for (a, b) in zip(accSteps, accSteps.dropFirst()) where b - a < 6 { cols += 1 }
+            accidentalColumns[e.beat] = max(accidentalColumns[e.beat] ?? 1, min(cols, 3))
+        }
 
         x += 1.2
         var beatX: [Double: Double] = [:]
@@ -158,7 +178,7 @@ public struct ScoreLayout: Sendable {
                 barlines.append(x)
                 x += 1.4
             }
-            if accidentalBeats.contains(p) { x += 1.0 }
+            if accidentalBeats.contains(p) { x += 1.0 * Double(accidentalColumns[p] ?? 1) }
             beatX[p] = x
             let next = i + 1 < sorted.count ? sorted[i + 1] : end
             let gap = max(0, next - p)
@@ -221,9 +241,12 @@ public struct ScoreLayout: Sendable {
                 steps.append(step)
             }
 
+            let mid = Self.middleStep(staff)
+            let chordUp = steps.isEmpty ? true : Double(steps.min()! + steps.max()!) / 2 < Double(mid)
+            Self.arrangeChord(&heads, from: heads.count - steps.count, stemUp: chordUp)
+
             if headKind != .whole, let lo = steps.min(), let hi = steps.max() {
-                let mid = Self.middleStep(staff)
-                let up = Double(lo + hi) / 2 < Double(mid)
+                let up = chordUp
                 let length = 7.0
                 let flags = base == 0.5 ? 1 : 0
                 if up {
@@ -245,8 +268,12 @@ public struct ScoreLayout: Sendable {
                 let stem = stems.last(where: { $0.eventIndex == i })
                 let highest = max(hi, top, Int((stem?.up == true ? stem!.toStep : 0).rounded(.up)) - 1)
                 let lowest = min(lo, Self.bottomStep(staff), Int((stem?.up == false ? stem!.toStep : 99).rounded(.down)) + 1)
-                for (k, number) in zip(f.indices, f) {
-                    let row = above ? f.count - 1 - k : k
+                // Stack a chord's numbers like its notes: the highest note's
+                // finger on top, above the staff and below it alike.
+                let byPitch = f.count == e.notes.count
+                    ? zip(e.notes, f).sorted { $0.0 < $1.0 }.map(\.1) : f
+                for (k, number) in zip(byPitch.indices, byPitch) {
+                    let row = above ? k : byPitch.count - 1 - k
                     let base = above ? Double(highest + 4) : Double(lowest - 4)
                     fingers.append(Finger(staff: staff, x: ex, step: base, number: number, eventIndex: i, row: row))
                 }
@@ -260,6 +287,51 @@ public struct ScoreLayout: Sendable {
         for k in fingers.indices {
             if fingers[k].staff == .treble, let r = trebleRow { fingers[k].step = r + 3 * Double(fingers[k].row) }
             if fingers[k].staff == .bass, let r = bassRow { fingers[k].step = r - 3 * Double(fingers[k].row) }
+        }
+
+        // How far the music reaches beyond the staves, so the view can make
+        // room for a stack of chord fingers instead of cutting it off.
+        // Finger numbers are about 1.25 spaces tall, so half of that again.
+        var top = Double(Self.trebleBottom + 8)
+        var bottom = Double(Self.bassBottom)
+        for h in heads where h.staff == .treble { top = max(top, Double(h.step + 1)) }
+        for h in heads where h.staff == .bass { bottom = min(bottom, Double(h.step - 1)) }
+        for st in stems where st.staff == .treble { top = max(top, st.toStep) }
+        for st in stems where st.staff == .bass { bottom = min(bottom, st.toStep) }
+        for f in fingers where f.staff == .treble { top = max(top, f.step + 1.3) }
+        for f in fingers where f.staff == .bass { bottom = min(bottom, f.step - 1.3) }
+        spaceAbove = max(4, (top - Double(Self.trebleBottom + 8)) / 2 + 0.3)
+        spaceBelow = max(5, (Double(Self.bassBottom) - bottom) / 2 + 0.3)
+    }
+
+    /// Places a chord's heads and accidentals so nothing collides.
+    ///
+    /// Heads: walking from the stem's end of the chord, a head one step
+    /// (a second) from an un-shifted neighbour moves to the other side of
+    /// the stem. Accidentals: from the top down, each takes the first column
+    /// with no accidental within 6 steps of it.
+    static func arrangeChord(_ heads: inout [Head], from start: Int, stemUp: Bool) {
+        let idx = Array(heads.indices.suffix(from: start)).sorted { heads[$0].step < heads[$1].step }
+        guard idx.count > 1 else { return }
+        let headWidth = 1.18
+        let order = stemUp ? idx : idx.reversed()
+        var previous: (step: Int, shifted: Bool)?
+        for i in order {
+            if let p = previous, abs(heads[i].step - p.step) == 1, !p.shifted {
+                heads[i].xOffset = stemUp ? headWidth : -headWidth
+                previous = (heads[i].step, true)
+            } else {
+                previous = (heads[i].step, false)
+            }
+        }
+        var columns: [[Int]] = []
+        for i in idx.reversed() where heads[i].accidental != nil {
+            let step = heads[i].step
+            var c = 0
+            while c < columns.count, columns[c].contains(where: { abs($0 - step) < 6 }) { c += 1 }
+            if c == columns.count { columns.append([]) }
+            columns[c].append(step)
+            heads[i].accidentalColumn = c
         }
     }
 

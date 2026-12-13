@@ -54,11 +54,21 @@ public final class ExpectationChecker {
     private var wrongCandidates: [Int: Int] = [:] // midi -> frames persisted
     private var confirmedWrong: Set<Int> = []
     private var onsetWatch: OnsetWatch?
+    /// The previous frame's sounding keys and levels.
+    private var previous: StrikeFrame?
+    /// When each key last struck (detector clock), whatever was expected.
+    private var lastStrikeTime = [TimeInterval](repeating: -.infinity, count: Piano.keyCount)
+    /// Recent frames' sounding keys, oldest first (about the last 0.3 s).
+    private var soundingHistory: [(time: TimeInterval, sounding: [Bool])] = []
 
     private struct OnsetWatch {
         var start: TimeInterval
         var framesLeft: Int
         var otherKeyStruck = false
+        /// Expected keys already sounding just before the onset, with their
+        /// level then, and the highest level each reached since.
+        var ringingBefore: [Int: Float] = [:]
+        var peak: [Int: Float] = [:]
     }
 
     /// Intervals (in semitones) at which the partials of a note fall on
@@ -73,6 +83,8 @@ public final class ExpectationChecker {
     /// Starts a new attempt. Pass an empty set for a rest (nothing is judged).
     public func expect(_ notes: Set<Int>) {
         expected = notes
+        detector.expectedKeys = notes
+        detector.shadowRelaxedKeys = notes.filter { m in [12, 19, 24].contains { notes.contains(m - $0) } }
         satisfied = false
         recent.removeAll()
         clusterStart = nil
@@ -92,13 +104,32 @@ public final class ExpectationChecker {
     /// view that also wants the strikes, share the detector).
     @discardableResult
     public func process(_ sf: StrikeFrame) -> Verdict? {
+        let before = previous
+        if sf.isReady {
+            for strike in sf.strikes { lastStrikeTime[Piano.index(strike.midi)] = strike.time }
+            previous = sf
+            soundingHistory.append((sf.time, sf.sounding))
+            while let first = soundingHistory.first, sf.time - first.time > config.wrongRingingLookbackSeconds + 0.05 {
+                soundingHistory.removeFirst()
+            }
+        }
         guard sf.isReady, !expected.isEmpty, !satisfied else { return nil }
         let now = sf.time
         let hop = config.hopSeconds
 
-        // 1. New strikes.
-        if sf.frame.isOnset, onsetWatch == nil {
-            onsetWatch = OnsetWatch(start: now, framesLeft: config.ringingOnsetWindowFrames)
+        // 1. New strikes. An onset opens a "ringing re-strike" watch when
+        //    some expected keys were already sounding just before it (see
+        //    step 4).
+        if sf.frame.isOnset, onsetWatch == nil, let before {
+            var ringing: [Int: Float] = [:]
+            for m in expected where before.isSounding(m) { ringing[m] = before.frame.salienceDB[Piano.index(m)] }
+            if !ringing.isEmpty {
+                onsetWatch = OnsetWatch(start: now, framesLeft: config.ringingOnsetWindowFrames, ringingBefore: ringing, peak: ringing)
+            }
+        }
+        if var watch = onsetWatch {
+            for m in watch.ringingBefore.keys { watch.peak[m] = max(watch.peak[m] ?? -200, sf.frame.salienceDB[Piano.index(m)]) }
+            onsetWatch = watch
         }
         for strike in sf.strikes {
             if onsetWatch != nil, !expected.contains(strike.midi), !isHarmonicOfExpected(strike.midi) {
@@ -135,7 +166,12 @@ public final class ExpectationChecker {
         }
 
         // 3. Chord gather: all expected notes within the window.
-        recent.removeAll { now - $0.time > config.gatherWindowSeconds }
+        recent.removeAll { strike in
+            let age = now - strike.time
+            if age <= config.gatherWindowSeconds { return false }
+            // Older strikes still count while the key is held down.
+            return age > config.heldNoteGatherSeconds || !sf.isSounding(strike.midi)
+        }
         let struck = Set(recent.map(\.midi))
         if expected.isSubset(of: struck) {
             let onset = (recent.map(\.time).min() ?? now) - config.onsetLatencyCompensationSeconds
@@ -151,8 +187,19 @@ public final class ExpectationChecker {
             onsetWatch = watch
             if watch.framesLeft <= 0 {
                 onsetWatch = nil
-                if config.creditRingingOnOnset, !watch.otherKeyStruck,
-                   expected.allSatisfy({ sf.isSounding($0) }) {
+                // Every expected key must be either freshly struck, or have
+                // been ringing before the onset and still be sounding. For
+                // chords, a ringing key must also have gained a little level
+                // at the onset: a key that only lights up from another
+                // note's overtones (C2 lights D5) gains nothing.
+                let struck = Set(recent.map(\.midi))
+                let riseNeeded = Float(expected.count > 1 ? config.ringingRestrikeRiseDB : -100)
+                let ok = expected.allSatisfy { m in
+                    if struck.contains(m) { return true }
+                    guard let level = watch.ringingBefore[m], sf.isSounding(m) else { return false }
+                    return (watch.peak[m] ?? level) - level >= riseNeeded
+                }
+                if config.creditRingingOnOnset, !watch.otherKeyStruck, ok {
                     satisfied = true
                     return Verdict(expected: expected, matched: expected, missing: [], wrong: confirmedWrong,
                                    onsetTime: watch.start - config.onsetLatencyCompensationSeconds, decidedAt: now)
@@ -191,10 +238,23 @@ public final class ExpectationChecker {
             if expected.contains(lower) { return true }
             guard lower >= config.lowestMIDI, sf.isSounding(lower) else { continue }
             let li = Piano.index(lower)
+            // Only a key that was really played can excuse its overtones.
+            // Two held notes can add up to a phantom bass key (D4 + A4 are
+            // the 2nd and 3rd partials of a D3 nobody played).
+            guard sf.time - lastStrikeTime[li] <= config.parentStrikeMemorySeconds else { continue }
             if sf.frame.strictFundamental[li]
                 || sf.frame.salienceDB[li] >= level - Float(config.parentLoudnessMarginDB) { return true }
         }
         return false
+    }
+
+    /// Was this key sounding at any point shortly before it struck?
+    private func wasAlreadyRinging(_ strike: Strike) -> Bool {
+        let k = Piano.index(strike.midi)
+        return soundingHistory.contains { entry in
+            let age = strike.time - entry.time
+            return age >= config.wrongRingingMinAgeSeconds && age <= config.wrongRingingLookbackSeconds && entry.sounding[k]
+        }
     }
 
     private func isHarmonicOfExpected(_ midi: Int) -> Bool {
@@ -206,7 +266,8 @@ public final class ExpectationChecker {
     /// just a harmonic of something else is judged frame by frame in step 2.
     /// Octaves and twelfths of an expected note are never candidates.
     private func isWrongCandidate(_ strike: Strike, _ sf: StrikeFrame) -> Bool {
-        strike.strictFundamental
+        !wasAlreadyRinging(strike)
+            && strike.strictFundamental
             && strike.aboveFloorDB >= Float(config.wrongPresenceDB)
             && strike.levelDB >= sf.loudestDB - Float(config.wrongRelativeToLoudestDB)
             && !isHarmonicOfExpected(strike.midi)

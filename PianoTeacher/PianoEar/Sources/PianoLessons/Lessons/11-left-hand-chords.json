@@ -1,0 +1,75 @@
+{
+ "id": "11-left-hand-chords",
+ "order": 11,
+ "title": "Left Hand Chords",
+ "summary": "Three chords that fit lots of songs.",
+ "tempo": 80,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "left",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 4,
+   "notes": [
+    48,
+    52,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    3,
+    1
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 4,
+   "notes": [
+    48,
+    53,
+    57
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    2,
+    1
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 4,
+   "notes": [
+    47,
+    50,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    3,
+    1
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 4,
+   "notes": [
+    48,
+    52,
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    5,
+    3,
+    1
+   ]
+  }
+ ]
+}

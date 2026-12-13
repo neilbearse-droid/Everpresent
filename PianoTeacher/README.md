@@ -107,7 +107,7 @@ protocol NoteInputSource { var noteEvents: AsyncStream<NoteEvent>; func start() 
 
 ## Harness results (synthetic fixtures)
 
-`cd PianoEar && swift run -c release ear-harness` (about 13 s; add `--problems`
+`cd PianoEar && swift run -c release ear-harness` (about 22 s, 1219 trials; add `--problems`
 to list each failure, `--trace "<trial name>"` for a frame-by-frame dump).
 
 ```
@@ -115,12 +115,17 @@ category              trials  recall  false-acc  false-wrong  true-wrong  latenc
 single                   183  100.0%    0.0%       0.0%          0        43 /   70
 neg: neighbour           120      -    0.0%       0.0%        105         - /    -
 neg: octave/12th         140      -    4.3%       0.0%         75        55 /   70
-neg: half a dyad          57      -    1.8%       0.0%          0        80 /   80
-interval                 144   96.5%    2.1%       0.0%          0        51 /   77
-triad                     90   98.9%    0.0%       0.0%          0        51 /   73
+neg: octave pair, one     91      -    8.8%       0.0%          0        58 /   80
+neg: half a dyad          57      -    0.0%       0.0%          0         - /    -
+interval                 144   95.1%    0.7%       0.0%          0        53 /   97
+triad                     90   98.9%    0.0%       0.0%          0        51 /   74
+hands together            60   96.7%    0.0%       0.0%          0        66 /  101
+neg: chord + unplayed    120      -    6.7%       0.0%          0         - /    -
+hands staggered           60   95.0%    0.0%       0.0%          0        53 /  100
+neg: triad missing a      45      -    0.0%       0.0%          0         - /    -
 repeated                  40  100.0%    0.0%       0.0%          0        55 /   86
 soft                      19  100.0%    0.0%       0.0%          0        52 /   60
-pedal                     30  100.0%    2.0%       2.0%          0        46 /   80
+pedal                     30  100.0%    1.3%       0.0%          0        45 /   70
 neg: silence              20      -    0.0%       0.0%          0         - /    -
 ```
 
@@ -128,14 +133,23 @@ neg: silence              20      -    0.0%       0.0%          0         - /   
   verdicts that should not have (per step). *false-wrong*: "wrong note" flags on
   notes nobody played. *true-wrong*: wrong notes correctly named.
 - "neg" rows play one thing and expect another (a neighbouring key, the octave,
-  half of a two-note chord, nothing at all).
+  half of a two-note chord, a chord missing a note, nothing at all).
+- "hands together" is a left-hand note or fifth (C2–G3) with a right-hand note,
+  third, sixth or triad (C4–G5), struck within 30 ms. "hands staggered" is the
+  same with one hand 150–600 ms ahead of the other.
 - **These are synthetic. The spec's bars are measured on real recordings,** and
   a synthesiser is kinder than a real upright in a real room. Expect the numbers
   to drop on the first real fixtures; that is what they are for.
 
-Known weak spots (as the spec predicted): the lowest bass (C2–D2) can still be
-heard as its octave or twelfth; semitone pairs below about C4 are hard to
-separate (phase 3 material).
+Known weak spots (as the spec predicted):
+- The lowest bass (C2–D2) can still be heard as its octave or twelfth.
+- Seconds (semitone or whole tone) below about D4 are hard to separate. Most
+  of the remaining interval misses are these.
+- **An octave struck by both hands at the same instant** (C3 under C4). The
+  upper note looks like the lower note's overtone. Relaxing the guard for an
+  expected pair helps on paper, but it costs a lot: "octave pair, one played"
+  false accepts go from 9% to 19–24%. So the lessons avoid that voicing
+  instead (Ode to Joy bar 7). Real recordings should decide this.
 
 ## Learn mode (phase 2)
 
@@ -166,7 +180,22 @@ domain tunes in our own simple arrangements.
 | 6 | Ode to Joy | a real tune, dotted quarter + eighth |
 | 7 | Waltz in Three | 3/4 time, dotted half notes |
 
-![The seven lessons as the score renderer lays them out](docs/lesson-scores.png)
+Phase 3 adds intervals, chords and hands together:
+
+| # | Lesson | Teaches |
+|---|---|---|
+| 8 | Take Turns | hands one after the other |
+| 9 | Thirds | two notes at once (right hand) |
+| 10 | Your First Chord | C–E–G, broken then together |
+| 11 | Left Hand Chords | C, F and G chords in the bass |
+| 12 | Ode to Joy, Hands Together | melody over whole-note chords |
+| 13 | Twinkle, Twinkle | melody over a walking left hand |
+
+Events in different hands at the same beat form one step: the kid can play
+them together or one hand slightly ahead, because a struck note still counts
+for up to a second while it rings (`heldNoteGatherSeconds`).
+
+![The lessons as the score renderer lays them out](docs/lesson-scores.png)
 
 **How Learn works:** the score shows the whole lesson and scrolls so the
 current note sits a third of the way across. The current note is blue,
@@ -179,8 +208,9 @@ time). The next lesson unlocks when the previous one has any stars. A
 parent can unlock everything from the "Parent" menu in the lesson list.
 
 **Tested without a piano:** a synthetic kid plays every bundled lesson on the
-synthetic piano through the real analyser and checker. All 7 finish with 3
-stars and no false "wrong" flags. Hitting A4 instead of E4 is flagged once and
+synthetic piano through the real analyser and checker, holding each note for
+its written length. All 13 finish with 3 stars and no false "wrong" flags.
+The hands-together lessons also finish with the left hand up to 0.25 s early. Hitting A4 instead of E4 is flagged once and
 the lesson carries on. (That test found a bug: a wrong note's attack could
 briefly look like a harmonic of a phantom bass key and never get flagged.
 Fixed in `ExpectationChecker`; the harness numbers did not change.)
@@ -221,6 +251,17 @@ On the Mac you can also run the engine tests directly:
 - [x] Lesson JSON format, 7 single-hand lessons, wait-mode flow, stars, saved results
 - [x] Every lesson completes end to end on the synthetic piano
 - [ ] **On the iPad:** a kid completes a lesson start to finish without help
+
+## Phase 3 acceptance
+
+- [x] Checker and fixtures extended: hands together, staggered hands, chords
+      missing a note, an octave pair with one note played
+- [x] Synthetic interval bar (95.1% vs 95%) and triad bar (98.9% vs 90%) met,
+      0% false "wrong" flags
+- [x] Chord notation: seconds on both sides of the stem, accidental columns,
+      finger stacks in pitch order, score grows to fit
+- [x] Hands-together lessons complete in wait mode on the synthetic piano
+- [ ] **On the iPad:** the interval and triad bars on real recordings
 
 ## Notes for whoever works on this next
 

@@ -31,12 +31,12 @@ struct ScoreView: View {
 
     var body: some View {
         GeometryReader { geo in
-            let space = Self.space(for: geo.size.height)
+            let space = Self.space(for: geo.size.height, layout: layout)
             let visible = geo.size.width / space
             let scroll = scrollOffset(visibleSpaces: visible)
             ZStack(alignment: .topLeading) {
                 Canvas { context, size in
-                    let g = Geometry(space: space)
+                    let g = Geometry(space: space, above: layout.spaceAbove)
                     g.drawStaffLines(in: &context, from: 0, to: size.width)
                     drawMusic(g, in: &context)
                 }
@@ -45,7 +45,7 @@ struct ScoreView: View {
                 .animation(.easeInOut(duration: 0.35), value: scroll)
 
                 Canvas { context, size in
-                    let g = Geometry(space: space)
+                    let g = Geometry(space: space, above: layout.spaceAbove)
                     context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(uiColor: .systemBackground)))
                     g.drawStaffLines(in: &context, from: 0, to: size.width)
                     drawHeader(g, in: &context)
@@ -59,8 +59,11 @@ struct ScoreView: View {
         .accessibilityLabel("Music score")
     }
 
-    /// The staff space that fits the height: the score is 22 spaces tall.
-    static func space(for height: CGFloat) -> CGFloat { min(height / 22, 26) }
+    /// The staff space that fits the height: the score is normally 22
+    /// spaces tall, more when stacked chord fingers need the room.
+    static func space(for height: CGFloat, layout: ScoreLayout) -> CGFloat {
+        min(height / CGFloat(layout.height), 26)
+    }
 
     /// How far (in staff spaces) the music is scrolled left.
     private func scrollOffset(visibleSpaces: Double) -> Double {
@@ -140,9 +143,15 @@ struct ScoreView: View {
             }
         }
 
+        // Leftmost head offset per event, so a chord's accidentals clear a
+        // head that was moved to the left of a down stem.
+        var leftShift: [Int: Double] = [:]
+        for head in layout.heads { leftShift[head.eventIndex] = min(leftShift[head.eventIndex] ?? 0, head.xOffset) }
+
         for head in layout.heads {
             let shading = (states[head.eventIndex] ?? .upcoming).shading
-            let x = head.x * s
+            let x = (head.x + head.xOffset) * s
+            let chordLeft = (head.x + (leftShift[head.eventIndex] ?? 0)) * s
             let y = g.y(head.step, head.staff)
             let headGlyph: MusicFont.Glyph = switch head.kind {
             case .whole: .noteheadWhole
@@ -176,7 +185,8 @@ struct ScoreView: View {
                 case .natural: .natural
                 }
                 if let p = MusicFont.path(glyph, staffSpace: s) {
-                    context.fill(p.path.offsetBy(dx: x - headWidth / 2 - p.width - s * 0.25, dy: y), with: shading)
+                    let column = CGFloat(head.accidentalColumn) * s * 1.1
+                    context.fill(p.path.offsetBy(dx: chordLeft - headWidth / 2 - p.width - s * 0.25 - column, dy: y), with: shading)
                 }
             }
             if head.dotted {
@@ -216,11 +226,13 @@ struct ScoreView: View {
     /// Converts layout units to points.
     struct Geometry {
         let space: CGFloat
+        /// Staff spaces above the treble staff's top line.
+        var above: Double = 4
         var left: CGFloat { space * 0.4 }
         var lineWidth: CGFloat { max(1, space * 0.1) }
 
-        // Treble top line 4 spaces down, 5 spaces between the staves.
-        var trebleBottomY: CGFloat { 8 * space }
+        // Treble top line `above` spaces down, 5 spaces between the staves.
+        var trebleBottomY: CGFloat { CGFloat(above + 4) * space }
         var bassBottomY: CGFloat { trebleBottomY + 9 * space }
 
         func y(_ step: Double, _ staff: ScoreLayout.Staff) -> CGFloat {

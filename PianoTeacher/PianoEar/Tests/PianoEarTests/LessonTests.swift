@@ -104,6 +104,40 @@ struct LessonTests {
 
     /// C, D, rest, E in one 4/4 bar... with one beat missing on purpose
     /// (validation test expects "whole bars").
+    /// Phase 3: chords. A second puts one head on the other side of the
+    /// stem, nearby accidentals take separate columns, and stacked finger
+    /// numbers read top to bottom like the notes.
+    @Test func chordLayout() {
+        let lesson = Lesson(id: "chords", title: "Chords", summary: "", order: 0, tempo: 80, timeSignature: [4, 4],
+                            keySignature: 0, hands: .both, events: [
+            // C4 D4: a second. Fingers given in pitch order.
+            LessonEvent(beat: 0, duration: 1, notes: [60, 62], hand: .right, fingers: [1, 2]),
+            // F#4 A#4: two sharps a third apart need two columns.
+            LessonEvent(beat: 1, duration: 1, notes: [66, 70], hand: .right, fingers: [2, 4]),
+            LessonEvent(beat: 2, duration: 2, notes: [64, 67, 72], hand: .right, fingers: [1, 3, 5]),
+            LessonEvent(beat: 0, duration: 4, notes: [48, 52, 55], hand: .left, fingers: [5, 3, 1]),
+        ])
+        #expect(lesson.problems().isEmpty, "\(lesson.problems())")
+        let layout = ScoreLayout(lesson: lesson)
+
+        let second = layout.heads.filter { $0.eventIndex == 0 }
+        #expect(Set(second.map { $0.xOffset != 0 }) == [true, false], "one head of a second moves across the stem")
+        let sharps = layout.heads.filter { $0.eventIndex == 1 }
+        #expect(Set(sharps.map(\.accidentalColumn)) == [0, 1])
+        let triad = layout.heads.filter { $0.eventIndex == 2 }
+        #expect(triad.allSatisfy { $0.xOffset == 0 })
+
+        // Highest note's finger on top, above the staff and below it.
+        func column(_ i: Int) -> [Int] {
+            layout.fingers.filter { $0.eventIndex == i }.sorted { $0.step > $1.step }.map(\.number)
+        }
+        #expect(column(2) == [5, 3, 1])
+        #expect(column(3) == [1, 3, 5])
+        // The score grows to fit the stack under the bass staff.
+        #expect(layout.spaceBelow > 5)
+        #expect(layout.height > 22)
+    }
+
     static func tiny() -> Lesson {
         Lesson(id: "tiny", title: "Tiny", summary: "", order: 0, tempo: 80, timeSignature: [4, 4],
                keySignature: 0, hands: .right, events: [

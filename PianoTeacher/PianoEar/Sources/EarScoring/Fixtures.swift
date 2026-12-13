@@ -54,6 +54,7 @@ public enum SyntheticFixtures {
         trials += singles(sampleRate: sampleRate)
         trials += intervals(sampleRate: sampleRate)
         trials += triads(sampleRate: sampleRate)
+        trials += handsTogether(sampleRate: sampleRate)
         trials += repeated(sampleRate: sampleRate)
         trials += soft(sampleRate: sampleRate)
         trials += pedal(sampleRate: sampleRate)
@@ -97,6 +98,9 @@ public enum SyntheticFixtures {
                 }
                 for n in [midi - 12, midi + 12, midi + 19] where (36...96).contains(n) {
                     trials.append(Trial(name: "\(name) heard as \(Piano.name(n))", category: "neg: octave/12th", audio: audio, tuning: tuning, steps: step([n], required: 0)))
+                }
+                for n in [midi + 12, midi + 19] where n <= 96 {
+                    trials.append(Trial(name: "\(name) heard as +\(Piano.name(n)) pair", category: "neg: octave pair, one played", audio: audio, tuning: tuning, steps: step([midi, n], required: 0)))
                 }
                 if midi + 4 <= 96 {
                     trials.append(Trial(name: "\(name) heard as +maj3 dyad", category: "neg: half a dyad", audio: audio, tuning: tuning, steps: step([midi, midi + 4], required: 0)))
@@ -144,6 +148,71 @@ public enum SyntheticFixtures {
             trials.append(Trial(name: chord.map { Piano.name($0) }.joined(separator: "+"), category: "triad", audio: audio,
                                 tuning: calibrated(p, &rng),
                                 steps: [Step(expected: Set(chord), played: Set(chord), expectAt: 0.2, deadline: 1.4, required: 1, strikeTimes: [times.max()!])]))
+        }
+        return trials
+    }
+
+    /// Phase 3: both hands. A left-hand note or open fifth in the bass, a
+    /// right-hand note, interval or triad on top. Some are struck together
+    /// (within 30 ms), some "staggered" the way a kid's hands land (150 to
+    /// 600 ms apart, the first hand still held). Negatives on the same audio:
+    /// expecting a note that was not played, and a triad with a note missing.
+    static func handsTogether(sampleRate: Double) -> [Trial] {
+        var trials: [Trial] = []
+        for i in 0..<120 {
+            var rng = SeededRandom(seed: 30_000 + UInt64(i))
+            let p = piano(&rng)
+            // Left hand: C2 to G3, sometimes with a fifth above.
+            let lhRoot = Int(rng.uniform(36...55))
+            var lh = [lhRoot]
+            if i % 3 == 0 { lh.append(lhRoot + 7) }
+            // Right hand: C4 to G5; one note, a third/sixth, or a triad.
+            let rhRoot = Int(rng.uniform(60...79))
+            var rh: [Int]
+            switch i % 4 {
+            case 0: rh = [rhRoot]
+            case 1: rh = [rhRoot, rhRoot + (i % 8 < 4 ? 4 : 3)]
+            case 2: rh = [rhRoot, rhRoot + 9]
+            default: rh = [rhRoot, rhRoot + 4, rhRoot + 7]
+            }
+            let staggered = i % 2 == 1
+            let lhFirst = i % 4 < 2
+            let gap = staggered ? rng.uniform(0.15...0.6) : rng.uniform(0...0.03)
+            let tLH = leadIn + (lhFirst ? 0 : gap)
+            let tRH = leadIn + (lhFirst ? gap : 0)
+            var times: [Double] = []
+            var notes: [SynthNote] = []
+            for m in lh { let t = tLH + rng.uniform(0...0.015); times.append(t); notes.append(SynthNote(midi: m, start: t, velocity: rng.uniform(0.3...0.6))) }
+            for m in rh { let t = tRH + rng.uniform(0...0.015); times.append(t); notes.append(SynthNote(midi: m, start: t, velocity: rng.uniform(0.3...0.7))) }
+            let duration = 2.0
+            let audio = Audio(samples: PianoSynth.render(notes: notes, duration: duration, sampleRate: sampleRate, piano: p, seed: rng.next()), sampleRate: sampleRate)
+            let tuning = calibrated(p, &rng)
+            let all = Set(lh + rh)
+            let name = lh.map { Piano.name($0) }.joined(separator: "+") + " | " + rh.map { Piano.name($0) }.joined(separator: "+")
+                + (staggered ? String(format: " (%d ms apart)", Int(gap * 1000)) : "")
+            trials.append(Trial(name: name, category: staggered ? "hands staggered" : "hands together", audio: audio, tuning: tuning,
+                                steps: [Step(expected: all, played: all, expectAt: 0.2, deadline: duration, required: 1, strikeTimes: [times.max()!])]))
+            // Negative: one more right-hand note that was never played
+            // (a step away from the top note, so not a harmonic).
+            let extra = rh.max()! + 2
+            if !all.contains(extra) {
+                trials.append(Trial(name: name + " heard with +\(Piano.name(extra))", category: "neg: chord + unplayed note", audio: audio, tuning: tuning,
+                                    steps: [Step(expected: all.union([extra]), played: all, expectAt: 0.2, deadline: duration, required: 0)]))
+            }
+        }
+        // Triads with one note left out, expecting the full triad.
+        for i in 0..<45 {
+            var rng = SeededRandom(seed: 40_000 + UInt64(i))
+            let p = piano(&rng)
+            let root = Int(rng.uniform(48...72))
+            let chord = [root, root + (i % 2 == 0 ? 4 : 3), root + 7]
+            let dropped = chord[i % 3]
+            let played = chord.filter { $0 != dropped }
+            let notes = played.map { SynthNote(midi: $0, start: leadIn + rng.uniform(0...0.03), velocity: rng.uniform(0.3...0.7)) }
+            let audio = Audio(samples: PianoSynth.render(notes: notes, duration: 1.4, sampleRate: sampleRate, piano: p, seed: rng.next()), sampleRate: sampleRate)
+            trials.append(Trial(name: chord.map { Piano.name($0) }.joined(separator: "+") + " without \(Piano.name(dropped))",
+                                category: "neg: triad missing a note", audio: audio, tuning: calibrated(p, &rng),
+                                steps: [Step(expected: Set(chord), played: Set(played), expectAt: 0.2, deadline: 1.4, required: 0)]))
         }
         return trials
     }

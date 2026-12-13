@@ -51,9 +51,16 @@ public final class StrikeDetector {
     /// The room's noise floor. When nil the first `autoFloorFrames` frames
     /// are used to measure one.
     public var noiseFloor: NoiseFloor?
+    /// Keys whose octave guard is eased because the lesson expects them
+    /// together with the key an octave, twelfth or double octave below
+    /// (set by `ExpectationChecker.expect`).
+    public var shadowRelaxedKeys: Set<Int> = []
+    /// The notes the lesson currently expects (set by `ExpectationChecker`).
+    public var expectedKeys: Set<Int> = []
 
     private var autoFrames: [AnalysisFrame] = []
     private var history: [[Float]]          // ring of recent salience rows
+    private var partialHistory: [[[Float]]]   // ring of guard-partial levels [frame][h][key]
     private var historyIndex = 0
     private var historyCount = 0
     private var refractory: [Int]
@@ -67,6 +74,8 @@ public final class StrikeDetector {
         self.noiseFloor = noiseFloor
         history = Array(repeating: [Float](repeating: AnalysisFrame.silenceDB, count: Piano.keyCount),
                         count: max(1, config.riseLookbackFrames))
+        partialHistory = Array(repeating: Array(repeating: [Float](repeating: AnalysisFrame.silenceDB, count: Piano.keyCount), count: 3),
+                               count: max(1, config.riseLookbackFrames))
         refractory = [Int](repeating: 0, count: Piano.keyCount)
         armed = [Bool](repeating: true, count: Piano.keyCount)
         pending = [Int](repeating: 0, count: Piano.keyCount)
@@ -89,7 +98,7 @@ public final class StrikeDetector {
                 noiseFloor = NoiseFloor.measure(from: autoFrames, percentile: config.floorPercentile, marginDB: config.floorMarginDB)
                 autoFrames.removeAll()
             }
-            pushHistory(frame.salienceDB)
+            pushHistory(frame)
             return StrikeFrame(frame: frame, strikes: [], sounding: [Bool](repeating: false, count: n),
                                aboveFloorDB: [Float](repeating: -200, count: n), loudestDB: AnalysisFrame.silenceDB, isReady: false)
         }
@@ -143,7 +152,7 @@ public final class StrikeDetector {
             }
         }
 
-        pushHistory(frame.salienceDB)
+        pushHistory(frame)
         return StrikeFrame(frame: frame, strikes: strikes, sounding: sounding, aboveFloorDB: above,
                            loudestDB: loudest, isReady: true)
     }
@@ -163,6 +172,10 @@ public final class StrikeDetector {
         for interval in [12, 19, 24] {
             let lower = midi - interval
             guard lower >= config.lowestMIDI else { continue }
+            // With the octave in between expected too, the octave check on
+            // that key already covers this evidence; a chord like C3 E3 G3 C4
+            // spells out C2's partials and invents a phantom C2.
+            if interval == 24, expectedKeys.contains(midi), expectedKeys.contains(midi - 12) { continue }
             let li = Piano.index(lower)
             let f1 = frame.guardPartialDB[0][li], f2 = frame.guardPartialDB[1][li], f3 = frame.guardPartialDB[2][li]
             // The lower key must have a fundamental of its own. Without this a
@@ -179,16 +192,48 @@ public final class StrikeDetector {
             default: reference = max(f1, f3); ratio = config.doubleOctaveShadowRatio
             }
             let bass = lower < config.weakFundamentalBelowMIDI
-            let threshold = Float(20 * log10(ratio * (bass ? config.bassShadowRatioScale : 1)))
-            if own - reference < threshold { return true }
+            var threshold = Float(20 * log10(ratio * (bass ? config.bassShadowRatioScale : 1)))
+            if shadowRelaxedKeys.contains(midi) { threshold -= Float(config.expectedPairShadowRelaxDB) }
+            if own - reference < threshold {
+                // An expected octave pair: an upper note adds energy at the
+                // lower note's even partials only, so the lower note's 4th
+                // partial (the upper note's 2nd) stands out against its 3rd.
+                if interval == 12, shadowRelaxedKeys.contains(midi),
+                   frame.guardPartialDB[1][Piano.index(midi)] - f3 >= Float(config.octavePairEvenBoostDB) { continue }
+                // Escape: the upper key jumped while the lower key's own
+                // partials stayed level. That is a fresh strike of the upper
+                // key over a lower note that is only ringing (the left hand
+                // holds D3, the right hand plays D4), not an overtone.
+                let refHarmonics = interval == 19 ? [0, 1] : [0, 2]
+                let upRise = own - max(minPartial([0], Piano.index(midi)), -120)
+                let refRise = reference - max(minPartial(refHarmonics, li), -120)
+                if historyCount >= 3, upRise >= Float(config.shadowEscapeRiseDB),
+                   refRise <= upRise - Float(config.shadowEscapeMarginDB),
+                   refRise <= Float(config.shadowEscapeMaxLowerRiseDB) { continue }
+                return true
+            }
         }
         return false
     }
 
-    private func pushHistory(_ row: [Float]) {
-        history[historyIndex] = row
+    private func pushHistory(_ frame: AnalysisFrame) {
+        history[historyIndex] = frame.salienceDB
+        partialHistory[historyIndex] = frame.guardPartialDB
         historyIndex = (historyIndex + 1) % history.count
         historyCount = min(historyCount + 1, history.count)
+    }
+
+    /// Lowest level over the recent frames of the loudest of the given
+    /// guard partials of key index `k`.
+    private func minPartial(_ harmonics: [Int], _ k: Int) -> Float {
+        guard historyCount > 0 else { return AnalysisFrame.silenceDB }
+        var m = Float.greatestFiniteMagnitude
+        for i in 0..<historyCount {
+            var level = AnalysisFrame.silenceDB
+            for h in harmonics { level = max(level, partialHistory[i][h][k]) }
+            m = min(m, level)
+        }
+        return m
     }
 
     private func minimumInHistory(_ k: Int) -> Float {
