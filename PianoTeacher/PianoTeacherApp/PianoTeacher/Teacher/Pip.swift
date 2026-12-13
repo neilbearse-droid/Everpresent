@@ -170,15 +170,23 @@ struct Pip: View {
 
     private func sparkles(_ s: CGFloat, t: CGFloat) -> some View {
         ZStack {
-            ForEach(0..<6) { i in
-                let a = CGFloat(i) / 6 * 2 * .pi + t * 0.8
-                Image(systemName: i.isMultiple(of: 2) ? "sparkle" : "music.note")
-                    .font(.system(size: s * 0.12, weight: .bold))
-                    .foregroundStyle(i.isMultiple(of: 2) ? Color.yellow : Pip.orange)
-                    .offset(x: cos(a) * s * 0.62, y: sin(a) * s * 0.55)
-                    .opacity(0.6 + 0.4 * sin(t * 5 + CGFloat(i)))
-            }
+            ForEach(0..<6) { i in sparkle(i, s: s, t: t) }
         }
+    }
+
+    private func sparkle(_ i: Int, s: CGFloat, t: CGFloat) -> some View {
+        let even = i.isMultiple(of: 2)
+        let angle: CGFloat = CGFloat(i) / 6 * 2 * CGFloat.pi + t * 0.8
+        let x: CGFloat = cos(angle) * s * 0.62
+        let y: CGFloat = sin(angle) * s * 0.55
+        let glow: CGFloat = sin(t * 5 + CGFloat(i))
+        let fade: Double = Double(0.6 + 0.4 * glow)
+        let colour: Color = even ? Color.yellow : Pip.orange
+        return Image(systemName: even ? "sparkle" : "music.note")
+            .font(.system(size: s * 0.12, weight: .bold))
+            .foregroundStyle(colour)
+            .offset(x: x, y: y)
+            .opacity(fade)
     }
 
     static let yellow = Color(red: 1.0, green: 0.80, blue: 0.25)
