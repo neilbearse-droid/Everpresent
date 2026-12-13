@@ -43,7 +43,8 @@ struct ScoreView: View {
         GeometryReader { geo in
             let space = Self.space(for: geo.size.height, layout: layout)
             let visible = geo.size.width / space
-            let hitX = layout.headerWidth + (visible - layout.headerWidth) / 3
+            let hitX: Double = layout.headerWidth + (Double(visible) - layout.headerWidth) / 3
+            let lineWidth: CGFloat = max(3, space * 0.25)
             let scroll = playheadBeat.map { layout.x(atBeat: $0) - hitX } ?? scrollOffset(visibleSpaces: visible)
             ZStack(alignment: .topLeading) {
                 // Staff lines across the whole view, so they continue when the
@@ -64,8 +65,8 @@ struct ScoreView: View {
                     // The hit line: notes should sound as they cross it.
                     RoundedRectangle(cornerRadius: space * 0.15)
                         .fill(Color.blue.opacity(0.55))
-                        .frame(width: max(3, space * 0.25), height: geo.size.height * 0.92)
-                        .offset(x: hitX * space - max(3, space * 0.25) / 2, y: geo.size.height * 0.04)
+                        .frame(width: lineWidth, height: geo.size.height * 0.92)
+                        .offset(x: CGFloat(hitX) * space - lineWidth / 2, y: geo.size.height * 0.04)
                         .allowsHitTesting(false)
                 }
 
