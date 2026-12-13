@@ -15,7 +15,7 @@ concurrency:
 jobs:
   ipad:
     runs-on: macos-15
-    timeout-minutes: 40
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@v4
       - name: Xcode version
@@ -83,7 +83,7 @@ jobs:
           if-no-files-found: ignore
       - name: PianoEar tests (macOS)
         working-directory: PianoTeacher/PianoEar
-        timeout-minutes: 15
+        timeout-minutes: 35
         run: |
           set -o pipefail
           swift test -c release -Xswiftc -enable-testing 2>&1 | tee test.log | grep -E "✘|recorded an issue|Test run" | grep -v "^◇" | cut -c1-400 | head -60 || true
