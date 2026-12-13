@@ -93,6 +93,23 @@ public struct ScoreLayout: Sendable {
     public private(set) var spaceBelow: Double = 5
     /// Total height in staff spaces: margins, two staves and the 5-space gap.
     public var height: Double { spaceAbove + 4 + 5 + 4 + spaceBelow }
+    /// Onset beats and their x, in order, ending at the final bar line.
+    /// Play mode scrolls by interpolating between these.
+    public private(set) var beatMarks: [(beat: Double, x: Double)] = []
+
+    /// x at any beat, so a note's head crosses the hit line exactly on its
+    /// beat. Before the first note (the count-in) it keeps the first gap's
+    /// speed; after the end, the last one's.
+    public func x(atBeat beat: Double) -> Double {
+        guard let first = beatMarks.first else { return headerWidth }
+        guard beatMarks.count > 1 else { return first.x }
+        var i = beatMarks.firstIndex { $0.beat > beat } ?? beatMarks.count - 1
+        i = min(max(i, 1), beatMarks.count - 1)
+        let a = beatMarks[i - 1], b = beatMarks[i]
+        guard b.beat > a.beat else { return a.x }
+        return a.x + (beat - a.beat) / (b.beat - a.beat) * (b.x - a.x)
+    }
+
     /// x of each event (by index into `Lesson.events`).
     public private(set) var eventX: [Int: Double] = [:]
 
@@ -186,6 +203,8 @@ public struct ScoreLayout: Sendable {
         }
         finalBarline = x
         width = x + 1
+        beatMarks = beatX.map { (beat: $0.key, x: $0.value) }.sorted { $0.beat < $1.beat }
+        beatMarks.append((beat: end, x: finalBarline))
 
         // Notes, rests, stems.
         var measureAlter: [Int: Int] = [:]   // diatonic step -> alteration in force this bar

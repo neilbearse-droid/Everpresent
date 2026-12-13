@@ -4,6 +4,7 @@ import SwiftUI
 @main
 struct PianoTeacherApp: App {
     @State private var ear = EarSession()
+    @State private var player = PlayerState()
 
     init() {
         MusicFont.register()
@@ -13,7 +14,8 @@ struct PianoTeacherApp: App {
         WindowGroup {
             HomeView()
                 .environment(ear)
+                .environment(player)
         }
-        .modelContainer(for: [PianoSetup.self, LessonResult.self])
+        .modelContainer(for: [PianoSetup.self, LessonResult.self, Profile.self, PracticeLog.self])
     }
 }

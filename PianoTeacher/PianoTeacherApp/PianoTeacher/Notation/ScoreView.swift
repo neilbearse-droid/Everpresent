@@ -4,15 +4,22 @@ import SwiftUI
 
 /// How one lesson event is coloured on the score.
 enum EventState: Hashable {
-    case upcoming, current, done, wrong
+    /// `near`: Play mode, a little early or late. `missed`: Play mode.
+    case upcoming, current, done, wrong, near, missed
+
+    var colour: Color {
+        switch self {
+        case .upcoming: .primary
+        case .current: .blue
+        case .done: .green
+        case .wrong: .orange
+        case .near: .yellow
+        case .missed: .red.opacity(0.55)
+        }
+    }
 
     var shading: GraphicsContext.Shading {
-        switch self {
-        case .upcoming: .foreground
-        case .current: .color(.blue)
-        case .done: .color(.green)
-        case .wrong: .color(.orange)
-        }
+        self == .upcoming ? .foreground : .color(colour)
     }
 }
 
@@ -28,13 +35,22 @@ struct ScoreView: View {
     var states: [Int: EventState] = [:]
     /// The event to keep in view.
     var focusEvent: Int?
+    /// Play mode: the beat under the hit line. The music then glides
+    /// continuously (no easing) and a hit line is drawn.
+    var playheadBeat: Double?
 
     var body: some View {
         GeometryReader { geo in
             let space = Self.space(for: geo.size.height, layout: layout)
             let visible = geo.size.width / space
-            let scroll = scrollOffset(visibleSpaces: visible)
+            let hitX = layout.headerWidth + (visible - layout.headerWidth) / 3
+            let scroll = playheadBeat.map { layout.x(atBeat: $0) - hitX } ?? scrollOffset(visibleSpaces: visible)
             ZStack(alignment: .topLeading) {
+                // Staff lines across the whole view, so they continue when the
+                // music is scrolled in from the right or out to the left.
+                Canvas { context, size in
+                    Geometry(space: space, above: layout.spaceAbove).drawStaffLines(in: &context, from: 0, to: size.width)
+                }
                 Canvas { context, size in
                     let g = Geometry(space: space, above: layout.spaceAbove)
                     g.drawStaffLines(in: &context, from: 0, to: size.width)
@@ -42,7 +58,16 @@ struct ScoreView: View {
                 }
                 .frame(width: max(layout.width * space, geo.size.width), height: geo.size.height)
                 .offset(x: -scroll * space)
-                .animation(.easeInOut(duration: 0.35), value: scroll)
+                .animation(playheadBeat == nil ? .easeInOut(duration: 0.35) : nil, value: scroll)
+
+                if playheadBeat != nil {
+                    // The hit line: notes should sound as they cross it.
+                    RoundedRectangle(cornerRadius: space * 0.15)
+                        .fill(Color.blue.opacity(0.55))
+                        .frame(width: max(3, space * 0.25), height: geo.size.height * 0.92)
+                        .offset(x: hitX * space - max(3, space * 0.25) / 2, y: geo.size.height * 0.04)
+                        .allowsHitTesting(false)
+                }
 
                 Canvas { context, size in
                     let g = Geometry(space: space, above: layout.spaceAbove)
@@ -212,12 +237,7 @@ struct ScoreView: View {
 
         for finger in layout.fingers {
             let state = states[finger.eventIndex] ?? .upcoming
-            let colour: Color = switch state {
-            case .upcoming: .secondary
-            case .current: .blue
-            case .done: .green
-            case .wrong: .orange
-            }
+            let colour: Color = state == .upcoming ? .secondary : state.colour
             context.draw(Text("\(finger.number)").font(.system(size: s * 1.25, weight: .bold, design: .rounded)).foregroundStyle(colour),
                          at: CGPoint(x: finger.x * s, y: g.y(finger.step, finger.staff)))
         }

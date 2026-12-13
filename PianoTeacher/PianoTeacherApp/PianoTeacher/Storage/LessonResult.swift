@@ -4,8 +4,8 @@ import SwiftData
 /// One finished run through a lesson. Best stars, best accuracy and last
 /// played date are worked out from these (see `LessonProgress`).
 ///
-/// Profiles arrive in phase 4; until then every result belongs to the
-/// family. `profileName` is already here so old results can be assigned.
+/// Results from before profiles existed have no `profileID` and count for
+/// everyone. `mode` is nil (Learn, from phase 2) or "play".
 @Model
 final class LessonResult {
     var lessonID: String
@@ -16,8 +16,18 @@ final class LessonResult {
     var wrongAttempts: Int
     var seconds: Double
     var profileName: String?
+    var profileID: UUID?
+    var mode: String?
+    /// Play mode tempo: 50, 75 or 100.
+    var tempoPercent: Int?
 
-    init(lessonID: String, playedAt: Date, stars: Int, accuracy: Double, wrongAttempts: Int, seconds: Double) {
+    var isPlay: Bool { mode == "play" }
+
+    init(lessonID: String, playedAt: Date, stars: Int, accuracy: Double, wrongAttempts: Int, seconds: Double,
+         profileID: UUID? = nil, mode: String? = nil, tempoPercent: Int? = nil) {
+        self.profileID = profileID
+        self.mode = mode
+        self.tempoPercent = tempoPercent
         self.lessonID = lessonID
         self.playedAt = playedAt
         self.stars = stars
