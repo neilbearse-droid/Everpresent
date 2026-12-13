@@ -57,7 +57,14 @@ public final class ExpectationChecker {
     /// The previous frame's sounding keys and levels.
     private var previous: StrikeFrame?
     /// When each key last struck (detector clock), whatever was expected.
+    /// Every strike of the last second, kept so a note played just before
+    /// the next step was asked for still counts (see `expect`).
+    private var strikeLog: [Strike] = []
+    /// When the strikes behind the last correct verdict started.
+    private var lastVerdictStrikeTime: TimeInterval?
     private var lastStrikeTime = [TimeInterval](repeating: -.infinity, count: Piano.keyCount)
+    /// The strike before the newest, per key (see `recentlyStruck`).
+    private var priorStrikeTime = [TimeInterval](repeating: -.infinity, count: Piano.keyCount)
     /// Recent frames' sounding keys, oldest first (about the last 0.3 s).
     private var soundingHistory: [(time: TimeInterval, sounding: [Bool])] = []
     /// Time of the last frame seen when `expect` was called.
@@ -100,6 +107,20 @@ public final class ExpectationChecker {
         wrongCandidates.removeAll()
         confirmedWrong.removeAll()
         onsetWatch = nil
+        // Carry-over: kids do not wait for the screen. If the last note was
+        // confirmed late, the next one may already have been played; it
+        // counts if it was struck after the last verdict's own strike.
+        if !notes.isEmpty, let last = lastVerdictStrikeTime, let now = previous?.time {
+            let carried = strikeLog.filter {
+                notes.contains($0.midi) && $0.time > last + config.carryOverGapSeconds
+                    && now - $0.time <= config.carryOverSeconds
+            }
+            if !carried.isEmpty {
+                recent = carried
+                clusterStart = carried.map(\.time).min()
+                clusterMatched = Set(carried.map(\.midi))
+            }
+        }
     }
 
     /// Runs the strike detector on a frame and judges it.
@@ -114,8 +135,14 @@ public final class ExpectationChecker {
     public func process(_ sf: StrikeFrame) -> Verdict? {
         let before = previous
         if sf.isReady {
-            for strike in sf.strikes { lastStrikeTime[Piano.index(strike.midi)] = strike.time }
+            for strike in sf.strikes {
+                let k = Piano.index(strike.midi)
+                priorStrikeTime[k] = lastStrikeTime[k]
+                lastStrikeTime[k] = strike.time
+            }
             previous = sf
+            strikeLog.append(contentsOf: sf.strikes)
+            strikeLog.removeAll { sf.time - $0.time > 1.0 }
             soundingHistory.append((sf.time, sf.sounding))
             while let first = soundingHistory.first, sf.time - first.time > config.wrongRingingLookbackSeconds + 0.05 {
                 soundingHistory.removeFirst()
@@ -189,6 +216,7 @@ public final class ExpectationChecker {
             let v = Verdict(expected: expected, matched: expected, missing: [], wrong: confirmedWrong,
                             onsetTime: onset, decidedAt: now)
             satisfied = true
+            lastVerdictStrikeTime = recent.map(\.time).max()
             return v
         }
 
@@ -212,6 +240,7 @@ public final class ExpectationChecker {
                 }
                 if config.creditRingingOnOnset, !watch.otherKeyStruck, ok {
                     satisfied = true
+                    lastVerdictStrikeTime = max(watch.start, recent.map(\.time).max() ?? watch.start)
                     return Verdict(expected: expected, matched: expected, missing: [], wrong: confirmedWrong,
                                    onsetTime: watch.start - config.onsetLatencyCompensationSeconds, decidedAt: now)
                 }
@@ -268,6 +297,15 @@ public final class ExpectationChecker {
         }
     }
 
+    /// Was this key struck a moment ago? A held note (a left-hand chord
+    /// under a moving melody) can fade below "sounding" and then seem to
+    /// strike again when the other hand plays. That is the kid holding a
+    /// key, not a new wrong note.
+    private func recentlyStruck(_ strike: Strike) -> Bool {
+        let k = Piano.index(strike.midi)
+        return strike.time - priorStrikeTime[k] <= config.heldNoteMemorySeconds
+    }
+
     private func isHarmonicOfExpected(_ midi: Int) -> Bool {
         Self.harmonicIntervals.contains { expected.contains(midi - $0) }
     }
@@ -278,6 +316,7 @@ public final class ExpectationChecker {
     /// Octaves and twelfths of an expected note are never candidates.
     private func isWrongCandidate(_ strike: Strike, _ sf: StrikeFrame) -> Bool {
         !wasAlreadyRinging(strike)
+            && !recentlyStruck(strike)
             && strike.strictFundamental
             && strike.aboveFloorDB >= Float(config.wrongPresenceDB)
             && strike.levelDB >= sf.loudestDB - Float(config.wrongRelativeToLoudestDB)

@@ -149,6 +149,11 @@ public struct EarConfig: Sendable, Codable, Equatable {
     /// In a chord, a key credited as "re-struck while ringing" must gain at
     /// least this much level after the onset.
     public var ringingRestrikeRiseDB: Double = 1.5
+    /// Carry-over: a note struck at most this long before the next step is
+    /// asked for still counts for it, if it came at least
+    /// `carryOverGapSeconds` after the strike that finished the last step.
+    public var carryOverSeconds: Double = 0.8
+    public var carryOverGapSeconds: Double = 0.12
 
     /// A key still ringing when a new step starts cannot be struck again
     /// by a real hand this soon. A "strike" of it in this window is the
@@ -172,6 +177,9 @@ public struct EarConfig: Sendable, Codable, Equatable {
     /// strike's own attack.)
     public var wrongRingingLookbackSeconds: Double = 0.25
     public var wrongRingingMinAgeSeconds: Double = 0.03
+    /// A key struck this recently is never flagged wrong when it seems to
+    /// strike again (a held note re-detected under the other hand).
+    public var heldNoteMemorySeconds: Double = 4.0
     /// A lower key only excuses a wrong-looking key as its overtone if it
     /// actually struck within this many seconds.
     public var parentStrikeMemorySeconds: Double = 6

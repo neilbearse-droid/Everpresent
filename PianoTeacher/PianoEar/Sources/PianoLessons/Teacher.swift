@@ -57,17 +57,34 @@ public enum Course {
 // MARK: - Challenges
 
 /// One bite-sized task inside a lesson.
+///
+/// The order of a lesson follows how good teachers work (see
+/// docs/PEDAGOGY.md): review, feel the pulse, hear it before seeing it,
+/// connect the sound to the notation, chunk then chain, train the ear, play
+/// with it, and finish by performing the whole piece.
 public struct Challenge: Sendable, Identifiable, Equatable {
     public enum Kind: String, Sendable, CaseIterable {
-        /// A note (or chord) is shown on the staff: play it.
+        /// A note (or chord) is shown on the staff: play it. Used for the
+        /// warm-up, which reviews a note from an earlier lesson.
         case findNote
-        /// The teacher plays a short phrase; play it back.
+        /// Pip taps a rhythm on one key; the kid echoes it. Judged on timing.
+        case rhythmEcho
+        /// Pip plays a phrase; the kid copies it by ear. No notation yet:
+        /// sound before symbol.
+        case copyByEar
+        /// Pip plays a phrase with the music showing; the kid copies it.
         case listenAndCopy
-        /// The teacher plays one of a few lit keys without saying which;
-        /// play the one you heard.
+        /// Two phrases joined together (chunk, then chain).
+        case putTogether
+        /// Pip plays one of a few glowing keys; play the one you heard.
         case whichNote
         /// A note is shown on the staff: tap its name. No piano needed.
         case nameNote
+        /// Pip plays a question; the kid makes up an answer that ends on the
+        /// home note. Any answer counts.
+        case improvise
+        /// Spot practice: the bar that caused trouble, played `repeats` times.
+        case spotPractice
         /// Play the whole piece from the music, no demo first.
         case readAndPlay
     }
@@ -75,20 +92,42 @@ public struct Challenge: Sendable, Identifiable, Equatable {
     public var id: Int
     public var kind: Kind
     /// What to play, as a small lesson (beats start at 0). For `nameNote`
-    /// it holds the single note shown on the staff.
+    /// it holds the single note shown on the staff; for `improvise`, Pip's
+    /// question.
     public var phrase: Lesson
     /// `whichNote`: the keys that light up as candidates.
     /// `nameNote`: the MIDI notes whose names are offered as buttons.
+    /// `improvise`: the keys the kid may use.
     public var choices: [Int]
-    /// `whichNote` / `nameNote`: the right answer.
+    /// `whichNote` / `nameNote`: the right answer. `rhythmEcho`: the key to
+    /// tap. `improvise`: the home note to end on.
     public var answer: Int?
+    /// `rhythmEcho`: when each tap falls, in beats from the first.
+    public var rhythm: [Double] = []
+    /// `spotPractice`: how many times to play it through.
+    public var repeats: Int = 1
     /// What the teacher says to introduce it.
     public var prompt: String
 
+    public init(id: Int, kind: Kind, phrase: Lesson, choices: [Int], answer: Int?,
+                rhythm: [Double] = [], repeats: Int = 1, prompt: String) {
+        self.id = id; self.kind = kind; self.phrase = phrase; self.choices = choices
+        self.answer = answer; self.rhythm = rhythm; self.repeats = repeats; self.prompt = prompt
+    }
+
     /// The teacher plays it through the speaker before listening.
-    public var demonstratesFirst: Bool { kind == .listenAndCopy || kind == .whichNote }
+    public var demonstratesFirst: Bool {
+        switch kind {
+        case .copyByEar, .listenAndCopy, .putTogether, .whichNote, .rhythmEcho, .improvise, .spotPractice: true
+        default: false
+        }
+    }
     /// The kid answers on the piano (everything except `nameNote`).
     public var listens: Bool { kind != .nameNote }
+    /// Judged note by note in wait mode (the others have their own rules).
+    public var usesWaitMode: Bool { listens && kind != .rhythmEcho && kind != .improvise }
+    /// The notation is hidden (learning by ear).
+    public var hidesScore: Bool { kind == .copyByEar || kind == .rhythmEcho || kind == .improvise }
 }
 
 /// A note to play through the speaker during a demonstration.
@@ -109,57 +148,152 @@ public enum Teacher {
 
     /// The challenges for one lesson, in order. Deterministic: the same
     /// lesson always gives the same run (so it can be tested and tuned).
-    public static func challenges(for lesson: Lesson) -> [Challenge] {
+    /// `previous` is the lesson before it on the path, for the review warm-up.
+    public static func challenges(for lesson: Lesson, previous: Lesson? = nil) -> [Challenge] {
         var rng = LessonRandom(seed: UInt64(lesson.order) &* 2_654_435_761 &+ 17)
         var out: [Challenge] = []
-        func add(_ kind: Challenge.Kind, _ phrase: Lesson, choices: [Int] = [], answer: Int? = nil, prompt: String) {
+        func add(_ kind: Challenge.Kind, _ phrase: Lesson, choices: [Int] = [], answer: Int? = nil,
+                 rhythm: [Double] = [], prompt: String) {
             out.append(Challenge(id: out.count, kind: kind, phrase: phrase, choices: choices,
-                                 answer: answer, prompt: prompt))
+                                 answer: answer, rhythm: rhythm, prompt: prompt))
         }
 
         let steps = WaitModeSession.steps(for: lesson)
         guard let first = steps.first else { return [] }
         let phrases = Self.phrases(of: lesson)
         let singles = singleNotes(in: lesson)
+        let previous = previous ?? LessonLibrary.all.first { $0.order == lesson.order - 1 }
 
-        // 1. Warm up: find the first note (or chord).
-        add(.findNote, single(lesson, notes: Array(first.notes).sorted(), hand: handOf(first, in: lesson)),
-            prompt: first.notes.count > 1 ? "Warm-up! Find this chord and play it." : "Warm-up! Find this note and play it.")
-
-        // 2. Copy the first phrase.
-        if let p = phrases.first {
-            add(.listenAndCopy, p, prompt: "Listen to me first, then copy me.")
+        // 1. Review warm-up (spaced repetition): a note from the last lesson
+        //    that this one does not lean on, else this lesson's first note.
+        let oldNotes = previous.map { singleNotes(in: $0) } ?? []
+        if let review = oldNotes.first(where: { !singles.prefix(2).contains($0) }) ?? oldNotes.first {
+            add(.findNote, single(lesson, notes: [review], hand: review < 60 ? .left : .right),
+                prompt: "Warm-up from last time! Can you still find this one?")
+        } else {
+            add(.findNote, single(lesson, notes: Array(first.notes).sorted(), hand: handOf(first, in: lesson)),
+                prompt: first.notes.count > 1 ? "Warm-up! Find this chord and play it." : "Warm-up! Find this note and play it.")
         }
 
-        // 3. Name a note from the piece (a quick tap, no piano).
+        // 2. Feel the pulse: echo the opening rhythm on one key.
+        if let (beats, key) = rhythm(of: lesson) {
+            add(.rhythmEcho, single(lesson, notes: [key], hand: key < 60 ? .left : .right),
+                answer: key, rhythm: beats,
+                prompt: "Rhythm time! Listen to my beat, then tap it back on \(Teacher.letter(key)).")
+        }
+
+        // 3. Sound before symbol: copy the first phrase by ear.
+        if let a = phrases.first {
+            add(.copyByEar, a, prompt: "No music yet, just ears. Listen, then copy me.")
+        }
+
+        // 4. Name a note from the piece (connects sound to symbol).
         if let target = singles.randomElement(using: &rng) {
             let choices = nameChoices(for: target, rng: &rng)
             add(.nameNote, single(lesson, notes: [target], hand: target < 60 ? .left : .right),
-                choices: choices, answer: target, prompt: "Quick one: what's this note called?")
+                choices: choices, answer: target, prompt: "Here's how one of those notes looks. What's it called?")
         }
 
-        // 4. Copy the next phrase.
+        // 5. The next phrase, now with the music showing.
         if phrases.count > 1 {
-            add(.listenAndCopy, phrases[1], prompt: "Here comes the next bit. Listen, then play.")
+            add(.listenAndCopy, phrases[1], prompt: "Now with the music! Watch the notes while I play.")
         }
 
-        // 5. Ear training: which of these keys did I play?
+        // 6. Ear training.
         if let (choices, answer) = earChoices(from: singles, unit: (lesson.order - 1) / 5, rng: &rng) {
             add(.whichNote, single(lesson, notes: [answer], hand: answer < 60 ? .left : .right),
                 choices: choices, answer: answer,
                 prompt: "Ears on! I'll play one of the glowing keys. Which one was it?")
         }
 
-        // 6. One more phrase for longer pieces.
-        if phrases.count > 2 {
-            add(.listenAndCopy, phrases[2], prompt: "You're getting it. Copy this one.")
+        // 7. Chunk, then chain: the first two phrases joined.
+        if phrases.count > 2, let joined = join(phrases[0], phrases[1], of: lesson) {
+            add(.putTogether, joined, prompt: "Let's glue those two bits together.")
         }
 
-        // 7. The whole thing, from the music.
+        // 8. Play with it: a question-and-answer duet (every other lesson,
+        //    once the kid has a few notes to play with).
+        if lesson.order % 2 == 0, let (question, allowed, home) = improvisation(for: lesson) {
+            add(.improvise, question, choices: allowed, answer: home,
+                prompt: "Duet time! I'll ask a musical question. Answer with any glowing keys and finish on \(Teacher.letter(home)).")
+        }
+
+        // 9. Perform the whole piece from the music.
         add(.readAndPlay, lesson, prompt: phrases.count > 1
-            ? "Now the whole piece, reading the music. I'll be listening."
-            : "Now play it from the music. I'll be listening.")
+            ? "Showtime! The whole piece, reading the music."
+            : "Showtime! Play it from the music.")
         return out
+    }
+
+    /// The opening rhythm: when the notes of the first bar or two fall
+    /// (in beats from the first), played on the lesson's main note. At
+    /// least three taps and at least two different note lengths when the
+    /// music has them.
+    public static func rhythm(of lesson: Lesson) -> ([Double], Int)? {
+        let steps = WaitModeSession.steps(for: lesson)
+        guard let key = singleNotes(in: lesson).first, steps.count >= 3 else { return nil }
+        let bpb = lesson.beatsPerBar
+        var beats = steps.filter { $0.beat < bpb - 1e-9 }.map(\.beat)
+        if beats.count < 3 { beats = steps.filter { $0.beat < 2 * bpb - 1e-9 }.map(\.beat) }
+        if beats.count < 3 { beats = Array(steps.prefix(3).map(\.beat)) }
+        beats = Array(beats.prefix(6))
+        guard let first = beats.first else { return nil }
+        return (beats.map { $0 - first }, key)
+    }
+
+    /// Two phrases as one (they follow each other in the piece).
+    static func join(_ a: Lesson, _ b: Lesson, of lesson: Lesson) -> Lesson? {
+        let start = beatOffset(of: a)
+        let bEnd = beatOffset(of: b) + b.lengthInBeats
+        let piece = slice(lesson, from: start, to: bEnd + 1e-6)
+        return WaitModeSession.steps(for: piece).isEmpty ? nil : piece
+    }
+
+    /// Pip's musical question (the first phrase's notes, made into a short
+    /// tune that ends away from home), the keys the kid may answer with,
+    /// and the home note to finish on.
+    static func improvisation(for lesson: Lesson) -> (Lesson, [Int], Int)? {
+        let singles = singleNotes(in: lesson)
+        guard singles.count >= 3 else { return nil }
+        let allowed = singles.sorted()
+        // Home: the lowest note of the last thing played in the piece's main
+        // hand. Most beginner tunes end on their home note.
+        let lastSingle = lesson.events.last { $0.notes.count == 1 }?.notes.first
+        let home = lastSingle ?? allowed[0]
+        // Question: walk up from home and stop on a "leaning" note.
+        let up = allowed.filter { $0 >= home }
+        let tune = Array((up.count >= 3 ? up : allowed).prefix(4))
+        var question = lesson
+        question.id = "\(lesson.id)?question"
+        let hand: Hand = home < 60 ? .left : .right
+        var events = tune.enumerated().map { LessonEvent(beat: Double($0.offset), duration: 1, notes: [$0.element], hand: hand) }
+        // Fill the bar if the tune is shorter than it.
+        let bar = lesson.beatsPerBar
+        let used = Double(events.count)
+        if used < bar { events.append(LessonEvent(beat: used, duration: bar - used, notes: [], hand: hand)) }
+        if used > bar { events = Array(events.prefix(Int(bar))) }
+        question.events = events
+        return (question, allowed, home)
+    }
+
+    /// Spot practice: the bar holding step `stepIndex` of `phrase` (and the
+    /// next bar, when the trouble is the jump into it).
+    public static func spot(in phrase: Lesson, aroundStep stepIndex: Int) -> Lesson? {
+        let steps = WaitModeSession.steps(for: phrase)
+        guard steps.indices.contains(stepIndex) else { return nil }
+        let bpb = phrase.beatsPerBar
+        let bar = (steps[stepIndex].beat / bpb).rounded(.down)
+        var from = bar * bpb
+        // A miss on the first note of a bar is usually the move into it:
+        // include the bar before.
+        if abs(steps[stepIndex].beat - from) < 1e-9, bar > 0 { from -= bpb }
+        let to = from + 2 * bpb
+        let piece = slice(phrase, from: from, to: min(to, max(phrase.lengthInBeats, from + bpb)) + 1e-6)
+        let count = WaitModeSession.steps(for: piece).count
+        guard count >= 2 else { return nil }
+        var spot = piece
+        spot.id = "\(phrase.id)!spot\(stepIndex)"
+        return spot
     }
 
     /// Splits a lesson into phrases of about two bars, each at least three
@@ -267,6 +401,14 @@ public enum Teacher {
         return (choices, answer)
     }
 
+    /// The rhythm demonstration: taps on one key.
+    public static func demo(rhythm beats: [Double], key: Int, tempo: Double, tempoScale: Double = 0.85) -> [DemoNote] {
+        let secondsPerBeat = 60 / (max(40, min(tempo, 100)) * tempoScale)
+        return beats.enumerated().map { i, b in
+            DemoNote(midi: key, start: b * secondsPerBeat, duration: 0.22, step: i)
+        }
+    }
+
     /// The demonstration: each step of the phrase at a gentle tempo.
     /// `tempoScale` below 1 slows it down.
     public static func demo(of phrase: Lesson, tempoScale: Double = 0.85) -> [DemoNote] {
@@ -327,7 +469,7 @@ public enum XP {
 /// Keeps score while the kid works through a lesson's challenges.
 public struct TeacherRun: Sendable {
     public let lesson: Lesson
-    public let challenges: [Challenge]
+    public private(set) var challenges: [Challenge]
     public private(set) var index = 0
     public private(set) var xpEarned: [Int] = []
     public private(set) var mistakes = 0
@@ -340,6 +482,14 @@ public struct TeacherRun: Sendable {
     public init(lesson: Lesson) {
         self.lesson = lesson
         self.challenges = Teacher.challenges(for: lesson)
+    }
+
+    /// Adds a challenge right after the current one (spot practice). Call
+    /// it after `complete()` to make it the next thing to do.
+    public mutating func insertNext(_ challenge: Challenge) {
+        var c = challenge
+        c.id = (challenges.map(\.id).max() ?? 0) + 1
+        challenges.insert(c, at: min(index, challenges.count))
     }
 
     public var current: Challenge? { index < challenges.count ? challenges[index] : nil }

@@ -356,17 +356,22 @@ the Practice Room.
   for three stars), the next one pulses with Pip beside it, and later ones
   are locked until the one before has stars. The sidebar shows today's XP
   against a daily goal of 50, and the streak.
-- **A lesson** (`Teacher/TeacherView.swift`) is 5 to 7 challenges from
-  `Teacher.challenges(for:)`:
-  1. Find it: play the first note or chord.
-  2. Listen and copy: Pip plays two bars through the speaker while the keys
-     and notes light up, then listens while the kid plays them back.
-  3. Name the note: tap the right letter (no piano).
-  4. Listen and copy the next bit.
-  5. Ear training: Pip plays one of two or three glowing keys without
-     saying which; the kid plays the one they heard.
-  6. One more phrase on longer pieces.
-  7. Read and play: the whole piece from the music.
+- **A lesson** (`Teacher/TeacherView.swift`) is 5 to 9 challenges from
+  `Teacher.challenges(for:previous:)`, ordered the way good teachers teach
+  (sound before symbol). Why each step is there: `docs/PEDAGOGY.md`.
+  1. Warm-up: find a note from *last* lesson (spaced review).
+  2. Rhythm echo: Pip taps the opening rhythm on one key; the kid taps it
+     back. Judged by `RhythmJudge` (tempo-forgiving, names rushing/dragging).
+  3. Copy by ear: Pip plays the first phrase, no music shown.
+  4. Name the note: a note from the piece on the staff; tap its letter.
+  5. Listen and copy the next phrase, now with the music.
+  6. Ear training: which glowing key did Pip play?
+  7. Put it together: the first two phrases joined (chunk, then chain).
+  8. Duet (even-numbered lessons): Pip asks a musical question, the kid
+     improvises an answer and ends on the home note. No wrong answers.
+  9. Read and play: the whole piece from the music.
+  - **Tricky bit**: if any step is missed twice in a challenge, Pip inserts
+    a spot-practice drill on that bar, played three times, before moving on.
 - **Gentle retries.** No hearts. A wrong note means "try again" (with what
   Pip heard if note names are on); after two misses Pip lights the key.
   "Hear it again" replays the demo; "Show me" plays and lights the next

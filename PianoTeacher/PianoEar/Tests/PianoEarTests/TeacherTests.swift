@@ -15,7 +15,7 @@ struct TeacherTests {
     func everyLessonMakesAGoodRun(_ id: String) {
         let lesson = Self.lesson(id)
         let run = Teacher.challenges(for: lesson)
-        #expect((5...7).contains(run.count), "\(id): \(run.count) challenges")
+        #expect((5...9).contains(run.count), "\(id): \(run.count) challenges")
         #expect(run.first?.kind == .findNote)
         #expect(run.last?.kind == .readAndPlay)
         #expect(run.map(\.id) == Array(0..<run.count))
@@ -183,5 +183,124 @@ struct TeacherTests {
         #expect(Treasure.chestsToOpen(starsByLesson: stars, opened: [Treasure.chestID(unit: 1)]).isEmpty)
         stars[unit1[2]] = 0
         #expect(Treasure.completedUnits(starsByLesson: stars).isEmpty)
+    }
+
+    @Test func lessonsFollowTheTeachingOrder() {
+        let run = Teacher.challenges(for: Self.lesson("06-ode-to-joy"))
+        let kinds = run.map(\.kind)
+        // Pulse and ears before notation; performance last.
+        #expect(kinds.firstIndex(of: .rhythmEcho)! < kinds.firstIndex(of: .listenAndCopy)!)
+        #expect(kinds.firstIndex(of: .copyByEar)! < kinds.firstIndex(of: .listenAndCopy)!)
+        #expect(kinds.last == .readAndPlay)
+        #expect(kinds.contains(.improvise))           // even-numbered lessons
+        // The warm-up reviews the lesson before.
+        let previous = Set(Teacher.singleNotes(in: Self.lesson("05-left-hand-hello")))
+        let warm = WaitModeSession.steps(for: run[0].phrase)[0].notes
+        #expect(warm.isSubset(of: previous))
+    }
+
+    @Test(arguments: ids)
+    func rhythmsAreSensible(_ id: String) {
+        guard let (beats, key) = Teacher.rhythm(of: Self.lesson(id)) else { return }
+        #expect(beats.first == 0 && beats.count >= 3 && beats.count <= 6)
+        #expect(zip(beats, beats.dropFirst()).allSatisfy { $0 < $1 })
+        #expect(Teacher.singleNotes(in: Self.lesson(id)).contains(key))
+    }
+
+    @Test func rhythmJudgeListensLikeATeacher() {
+        let pattern = [0.0, 1, 2, 2.5, 3]
+        let spb = 0.6
+        let exact = pattern.map { 10 + $0 * spb }
+        #expect(RhythmJudge.judge(taps: exact, pattern: pattern, secondsPerBeat: spb).grade == .great)
+        // Steady but 25% slower: still great.
+        let slower = pattern.map { 3 + $0 * spb * 1.25 }
+        let r = RhythmJudge.judge(taps: slower, pattern: pattern, secondsPerBeat: spb)
+        #expect(r.grade == .great)
+        #expect(abs(r.stretch - 1.25) < 0.01)
+        // Evenly spaced taps are a different rhythm.
+        let even = (0..<5).map { Double($0) * 0.75 * spb }
+        #expect(RhythmJudge.judge(taps: even, pattern: pattern, secondsPerBeat: spb).grade == .tryAgain)
+        // Wrong number of taps.
+        #expect(RhythmJudge.judge(taps: Array(exact.prefix(3)), pattern: pattern, secondsPerBeat: spb).grade == .tryAgain)
+        // Small human wobble is fine.
+        var wobbly = exact
+        wobbly[2] += 0.08; wobbly[3] -= 0.06
+        #expect(RhythmJudge.judge(taps: wobbly, pattern: pattern, secondsPerBeat: spb).grade == .great)
+    }
+
+    /// End to end: a synthetic kid taps the rhythm on the synthetic piano;
+    /// the real ear's onsets feed the judge.
+    @Test(arguments: ["04-hot-cross-buns", "06-ode-to-joy", "07-waltz-in-three", "17-mary-had-a-little-lamb"])
+    func rhythmEchoThroughTheEar(_ id: String) {
+        let lesson = Self.lesson(id)
+        let (beats, key) = Teacher.rhythm(of: lesson)!
+        let spb = 60 / (min(lesson.tempo, 100) * 0.85)
+        let kidSpb = spb * 1.1                      // a bit slower than Pip
+        let notes = beats.map { SynthNote(midi: key, start: 0.6 + $0 * kidSpb, velocity: 0.4, release: 0.6 + $0 * kidSpb + 0.2) }
+        let audio = PianoSynth.render(notes: notes, duration: 0.6 + (beats.last ?? 0) * kidSpb + 1, seed: 5)
+        let analyzer = SpectralAnalyzer(sampleRate: 48000, config: .default, tuning: Tuning())
+        let checker = ExpectationChecker(config: .default)
+        checker.expect([key])
+        var taps: [Double] = []
+        var position = 0
+        while position < audio.count {
+            let n = min(256, audio.count - position)
+            let frames = audio.withUnsafeBufferPointer { analyzer.process(UnsafeBufferPointer(rebasing: $0[position..<(position + n)])) }
+            position += n
+            for frame in frames {
+                guard let v = checker.process(checker.detector.process(frame)), v.isCorrect else { continue }
+                taps.append(v.onsetTime)
+                checker.expect([key])
+            }
+        }
+        let r = RhythmJudge.judge(taps: taps, pattern: beats, secondsPerBeat: spb)
+        #expect(taps.count == beats.count, "\(id): heard \(taps.count) of \(beats.count) taps")
+        #expect(r.grade == .great, "\(id): \(r)")
+    }
+
+    @Test func improvisationNeedsAFewNotesAndAHomecoming() {
+        #expect(!ImprovJudge.isComplete([60, 62, 64], home: 60))
+        #expect(!ImprovJudge.isComplete([60, 62, 64, 65], home: 60))
+        #expect(ImprovJudge.isComplete([64, 62, 65, 67, 60], home: 60))
+        #expect(ImprovJudge.isComplete([64, 62, 65, 72], home: 60))   // any C
+        let (q, allowed, home) = Teacher.improvisation(for: Self.lesson("06-ode-to-joy"))!
+        #expect(allowed.contains(home))
+        #expect(WaitModeSession.steps(for: q).count >= 3)
+        #expect(q.problems().isEmpty, "\(q.problems())")
+    }
+
+    @Test func spotPracticeZoomsIn() {
+        let lesson = Self.lesson("06-ode-to-joy")
+        let steps = WaitModeSession.steps(for: lesson)
+        for i in [0, 3, 4, steps.count - 1] {
+            let spot = try! #require(Teacher.spot(in: lesson, aroundStep: i))
+            let spotSteps = WaitModeSession.steps(for: spot).count
+            #expect((2...12).contains(spotSteps))
+            #expect(spotSteps < steps.count)
+        }
+        var trouble = TroubleSpots()
+        trouble.miss(at: 3); trouble.miss(at: 5); trouble.miss(at: 3)
+        #expect(trouble.worst() == 3)
+        #expect(TroubleSpots().worst() == nil)
+
+        var run = TeacherRun(lesson: lesson)
+        let n = run.challenges.count
+        run.complete()
+        run.insertNext(Challenge(id: 0, kind: .spotPractice, phrase: Teacher.spot(in: lesson, aroundStep: 3)!,
+                                 choices: [], answer: nil, repeats: 3, prompt: "spot"))
+        #expect(run.current?.kind == .spotPractice)
+        #expect(run.challenges.count == n + 1)
+        #expect(Set(run.challenges.map(\.id)).count == n + 1)
+    }
+
+    /// Joined phrases and spot drills are playable through the ear too.
+    @Test(arguments: ids)
+    func kidPlaysJoinedPhrases(_ id: String) {
+        for c in Teacher.challenges(for: Self.lesson(id)) where c.kind == .putTogether {
+            // Same seed as the whole-lesson playthrough. Lesson 12 (melody an octave over a
+            // held left-hand note) is a known weak spot on some seeds: see README.
+            let r = LessonPlaythroughTests.play(c.phrase)
+            #expect(r.session.isFinished && r.session.wrongAttempts == 0, "\(id)\n\(r.log.suffix(5).joined(separator: "\n"))")
+        }
     }
 }

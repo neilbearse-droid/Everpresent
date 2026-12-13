@@ -42,6 +42,17 @@ struct TeacherView: View {
     @State private var unlockedItems: [WardrobeItem] = []
     @State private var chestUnit: Int?
     @AppStorage("victoryChimes") private var chimes = true
+    /// Rhythm echo: when each tap was heard (ear clock).
+    @State private var taps: [Double] = []
+    @State private var tapTimer: Task<Void, Never>?
+    /// Improvise: notes heard since Pip's question, and where the ear's
+    /// note list stood when listening began.
+    @State private var improvNotes: [Int] = []
+    @State private var improvSince: Double = -.infinity
+    /// Spot practice: run-throughs done so far.
+    @State private var repeatsDone = 0
+    /// Steps that went wrong in this challenge (for spot practice).
+    @State private var trouble = TroubleSpots()
 
     enum Phase: Equatable { case intro, demonstrating, listening, choosing, correct }
 
@@ -115,6 +126,7 @@ struct TeacherView: View {
             ear.release()
         }
         .onChange(of: ear.verdictSerial) { handle(ear.lastVerdict) }
+        .onChange(of: ear.recentNotes) { heardNotes() }
         .countsAsPractice("teach")
     }
 
@@ -181,6 +193,12 @@ struct TeacherView: View {
                     nameNoteCard(c)
                 case .findNote:
                     bigNote(c)
+                case .rhythmEcho:
+                    rhythmCard(c)
+                case .improvise:
+                    improvCard(c)
+                case .copyByEar:
+                    earCard(c)
                 default:
                     ScoreView(layout: ScoreLayout(lesson: c.phrase), states: scoreStates(c),
                               focusEvent: focus(c))
@@ -195,6 +213,103 @@ struct TeacherView: View {
         } else {
             Color.clear
         }
+    }
+
+    /// Rhythm echo: one dot per tap; dots fill as the kid taps.
+    private func rhythmCard(_ c: Challenge) -> some View {
+        let n = c.rhythm.count
+        let lit = phase == .demonstrating ? (demoStepNow().map { $0 + 1 } ?? 0) : taps.count
+        let first = c.rhythm.first ?? 0
+        let span = max(0.5, (c.rhythm.last ?? 1) - first)
+        return VStack(spacing: 28) {
+            Image(systemName: phase == .demonstrating ? "metronome.fill" : "hand.tap.fill")
+                .font(.system(size: 64))
+                .foregroundStyle(.tint)
+                .symbolEffect(.bounce, value: lit)
+            GeometryReader { geo in
+                ZStack(alignment: .leading) {
+                    Capsule().fill(.white.opacity(0.25)).frame(height: 6)
+                    ForEach(0..<n, id: \.self) { i in
+                        let x = CGFloat((c.rhythm[i] - first) / span) * (geo.size.width - 44)
+                        Circle()
+                            .fill(i < lit ? Color.orange : Color.white.opacity(0.35))
+                            .frame(width: 44, height: 44)
+                            .overlay(Circle().stroke(.white.opacity(0.6), lineWidth: 2))
+                            .scaleEffect(i == lit - 1 ? 1.2 : 1)
+                            .offset(x: x)
+                    }
+                }
+                .frame(maxHeight: .infinity)
+            }
+            .frame(height: 60)
+            .padding(.horizontal, 30)
+            Text(phase == .demonstrating ? "Listen to the beat…"
+                 : "Tap it back on \(c.answer.map(name) ?? "the key"). The dots show where the taps go.")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+        }
+        .animation(.spring(duration: 0.25), value: lit)
+        .padding(30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .glassPanel(cornerRadius: 32)
+    }
+
+    /// Improvise: the notes the kid has played so far float as bubbles.
+    private func improvCard(_ c: Challenge) -> some View {
+        VStack(spacing: 24) {
+            Image(systemName: phase == .demonstrating ? "questionmark.bubble.fill" : "music.quarternote.3")
+                .font(.system(size: 60))
+                .foregroundStyle(.tint)
+                .symbolEffect(.variableColor.iterative, isActive: phase == .demonstrating)
+            Text(phase == .demonstrating ? "Pip's question…" : "Your answer: anything you like, then finish on \(c.answer.map(letter) ?? "home").")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .multilineTextAlignment(.center)
+            HStack(spacing: 10) {
+                ForEach(Array(improvNotes.suffix(10).enumerated()), id: \.offset) { _, m in
+                    Text(letter(m))
+                        .font(.title2.bold())
+                        .frame(width: 52, height: 52)
+                        .glassCapsule(tint: c.answer.map { (m - $0) % 12 == 0 } == true ? Color.green : Color.purple)
+                        .transition(.scale.combined(with: .opacity))
+                }
+            }
+            .frame(height: 60)
+            .animation(.spring(duration: 0.3, bounce: 0.5), value: improvNotes.count)
+        }
+        .padding(30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .glassPanel(cornerRadius: 32)
+    }
+
+    /// Copy by ear: no notation, just a row of dots for the notes to find.
+    private func earCard(_ c: Challenge) -> some View {
+        let total = wait?.steps.count ?? 0
+        let done = phase == .demonstrating ? (demoStepNow().map { $0 + 1 } ?? 0)
+                 : phase == .correct ? total : (wait?.current ?? 0)
+        return VStack(spacing: 26) {
+            Image(systemName: phase == .demonstrating ? "ear.and.waveform" : "ear.fill")
+                .font(.system(size: 64))
+                .foregroundStyle(.tint)
+                .symbolEffect(.variableColor.iterative, isActive: phase == .demonstrating)
+            HStack(spacing: 12) {
+                ForEach(0..<total, id: \.self) { i in
+                    Circle()
+                        .fill(i < done ? (phase == .demonstrating ? Color.yellow : Color.green) : Color.white.opacity(0.35))
+                        .frame(width: 30, height: 30)
+                        .overlay(Circle().stroke(.white.opacity(0.6), lineWidth: 2))
+                        .scaleEffect(i == done - 1 ? 1.15 : 1)
+                }
+            }
+            Text(phase == .demonstrating ? "Listen closely…" : "Play it back by ear. No peeking at music!")
+                .font(.title3.weight(.semibold))
+                .foregroundStyle(.secondary)
+        }
+        .animation(.spring(duration: 0.25), value: done)
+        .padding(30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .glassPanel(cornerRadius: 32)
     }
 
     private func whichNoteCard(_ c: Challenge) -> some View {
@@ -318,6 +433,11 @@ struct TeacherView: View {
     private func title(for kind: Challenge.Kind) -> String {
         switch kind {
         case .findNote: "Find it"
+        case .rhythmEcho: "Rhythm echo"
+        case .copyByEar: "Copy by ear"
+        case .putTogether: "Put it together"
+        case .improvise: "Duet"
+        case .spotPractice: "Tricky bit"
         case .listenAndCopy: "Listen and copy"
         case .whichNote: "Ear training"
         case .nameNote: "Name the note"
@@ -328,6 +448,11 @@ struct TeacherView: View {
     private func symbol(for kind: Challenge.Kind) -> String {
         switch kind {
         case .findNote: "scope"
+        case .rhythmEcho: "metronome"
+        case .copyByEar: "ear.and.waveform"
+        case .putTogether: "link"
+        case .improvise: "music.quarternote.3"
+        case .spotPractice: "scope"
         case .listenAndCopy: "repeat"
         case .whichNote: "ear"
         case .nameNote: "textformat.abc"
@@ -345,7 +470,12 @@ struct TeacherView: View {
         if phase == .demonstrating {
             return demoKeysNow()
         }
-        guard phase == .listening, let wait else { return [] }
+        guard phase == .listening else { return [] }
+        if c.kind == .rhythmEcho { return c.answer.map { [$0] } ?? [] }
+        if c.kind == .improvise { return Set(c.choices) }
+        guard let wait else { return [] }
+        // By ear: no lit keys until the kid asks or gets stuck.
+        if c.kind == .copyByEar { return revealed || mistakesHere >= 2 ? wait.expected : [] }
         // Helpers on: always show the next keys. Off: only after a
         // couple of misses or "Show me".
         if showHelpers || revealed || mistakesHere >= 2 || c.kind == .findNote { return wait.expected }
@@ -422,7 +552,12 @@ struct TeacherView: View {
         pickedWrong = nil
         mistakesHere = 0
         revealed = false
-        wait = c.listens ? WaitModeSession(lesson: c.phrase) : nil
+        taps = []
+        tapTimer?.cancel()
+        improvNotes = []
+        repeatsDone = 0
+        trouble = TroubleSpots()
+        wait = c.usesWaitMode || c.kind == .rhythmEcho ? WaitModeSession(lesson: c.phrase) : nil
         ear.expect([])
         line = c.prompt
         mood = .talking
@@ -441,7 +576,9 @@ struct TeacherView: View {
 
     /// Pip plays the challenge through the speaker.
     private func demonstrate(_ c: Challenge, notes: [DemoNote]? = nil) async {
-        let notes = notes ?? Teacher.demo(of: c.phrase)
+        let notes = notes ?? (c.kind == .rhythmEcho
+            ? Teacher.demo(rhythm: c.rhythm, key: c.answer ?? 60, tempo: lesson.tempo)
+            : Teacher.demo(of: c.phrase))
         demoNotes = notes
         phase = .demonstrating
         mood = .dancing
@@ -456,9 +593,21 @@ struct TeacherView: View {
         }
         phase = .listening
         mood = .listening
-        ear.expect(wait?.expected ?? [])
-        if c.demonstratesFirst {
-            line = c.kind == .whichNote ? "Your turn! Which one did I play?" : "Your turn!"
+        switch c.kind {
+        case .rhythmEcho:
+            taps = []
+            ear.expect([c.answer ?? 60])
+            line = "Your turn! Tap it back."
+        case .improvise:
+            improvNotes = []
+            improvSince = ear.recentNotes.last?.onsetTime ?? -.infinity
+            ear.expect([])
+            line = "Your turn! Answer me."
+        default:
+            ear.expect(wait?.expected ?? [])
+            if c.demonstratesFirst {
+                line = c.kind == .whichNote ? "Your turn! Which one did I play?" : "Your turn!"
+            }
         }
     }
 
@@ -481,7 +630,16 @@ struct TeacherView: View {
 
     /// Help: Pip plays the next note(s) and lights the keys. Costs XP.
     private func showMe() {
-        guard let c = run.current, let wait, let step = wait.currentStep else { return }
+        guard let c = run.current else { return }
+        if c.kind == .rhythmEcho || c.kind == .improvise {
+            // No single right note: just play it again, slower for rhythm.
+            run.noteHelp()
+            revealed = true
+            line = c.kind == .rhythmEcho ? "Count along with me this time." : "Try copying my question, then end on \(c.answer.map(letter) ?? "home")."
+            replay()
+            return
+        }
+        guard let wait, let step = wait.currentStep else { return }
         run.noteHelp()
         revealed = true
         line = c.kind == .whichNote ? "It was \(name(c.answer ?? 0)). Play it!" : "Here, like this. Now you!"
@@ -497,7 +655,10 @@ struct TeacherView: View {
     }
 
     private func handle(_ verdict: Verdict?) {
-        guard let verdict, phase == .listening, var session = wait, let c = run.current else { return }
+        guard let verdict, phase == .listening, let c = run.current else { return }
+        if c.kind == .rhythmEcho { tapped(verdict, in: c); return }
+        guard var session = wait, c.usesWaitMode else { return }
+        let stepBefore = session.current
         let outcome = session.handle(verdict)
         wait = session
         switch outcome {
@@ -507,11 +668,27 @@ struct TeacherView: View {
             spark(session.steps[from].notes)
         case .finished:
             heardWrong = []
-            ear.expect([])
             spark(session.steps.last?.notes ?? [])
+            if c.kind == .spotPractice, repeatsDone + 1 < c.repeats {
+                // Again from the top of the tricky bit.
+                repeatsDone += 1
+                counter += 1
+                line = Coach.spotProgress(done: repeatsDone, of: c.repeats)
+                mood = .cheering
+                let fresh = WaitModeSession(lesson: c.phrase)
+                wait = fresh
+                ear.expect(fresh.expected)
+                Task {
+                    try? await Task.sleep(for: .seconds(1.0))
+                    if phase == .listening { mood = .listening }
+                }
+                return
+            }
+            ear.expect([])
             succeed(c)
         case .tryAgain(let heard):
             heardWrong = heard
+            trouble.miss(at: stepBefore)
             mistakesHere += 1
             run.noteMistake()
             mood = .oops
@@ -553,7 +730,8 @@ struct TeacherView: View {
     private func succeed(_ c: Challenge) {
         counter += 1
         let hadTrouble = mistakesHere > 0 || revealed
-        line = TeacherLines.pick(hadTrouble ? TeacherLines.afterMistake : TeacherLines.praise, counter)
+        line = TeacherLines.pick(hadTrouble ? Coach.persistence : TeacherLines.praise, counter)
+        if c.kind == .spotPractice { line = Coach.spotProgress(done: c.repeats, of: c.repeats) }
         if c.kind == .nameNote, let a = c.answer { line = "Yes, that's \(letter(a))! " + line }
         mood = .cheering
         withAnimation(.spring) {
@@ -563,6 +741,13 @@ struct TeacherView: View {
         flyXP = lastXP
         flySerial += 1
         if run.combo >= 3 { line = "\(run.combo) in a row! " + line }
+        // A step that went wrong twice or more: zoom in on it next
+        // (spot practice), the way a teacher would.
+        if c.kind != .spotPractice, let step = trouble.worst(),
+           let spot = Teacher.spot(in: c.phrase, aroundStep: step) {
+            run.insertNext(Challenge(id: 0, kind: .spotPractice, phrase: spot, choices: [], answer: nil,
+                                     repeats: 3, prompt: Coach.spotIntro(repeats: 3)))
+        }
         if chimes {
             // A quick rising chime. The ear is deaf while it plays.
             let up = run.combo >= 3 ? [72, 76, 79, 84] : [76, 79, 84]
@@ -574,6 +759,86 @@ struct TeacherView: View {
             try? await Task.sleep(for: .seconds(1.7))
             guard !Task.isCancelled else { return }
             withAnimation(.spring(duration: 0.45)) { begin() }
+        }
+    }
+
+    /// Rhythm echo: every strike of the key is a tap. Judge once all the
+    /// taps are in, or once the kid stops.
+    private func tapped(_ verdict: Verdict, in c: Challenge) {
+        let key = c.answer ?? 60
+        if verdict.matched.contains(key) {
+            taps.append(verdict.onsetTime)
+            spark([key])
+        }
+        ear.expect([key])           // ready for the next tap
+        tapTimer?.cancel()
+        if taps.count >= c.rhythm.count {
+            judgeRhythm(c)
+        } else {
+            let spb = 60 / (max(40, min(lesson.tempo, 100)) * 0.85)
+            tapTimer = Task {
+                try? await Task.sleep(for: .seconds(max(1.5, spb * 2.5)))
+                guard !Task.isCancelled, phase == .listening else { return }
+                judgeRhythm(c)
+            }
+        }
+    }
+
+    private func judgeRhythm(_ c: Challenge) {
+        tapTimer?.cancel()
+        let spb = 60 / (max(40, min(lesson.tempo, 100)) * 0.85)
+        counter += 1
+        guard taps.count == c.rhythm.count else {
+            run.noteMistake()
+            mistakesHere += 1
+            mood = .oops
+            line = taps.count < c.rhythm.count
+                ? "I counted \(taps.count) taps, but there were \(c.rhythm.count). Listen again!"
+                : "That was \(taps.count) taps, a few too many. Listen again!"
+            retryRhythm(c)
+            return
+        }
+        let result = RhythmJudge.judge(taps: taps, pattern: c.rhythm, secondsPerBeat: spb)
+        if result.grade == .tryAgain {
+            run.noteMistake()
+            mistakesHere += 1
+            mood = .oops
+            line = Coach.rhythm(result, n: counter)
+            retryRhythm(c)
+        } else {
+            succeed(c)
+            line = Coach.rhythm(result, n: counter) + (run.combo >= 3 ? " \(run.combo) in a row!" : "")
+        }
+    }
+
+    private func retryRhythm(_ c: Challenge) {
+        taps = []
+        ear.expect([])
+        flow?.cancel()
+        flow = Task {
+            try? await Task.sleep(for: .seconds(1.8))
+            guard !Task.isCancelled else { return }
+            await demonstrate(c)
+            guard !Task.isCancelled else { return }
+            startListening(c)
+        }
+    }
+
+    /// Improvise: collect what the kid plays; done once they come home.
+    private func heardNotes() {
+        guard phase == .listening, let c = run.current, c.kind == .improvise else { return }
+        let fresh = ear.recentNotes.filter { $0.onsetTime > improvSince }
+        guard let last = fresh.last else { return }
+        improvSince = last.onsetTime
+        improvNotes += fresh.map(\.midi)
+        spark(Set(fresh.map(\.midi)))
+        let home = c.answer ?? 60
+        if ImprovJudge.isComplete(improvNotes, home: home) {
+            let comment = ImprovJudge.comment(improvNotes, home: home, allowed: c.choices)
+            succeed(c)
+            line = comment
+        } else if improvNotes.count >= ImprovJudge.minimumNotes + 4 {
+            line = "Love it! Now land on \(letter(home)) to finish."
         }
     }
 
