@@ -149,7 +149,11 @@ struct TeacherTests {
         #expect(XP.stars(cleanChallenges: 5, of: 7) == 2)
         #expect(XP.stars(cleanChallenges: 1, of: 7) == 1)
 
-        var run = TeacherRun(lesson: Self.lesson("04-hot-cross-buns"))
+        // A practice lesson: every challenge is played or answered (no
+        // story or explain cards, which always give a flat 3 XP).
+        let practice = LessonLibrary.all.first { $0.lessonKind == .practice }!
+        var run = TeacherRun(lesson: practice)
+        #expect(!run.challenges.contains { $0.kind == .story || $0.kind == .explain })
         let n = run.challenges.count
         run.complete()
         run.noteMistake(); run.complete()

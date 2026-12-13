@@ -46,3 +46,25 @@ coming back every day the easy choice.
 2. Weekly "concert": record your best boss song and play it back for family.
 3. Streak freeze earned from quests.
 4. Seasonal events (holiday songs in December).
+
+## The Arcade (replay loop)
+
+Lessons move kids forward; the Arcade gives them a reason to sit down for
+"just one more go". Both games use the real piano as the controller and only
+use notes the player has already learned on the path, so they reinforce the
+course instead of replacing it.
+
+- **Note Rush**: 60 seconds, read the note, play it. Five in a row steps the
+  multiplier up (×2, ×3, ×4). A wrong note resets the streak but never takes
+  points away. Trains fast, fluent note reading.
+- **Pip Says**: Pip plays a tune, the kid plays it back, and every round adds
+  a note. One second chance per game. Trains memory and ear.
+- **Hooks**: bronze, silver and gold medals; personal records with a "NEW
+  RECORD!" moment; a family leaderboard with a crown; a live "Beat Alex: 340"
+  target during play; XP that counts for levels, quests and the Family Cup
+  (capped at 40 a game, so lessons stay the main road).
+- **Quests and badges**: "Play an Arcade game", "Score 200 in Note Rush",
+  "Remember 5 notes in Pip Says"; badges Insert Coin, Speed Reader, Elephant
+  Memory and Record Breaker.
+- The note pool grows as concepts are learned: middle C position, then the
+  treble staff, the bass staff, and sharps and flats.

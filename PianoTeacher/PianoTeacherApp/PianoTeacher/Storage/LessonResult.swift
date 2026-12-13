@@ -6,7 +6,7 @@ import SwiftData
 /// played date are worked out from these (see `LessonProgress`).
 ///
 /// Results from before profiles existed have no `profileID` and count for
-/// everyone. `mode` is nil (Learn, from phase 2), "play" or "teach".
+/// everyone. `mode` is nil (Learn, from phase 2), "play", "teach", "chest", "quest" or "arcade".
 @Model
 final class LessonResult {
     var lessonID: String
@@ -29,6 +29,8 @@ final class LessonResult {
     var greatRhythms: Int = 0
     var duets: Int = 0
     var spotDrills: Int = 0
+    /// Arcade score (points or notes). 0 for lessons.
+    var score: Int = 0
 
     var isPlay: Bool { mode == "play" }
 
@@ -36,7 +38,7 @@ final class LessonResult {
     var record: PlayRecord {
         PlayRecord(lessonID: lessonID, date: playedAt, stars: stars, accuracy: accuracy, xp: xp, mode: mode,
                    bestCombo: bestCombo, earFirstTry: earFirstTry, greatRhythms: greatRhythms,
-                   duets: duets, spotDrills: spotDrills, seconds: seconds)
+                   duets: duets, spotDrills: spotDrills, seconds: seconds, score: score)
     }
 
     init(lessonID: String, playedAt: Date, stars: Int, accuracy: Double, wrongAttempts: Int, seconds: Double,

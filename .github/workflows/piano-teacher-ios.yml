@@ -53,7 +53,7 @@ jobs:
           xcrun simctl privacy "$DEV" grant microphone family.pianoteacher.app || true
           mkdir -p shots
           fail=0
-          for route in home path teach:learn-keyboard teach:practice-chord-loop teach:01-middle-c teach:song-fur-elise teach:12-ode-to-joy-together teach:22-meet-f-sharp lessons learn:01-middle-c learn:12-ode-to-joy-together learn:29-minuet-in-g play:06-ode-to-joy:75 findTheNote freePlay calibration timingCheck parent; do
+          for route in home path teach:learn-keyboard teach:practice-chord-loop teach:01-middle-c teach:song-fur-elise teach:12-ode-to-joy-together teach:22-meet-f-sharp lessons learn:01-middle-c learn:12-ode-to-joy-together learn:29-minuet-in-g play:06-ode-to-joy:75 findTheNote freePlay calibration timingCheck parent arcade noteRush pipSays; do
             xcrun simctl terminate "$DEV" family.pianoteacher.app 2>/dev/null || true
             out=$(xcrun simctl launch "$DEV" family.pianoteacher.app -smokeRoute "$route")
             pid=${out##*: }

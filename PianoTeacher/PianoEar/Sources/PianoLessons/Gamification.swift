@@ -23,17 +23,24 @@ public struct PlayRecord: Sendable, Equatable {
     /// Tricky-bit drills finished.
     public var spotDrills: Int
     public var seconds: Double
+    /// Arcade score (points or notes); 0 for lessons.
+    public var score: Int
 
     public init(lessonID: String, date: Date, stars: Int = 0, accuracy: Double = 0, xp: Int = 0,
                 mode: String? = nil, bestCombo: Int = 0, earFirstTry: Int = 0, greatRhythms: Int = 0,
-                duets: Int = 0, spotDrills: Int = 0, seconds: Double = 0) {
+                duets: Int = 0, spotDrills: Int = 0, seconds: Double = 0, score: Int = 0) {
         self.lessonID = lessonID; self.date = date; self.stars = stars; self.accuracy = accuracy
         self.xp = xp; self.mode = mode; self.bestCombo = bestCombo; self.earFirstTry = earFirstTry
         self.greatRhythms = greatRhythms; self.duets = duets; self.spotDrills = spotDrills; self.seconds = seconds
+        self.score = score
     }
 
-    /// A real lesson played (not a chest or quest reward).
-    public var isLesson: Bool { mode != "chest" && mode != "quest" }
+    /// A real lesson played (not a chest or quest reward, not the Arcade).
+    public var isLesson: Bool { mode != "chest" && mode != "quest" && mode != "arcade" }
+    /// An Arcade game.
+    public var isArcade: Bool { mode == "arcade" }
+    /// Time at the piano: lessons and Arcade games.
+    public var isPlaying: Bool { isLesson || isArcade }
 }
 
 // MARK: - Levels
@@ -84,6 +91,7 @@ public struct PlayerLevel: Sendable, Equatable {
 public struct Quest: Sendable, Equatable, Identifiable {
     public enum Kind: String, Sendable, CaseIterable {
         case lessons, xp, combo, threeStars, earTraining, rhythm, duet, minutes, newLesson, spotDrill
+        case arcade, rushScore, pipSaysScore
     }
     public var kind: Kind
     public var target: Int
@@ -102,6 +110,9 @@ public struct Quest: Sendable, Equatable, Identifiable {
         case .minutes: "Practise for \(target) minutes"
         case .newLesson: "Unlock a new lesson"
         case .spotDrill: "Beat a tricky bit"
+        case .arcade: "Play an Arcade game"
+        case .rushScore: "Score \(target) in Note Rush"
+        case .pipSaysScore: "Remember \(target) notes in Pip Says"
         }
     }
 
@@ -117,26 +128,36 @@ public struct Quest: Sendable, Equatable, Identifiable {
         case .minutes: "timer"
         case .newLesson: "lock.open.fill"
         case .spotDrill: "scope"
+        case .arcade: "gamecontroller.fill"
+        case .rushScore: "bolt.fill"
+        case .pipSaysScore: "brain.head.profile"
         }
     }
 
     /// How far along today's plays are (capped at `target`).
     public func progress(today: [PlayRecord], everBefore: [PlayRecord]) -> Int {
         let lessons = today.filter(\.isLesson)
+        let playing = today.filter(\.isPlaying)
+        let games = today.filter(\.isArcade)
         let value: Int
         switch kind {
         case .lessons: value = lessons.count
-        case .xp: value = lessons.reduce(0) { $0 + $1.xp }
+        case .xp: value = playing.reduce(0) { $0 + $1.xp }
         case .combo: value = lessons.map(\.bestCombo).max() ?? 0
         case .threeStars: value = Set(lessons.filter { $0.stars >= 3 }.map(\.lessonID)).count
         case .earTraining: value = lessons.reduce(0) { $0 + $1.earFirstTry }
         case .rhythm: value = lessons.reduce(0) { $0 + $1.greatRhythms }
         case .duet: value = lessons.reduce(0) { $0 + $1.duets }
-        case .minutes: value = Int(lessons.reduce(0) { $0 + $1.seconds } / 60)
+        case .minutes: value = Int(playing.reduce(0) { $0 + $1.seconds } / 60)
         case .newLesson:
             let old = Set(everBefore.filter { $0.isLesson && $0.stars > 0 }.map(\.lessonID))
             value = Set(lessons.filter { $0.stars > 0 }.map(\.lessonID)).subtracting(old).count
         case .spotDrill: value = lessons.reduce(0) { $0 + $1.spotDrills }
+        case .arcade: value = games.count
+        case .rushScore:
+            value = games.filter { $0.lessonID == ArcadeGame.noteRush.rawValue }.map(\.score).max() ?? 0
+        case .pipSaysScore:
+            value = games.filter { $0.lessonID == ArcadeGame.pipSays.rawValue }.map(\.score).max() ?? 0
         }
         return min(value, target)
     }
@@ -171,6 +192,9 @@ public enum DailyQuests {
         Quest(kind: .minutes, target: 10, reward: 25),
         Quest(kind: .newLesson, target: 1, reward: 20),
         Quest(kind: .spotDrill, target: 1, reward: 15),
+        Quest(kind: .arcade, target: 1, reward: 10),
+        Quest(kind: .rushScore, target: 200, reward: 15),
+        Quest(kind: .pipSaysScore, target: 5, reward: 15),
     ]
 
     /// Today's three quests: an easy one, a skill one and a stretch one,
@@ -180,8 +204,8 @@ public enum DailyQuests {
         let y: Int = c.year ?? 0, m: Int = c.month ?? 0, d: Int = c.day ?? 0
         let seed: Int = y * 10000 + m * 100 + d
         var rng = LessonRandom(seed: UInt64(seed))
-        let easy = pool.filter { [.lessons, .minutes].contains($0.kind) && $0.reward <= 15 }
-        let skill = pool.filter { [.combo, .earTraining, .rhythm, .duet, .spotDrill].contains($0.kind) }
+        let easy = pool.filter { [.lessons, .minutes, .arcade].contains($0.kind) && $0.reward <= 15 }
+        let skill = pool.filter { [.combo, .earTraining, .rhythm, .duet, .spotDrill, .rushScore, .pipSaysScore].contains($0.kind) }
         let stretch = pool.filter { $0.reward >= 20 }
         var out: [Quest] = []
         for bucket in [easy, skill, stretch] {
@@ -214,6 +238,7 @@ public struct AchievementFacts: Sendable {
     public var streak: Int
     public var totalXP: Int { records.reduce(0) { $0 + $1.xp } }
     var lessons: [PlayRecord] { records.filter(\.isLesson) }
+    var games: [PlayRecord] { records.filter(\.isArcade) }
     var finished: Set<String> { Set(lessons.filter { $0.stars > 0 }.map(\.lessonID)) }
     var starsByLesson: [String: Int] {
         lessons.reduce(into: [:]) { $0[$1.lessonID] = max($0[$1.lessonID] ?? 0, $1.stars) }
@@ -261,7 +286,7 @@ public enum Achievements {
                     symbol: "point.topleft.down.to.point.bottomright.curvepath.fill", tier: 2) { f in
             f.starsByLesson.values.filter { $0 > 0 }.count >= 15
         },
-        Achievement(id: "lessons-30", title: "Graduate", detail: "Finish all 30 lessons",
+        Achievement(id: "lessons-30", title: "Graduate", detail: "Finish 30 different lessons",
                     symbol: "graduationcap.fill", tier: 3) { f in
             f.starsByLesson.values.filter { $0 > 0 }.count >= 30
         },
@@ -278,11 +303,33 @@ public enum Achievements {
                     symbol: "building.columns.fill", tier: 3) { f in
             MusicHistory.collected(finishedLessons: f.finished).count == MusicHistory.all.count
         },
+        Achievement(id: "arcade-first", title: "Insert Coin", detail: "Play your first Arcade game",
+                    symbol: "gamecontroller.fill", tier: 1) { $0.games.count > 0 },
+        Achievement(id: "rush-gold", title: "Speed Reader", detail: "Win gold in Note Rush",
+                    symbol: "bolt.circle.fill", tier: 3) { f in
+            ArcadeGame.noteRush.medal(for: ArcadeRecords.best(.noteRush, in: f.games)) >= 3
+        },
+        Achievement(id: "pip-says-gold", title: "Elephant Memory", detail: "Win gold in Pip Says",
+                    symbol: "brain.head.profile", tier: 3) { f in
+            ArcadeGame.pipSays.medal(for: ArcadeRecords.best(.pipSays, in: f.games)) >= 3
+        },
+        Achievement(id: "record-breaker", title: "Record Breaker", detail: "Beat your own Arcade record 3 times",
+                    symbol: "chart.line.uptrend.xyaxis", tier: 2) { f in
+            var broken = 0
+            for game in ArcadeGame.allCases {
+                var best = 0
+                for r in f.games.filter({ $0.lessonID == game.rawValue }).sorted(by: { $0.date < $1.date }) {
+                    if best > 0 && r.score > best { broken += 1 }
+                    best = max(best, r.score)
+                }
+            }
+            return broken >= 3
+        },
         Achievement(id: "xp-1000", title: "Thousand Club", detail: "Earn 1,000 XP",
                     symbol: "bolt.circle.fill", tier: 2) { $0.totalXP >= 1000 },
         Achievement(id: "early-bird", title: "Early Bird", detail: "Practise before 8 a.m.",
                     symbol: "sunrise.fill", tier: 1) { f in
-            f.lessons.contains { Calendar.current.component(.hour, from: $0.date) < 8 }
+            f.records.filter(\.isPlaying).contains { Calendar.current.component(.hour, from: $0.date) < 8 }
         },
         Achievement(id: "comeback", title: "Comeback Kid", detail: "Replay a lesson and beat your stars",
                     symbol: "arrow.uturn.up.circle.fill", tier: 1) { f in

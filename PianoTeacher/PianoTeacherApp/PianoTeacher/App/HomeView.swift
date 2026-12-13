@@ -8,6 +8,7 @@ enum Route: Hashable {
     case play(String, Int)        // lesson id, tempo percent
     case teach(String)            // lesson id, with Pip
     case findTheNote, freePlay, calibration, timingCheck, parent, earLab, fixtureRecorder, path
+    case arcade, noteRush, pipSays
 }
 
 struct HomeView: View {
@@ -59,8 +60,8 @@ struct HomeView: View {
                             HomeCard(title: "Practice Room", subtitle: "Any lesson, at your own pace or in time", symbol: "music.note.list", color: .green) {
                                 path.append(.lessons)
                             }
-                            HomeCard(title: "Find the Note", subtitle: "A note appears. Play it!", symbol: "music.note", color: .blue) {
-                                path.append(.findTheNote)
+                            HomeCard(title: "Arcade", subtitle: "Note Rush and Pip Says. Beat your best!", symbol: "gamecontroller.fill", color: .pink) {
+                                path.append(.arcade)
                             }
                             HomeCard(title: "Free Play", subtitle: "Play anything. I'll name the notes", symbol: "sparkles", color: .orange) {
                                 path.append(.freePlay)
@@ -120,6 +121,9 @@ struct HomeView: View {
                 case .parent: ParentView()
                 case .earLab: EarLabView(path: $path)
                 case .fixtureRecorder: FixtureRecorderView()
+                case .arcade: ArcadeView(path: $path)
+                case .noteRush: NoteRushView()
+                case .pipSays: PipSaysView()
                 }
             }
             .sheet(item: $editing) { target in ProfileEditor(target: target) }
@@ -169,6 +173,19 @@ extension HomeView {
             try? modelContext.save()
             player.currentID = p.profileID
         }
+        if spec == "arcade" && profiles.count < 2 {
+            // A sibling with scores, so the leaderboard shows.
+            let p = Profile(name: "Alex", color: .orange)
+            modelContext.insert(p)
+            for (game, score) in [(ArcadeGame.noteRush, 340), (ArcadeGame.pipSays, 6)] {
+                let r = LessonResult(lessonID: game.rawValue, playedAt: Date(), stars: game.medal(for: score),
+                                     accuracy: 0.9, wrongAttempts: 0, seconds: 60, profileID: p.profileID,
+                                     mode: "arcade", xp: game.xp(for: score))
+                r.score = score
+                modelContext.insert(r)
+            }
+            try? modelContext.save()
+        }
         let parts = spec.split(separator: ":").map(String.init)
         let route: Route? = switch parts.first {
         case "lessons": .lessons
@@ -182,6 +199,9 @@ extension HomeView {
         case "timingCheck": .timingCheck
         case "parent": .parent
         case "earLab": .earLab
+        case "arcade": .arcade
+        case "noteRush": .noteRush
+        case "pipSays": .pipSays
         default: nil
         }
         if let route { path = [route] }

@@ -147,6 +147,14 @@ struct PathView: View {
             .font(.headline)
 
             Button {
+                path.append(.arcade)
+            } label: {
+                Label("Arcade", systemImage: "gamecontroller.fill").frame(maxWidth: .infinity)
+            }
+            .glassButton(tint: .purple)
+            .font(.headline)
+
+            Button {
                 showCloset = true
             } label: {
                 Label("Dress up Pip", systemImage: "tshirt.fill").frame(maxWidth: .infinity)
