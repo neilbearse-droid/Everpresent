@@ -53,7 +53,7 @@ jobs:
           xcrun simctl privacy "$DEV" grant microphone family.pianoteacher.app || true
           mkdir -p shots
           fail=0
-          for route in lessons learn:01-middle-c learn:12-ode-to-joy-together learn:29-minuet-in-g play:06-ode-to-joy:75 findTheNote freePlay calibration timingCheck parent; do
+          for route in home path teach:01-middle-c teach:12-ode-to-joy-together teach:22-meet-f-sharp lessons learn:01-middle-c learn:12-ode-to-joy-together learn:29-minuet-in-g play:06-ode-to-joy:75 findTheNote freePlay calibration timingCheck parent; do
             xcrun simctl terminate "$DEV" family.pianoteacher.app 2>/dev/null || true
             out=$(xcrun simctl launch "$DEV" family.pianoteacher.app -smokeRoute "$route")
             pid=${out##*: }
@@ -61,6 +61,15 @@ jobs:
             name=$(echo "$route" | tr ':' '_')
             xcrun simctl io "$DEV" screenshot "shots/$name.png" > /dev/null 2>&1 || true
             if ps -p "$pid" > /dev/null; then echo "OK      $route"; else echo "CRASHED $route"; fail=1; fi
+          done
+          # Small copies of the screenshots in the log, so they can be read
+          # back from the job log (the artifact store is not reachable from
+          # the cloud session that builds this).
+          for f in shots/*.png; do
+            sips -Z 1000 -s format jpeg -s formatOptions 55 "$f" --out "/tmp/$(basename "$f" .png).jpg" > /dev/null 2>&1 || continue
+            echo "SHOT-BEGIN $(basename "$f" .png)"
+            base64 -i "/tmp/$(basename "$f" .png).jpg" | fold -w 200
+            echo "SHOT-END"
           done
           ls ~/Library/Logs/DiagnosticReports 2>/dev/null | grep -i piano && \
             for f in ~/Library/Logs/DiagnosticReports/*iano*; do head -80 "$f"; done || true

@@ -99,6 +99,10 @@ public struct DemoNote: Sendable, Equatable {
     public var duration: Double
     /// Index into the phrase's steps, so the app can light the right keys.
     public var step: Int
+
+    public init(midi: Int, start: Double, duration: Double, step: Int) {
+        self.midi = midi; self.start = start; self.duration = duration; self.step = step
+    }
 }
 
 public enum Teacher {

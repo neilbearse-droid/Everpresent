@@ -167,6 +167,7 @@ final class MicrophoneInput: NoteInputSource, @unchecked Sendable {
     let noteEvents: AsyncStream<NoteEvent>
     let pipeline: ListeningPipeline
     private let engine = AVAudioEngine()
+    private let player = AVAudioPlayerNode()
     private(set) var sampleRate: Double = 48000
     private(set) var isRunning = false
 
@@ -184,8 +185,10 @@ final class MicrophoneInput: NoteInputSource, @unchecked Sendable {
     func start() throws {
         guard !isRunning else { return }
         let session = AVAudioSession.sharedInstance()
-        // The app stays silent while listening, so plain recording is enough.
-        try session.setCategory(.record, mode: useMeasurementMode ? .measurement : .default, options: [])
+        // Play and record: the teacher demonstrates through the speaker, and
+        // the ear is told to judge nothing while it does (see EarSession.demo).
+        try session.setCategory(.playAndRecord, mode: useMeasurementMode ? .measurement : .default,
+                                options: [.defaultToSpeaker, .allowBluetoothA2DP])
         try session.setPreferredIOBufferDuration(0.005)
         try session.setActive(true)
 
@@ -198,14 +201,42 @@ final class MicrophoneInput: NoteInputSource, @unchecked Sendable {
         input.removeTap(onBus: 0)
         input.installTap(onBus: 0, bufferSize: 256, format: format,
                          block: Self.makeTap(ring: pipeline.ring, clock: pipeline.clock))
+        // The teacher's voice.
+        if player.engine == nil { engine.attach(player) }
+        let playFormat = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)
+        engine.connect(player, to: engine.mainMixerNode, format: playFormat)
         engine.prepare()
         try engine.start()
         isRunning = true
         pipeline.begin(sampleRate: sampleRate, inputLatency: session.inputLatency + session.ioBufferDuration)
     }
 
+    /// Plays mono samples through the speaker and returns when they have
+    /// been heard (or at once if the engine is not running).
+    func play(_ samples: [Float]) async {
+        guard isRunning, !samples.isEmpty,
+              let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1),
+              let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
+              let channel = buffer.floatChannelData?[0] else { return }
+        buffer.frameLength = AVAudioFrameCount(samples.count)
+        samples.withUnsafeBufferPointer { channel.update(from: $0.baseAddress!, count: samples.count) }
+        let player = self.player
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            player.scheduleBuffer(buffer, at: nil, options: [.interrupts], completionCallbackType: .dataPlayedBack) { _ in
+                continuation.resume()
+            }
+            if !player.isPlaying { player.play() }
+        }
+    }
+
+    /// Cuts a demonstration short.
+    func stopPlaying() {
+        player.stop()
+    }
+
     func stop() {
         guard isRunning else { return }
+        player.stop()
         engine.inputNode.removeTap(onBus: 0)
         engine.stop()
         pipeline.end()

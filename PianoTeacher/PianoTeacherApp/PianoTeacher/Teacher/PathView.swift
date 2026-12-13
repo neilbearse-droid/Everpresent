@@ -1,0 +1,322 @@
+import PianoEar
+import PianoLessons
+import SwiftData
+import SwiftUI
+
+extension CourseUnit {
+    var color: Color {
+        switch colorName {
+        case "purple": .purple
+        case "teal": .teal
+        case "orange": .orange
+        case "pink": .pink
+        case "green": .green
+        default: .blue
+        }
+    }
+}
+
+/// XP and goal helpers shared by the path and the finish screen.
+@MainActor
+enum DailyXP {
+    static func today(_ results: [LessonResult], owner: (UUID?) -> Bool) -> Int {
+        let start = Calendar.current.startOfDay(for: Date())
+        return results.filter { $0.playedAt >= start && owner($0.profileID) }.reduce(0) { $0 + $1.xp }
+    }
+}
+
+/// The learning path: units of lessons along a winding trail, Pip waiting
+/// at the next one. Tap a lesson to start it with the teacher, or to
+/// practise it the old ways (Learn and Play).
+struct PathView: View {
+    @Binding var path: [Route]
+    @Environment(PlayerState.self) private var player
+    @Query private var results: [LessonResult]
+    @Query private var logs: [PracticeLog]
+    @AppStorage("unlockAllLessons") private var unlockAll = false
+    @AppStorage("dailyXPGoal") private var goal = XP.dailyGoal
+    @State private var selected: String?
+
+    private let lessons = LessonLibrary.all
+
+    var body: some View {
+        let mine = results.filter { player.owns($0.profileID) }
+        let progress = LessonProgress.byLesson(mine)
+        let next = nextLessonID(progress)
+        HStack(alignment: .top, spacing: 28) {
+            sidebar(mine: mine, next: next)
+                .frame(width: 330)
+
+            ScrollViewReader { proxy in
+                ScrollView {
+                    VStack(spacing: 34) {
+                        ForEach(Course.units) { unit in
+                            unitSection(unit, progress: progress, next: next)
+                        }
+                        Spacer(minLength: 60)
+                    }
+                    .padding(.vertical, 24)
+                    .frame(maxWidth: .infinity)
+                }
+                .scrollIndicators(.hidden)
+                .onAppear {
+                    if let next { proxy.scrollTo(next, anchor: .center) }
+                }
+            }
+        }
+        .padding(.horizontal, 28)
+        .screenBackground(player.tint)
+        .navigationTitle("Your Path")
+        .navigationBarTitleDisplayMode(.inline)
+    }
+
+    // MARK: - Sidebar
+
+    private func sidebar(mine: [LessonResult], next: String?) -> some View {
+        let xp = DailyXP.today(mine, owner: player.owns)
+        let byDay = PracticeStats.secondsByDay(logs.filter { player.owns($0.profileID) }.map { (date: $0.date, seconds: $0.seconds) })
+        let streak = PracticeStats.streak(byDay)
+        let nextLesson = lessons.first { $0.id == next }
+        return VStack(spacing: 22) {
+            VStack(spacing: 4) {
+                Pip(mood: xp >= goal ? .cheering : .idle, size: 150)
+                Text(xp >= goal ? "Goal smashed! 🎉" : greeting(xp: xp))
+                    .font(.title3.bold())
+                    .multilineTextAlignment(.center)
+            }
+            .padding(.top, 20)
+
+            VStack(alignment: .leading, spacing: 12) {
+                HStack {
+                    Label("Daily goal", systemImage: "target").font(.headline)
+                    Spacer()
+                    Text("\(min(xp, goal)) / \(goal) XP").font(.headline.monospacedDigit()).foregroundStyle(.secondary)
+                }
+                GlassProgress(value: Double(xp) / Double(goal), tint: .yellow)
+                HStack(spacing: 18) {
+                    Label(streak == 1 ? "1 day" : "\(streak) days", systemImage: "flame.fill")
+                        .foregroundStyle(streak > 0 ? Color.orange : Color.secondary)
+                    Label("\(xp) XP today", systemImage: "bolt.fill")
+                        .foregroundStyle(.yellow)
+                }
+                .font(.headline)
+            }
+            .padding(20)
+            .glassPanel(cornerRadius: 28)
+
+            if let nextLesson {
+                Button {
+                    path.append(.teach(nextLesson.id))
+                } label: {
+                    VStack(spacing: 4) {
+                        Text("Continue").font(.display(28))
+                        Text(nextLesson.title).font(.headline).opacity(0.85)
+                    }
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 8)
+                }
+                .glassButton(prominent: true, tint: .green)
+                .controlSize(.extraLarge)
+            }
+            Spacer()
+        }
+    }
+
+    private func greeting(xp: Int) -> String {
+        let name = player.name.map { ", \($0)" } ?? ""
+        if xp == 0 { return "Ready to play\(name)?" }
+        return "\(goal - xp) XP to today's goal\(name)!"
+    }
+
+    // MARK: - Units and nodes
+
+    private func unitSection(_ unit: CourseUnit, progress: [String: LessonProgress], next: String?) -> some View {
+        VStack(spacing: 26) {
+            HStack(spacing: 16) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("UNIT \(unit.id)").font(.caption.weight(.heavy)).opacity(0.8)
+                    Text(unit.title).font(.display(30))
+                    Text(unit.subtitle).font(.headline).opacity(0.85)
+                }
+                Spacer()
+                let done = unit.lessonIDs.filter { (progress[$0]?.bestStars ?? 0) > 0 }.count
+                Text("\(done)/\(unit.lessonIDs.count)")
+                    .font(.title2.bold().monospacedDigit())
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .glassCapsule()
+            }
+            .foregroundStyle(.white)
+            .padding(24)
+            .background(unit.color.gradient, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .glassPanel(cornerRadius: 30, tint: unit.color)
+            .frame(maxWidth: 620)
+
+            ForEach(Array(unit.lessonIDs.enumerated()), id: \.element) { i, id in
+                if let lesson = lessons.first(where: { $0.id == id }) {
+                    let state = nodeState(id, progress: progress, next: next)
+                    PathNode(lesson: lesson, unit: unit, state: state, stars: progress[id]?.bestStars ?? 0,
+                             isSelected: Binding(get: { selected == id }, set: { selected = $0 ? id : nil }),
+                             start: { selected = nil; path.append(.teach(id)) },
+                             learn: { selected = nil; path.append(.learn(id)) },
+                             play: { selected = nil; path.append(.play(id, 75)) })
+                        // Wind left and right like a trail.
+                        .offset(x: sin(Double(i) * 1.1 + Double(unit.id)) * 130)
+                        .id(id)
+                }
+            }
+        }
+    }
+
+    enum NodeState { case locked, open, current, done }
+
+    private func nodeState(_ id: String, progress: [String: LessonProgress], next: String?) -> NodeState {
+        if (progress[id]?.bestStars ?? 0) > 0 { return id == next ? .current : .done }
+        if id == next { return .current }
+        guard let i = lessons.firstIndex(where: { $0.id == id }) else { return .locked }
+        if unlockAll || i == 0 || (progress[lessons[i - 1].id]?.bestStars ?? 0) > 0 { return .open }
+        return .locked
+    }
+
+    /// The first lesson without any stars yet.
+    private func nextLessonID(_ progress: [String: LessonProgress]) -> String? {
+        lessons.first { (progress[$0.id]?.bestStars ?? 0) == 0 }?.id ?? lessons.last?.id
+    }
+}
+
+/// One stop on the path.
+private struct PathNode: View {
+    let lesson: Lesson
+    let unit: CourseUnit
+    let state: PathView.NodeState
+    let stars: Int
+    @Binding var isSelected: Bool
+    let start: () -> Void
+    let learn: () -> Void
+    let play: () -> Void
+
+    @State private var pulse = false
+
+    var body: some View {
+        let size: CGFloat = state == .current ? 104 : 88
+        VStack(spacing: 8) {
+            if state == .current {
+                Text("START")
+                    .font(.headline.weight(.heavy))
+                    .foregroundStyle(unit.color)
+                    .padding(.horizontal, 16).padding(.vertical, 8)
+                    .glassCapsule()
+                    .offset(y: pulse ? -4 : 2)
+            }
+            Button {
+                if state != .locked { isSelected = true }
+            } label: {
+                ZStack {
+                    if state == .current {
+                        Circle()
+                            .stroke(unit.color.opacity(0.45), lineWidth: 8)
+                            .frame(width: size + 26, height: size + 26)
+                            .scaleEffect(pulse ? 1.08 : 0.96)
+                    }
+                    Circle()
+                        .fill(fill.gradient)
+                        .frame(width: size, height: size)
+                        .shadow(color: fill.opacity(0.5), radius: state == .locked ? 0 : 12, y: 6)
+                        .overlay {
+                            Circle().stroke(.white.opacity(0.5), lineWidth: 3).padding(3)
+                        }
+                    Image(systemName: symbol)
+                        .font(.system(size: size * 0.38, weight: .heavy))
+                        .foregroundStyle(.white)
+                        .symbolEffect(.bounce, value: isSelected)
+                }
+                .glassCapsule(tint: state == .locked ? nil : fill, interactive: state != .locked)
+            }
+            .buttonStyle(PressScale())
+            .disabled(state == .locked)
+            .accessibilityLabel("\(lesson.title), \(stateDescription)")
+            .popover(isPresented: $isSelected, arrowEdge: .trailing) {
+                LessonPopover(lesson: lesson, unit: unit, stars: stars, start: start, learn: learn, play: play)
+            }
+
+            if stars > 0 {
+                StarsView(count: stars, size: 18)
+            }
+            Text(lesson.title)
+                .font(.headline)
+                .foregroundStyle(state == .locked ? .secondary : .primary)
+        }
+        .overlay(alignment: .leading) {
+            if state == .current {
+                Pip(mood: .idle, size: 92)
+                    .offset(x: -130, y: 10)
+                    .allowsHitTesting(false)
+            }
+        }
+        .onAppear {
+            guard state == .current else { return }
+            withAnimation(.easeInOut(duration: 1.1).repeatForever(autoreverses: true)) { pulse = true }
+        }
+    }
+
+    private var fill: Color {
+        switch state {
+        case .locked: Color.gray.opacity(0.55)
+        case .done: Color.yellow
+        default: unit.color
+        }
+    }
+
+    private var symbol: String {
+        switch state {
+        case .locked: "lock.fill"
+        case .done: stars == 3 ? "crown.fill" : "checkmark"
+        case .current: "music.note"
+        case .open: "star.fill"
+        }
+    }
+
+    private var stateDescription: String {
+        switch state {
+        case .locked: "locked"
+        case .done: "\(stars) stars"
+        case .current: "next up"
+        case .open: "open"
+        }
+    }
+}
+
+private struct LessonPopover: View {
+    let lesson: Lesson
+    let unit: CourseUnit
+    let stars: Int
+    let start: () -> Void
+    let learn: () -> Void
+    let play: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("UNIT \(unit.id) · LESSON \(lesson.order)")
+                .font(.caption.weight(.heavy)).foregroundStyle(unit.color)
+            Text(lesson.title).font(.display(30))
+            Text(lesson.summary).font(.title3).foregroundStyle(.secondary)
+            if stars > 0 { StarsView(count: stars, size: 24) }
+            Button(action: start) {
+                Label(stars > 0 ? "Play with Pip again" : "Start with Pip", systemImage: "play.fill")
+                    .frame(maxWidth: .infinity)
+            }
+            .glassButton(prominent: true, tint: unit.color)
+            .controlSize(.extraLarge)
+            .font(.title3.bold())
+            HStack(spacing: 12) {
+                Button("Practise slowly", systemImage: "tortoise.fill", action: learn)
+                    .glassButton()
+                Button("Play in time", systemImage: "metronome.fill", action: play)
+                    .glassButton()
+            }
+            .font(.headline)
+        }
+        .padding(28)
+        .frame(width: 400)
+        .presentationCompactAdaptation(.popover)
+    }
+}

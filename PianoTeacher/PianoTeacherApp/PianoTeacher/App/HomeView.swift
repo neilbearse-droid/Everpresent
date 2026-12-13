@@ -6,7 +6,8 @@ enum Route: Hashable {
     case lessons
     case learn(String)            // lesson id
     case play(String, Int)        // lesson id, tempo percent
-    case findTheNote, freePlay, calibration, timingCheck, parent, earLab, fixtureRecorder
+    case teach(String)            // lesson id, with Pip
+    case findTheNote, freePlay, calibration, timingCheck, parent, earLab, fixtureRecorder, path
 }
 
 struct HomeView: View {
@@ -15,12 +16,13 @@ struct HomeView: View {
     @Environment(\.modelContext) private var modelContext
     @Query(sort: \Profile.createdAt) private var profiles: [Profile]
     @Query private var logs: [PracticeLog]
+    @Query private var results: [LessonResult]
     @State private var path: [Route] = []
     @State private var editing: ProfileEditor.Target?
 
     var body: some View {
         NavigationStack(path: $path) {
-            VStack(spacing: 24) {
+            VStack(spacing: 22) {
                 VStack(spacing: 6) {
                     Text("Piano Teacher")
                         .font(.display(64))
@@ -49,10 +51,12 @@ struct HomeView: View {
                         .glassCapsule(tint: .orange)
                 }
 
+                ContinueHero(results: results) { route in path.append(route) }
+
                 GlassGroup(spacing: 24) {
                     Grid(horizontalSpacing: 22, verticalSpacing: 22) {
                         GridRow {
-                            HomeCard(title: "Lessons", subtitle: "Learn at your own pace, or play in time", symbol: "music.note.list", color: .green) {
+                            HomeCard(title: "Practice Room", subtitle: "Any lesson, at your own pace or in time", symbol: "music.note.list", color: .green) {
                                 path.append(.lessons)
                             }
                             HomeCard(title: "Find the Note", subtitle: "A note appears. Play it!", symbol: "music.note", color: .blue) {
@@ -73,7 +77,7 @@ struct HomeView: View {
                         }
                     }
                 }
-                .frame(maxHeight: 440)
+                .frame(maxHeight: 360)
             }
             .padding(36)
             .screenBackground(player.tint)
@@ -98,6 +102,17 @@ struct HomeView: View {
                     } else {
                         ContentUnavailableView("Lesson not found", systemImage: "questionmark.folder")
                     }
+                case .teach(let id):
+                    if let lesson = LessonLibrary.all.first(where: { $0.id == id }) {
+                        TeacherView(lesson: lesson) { nextID in
+                            path.removeLast()
+                            path.append(.teach(nextID))
+                        }
+                        .id(id)
+                    } else {
+                        ContentUnavailableView("Lesson not found", systemImage: "questionmark.folder")
+                    }
+                case .path: PathView(path: $path)
                 case .findTheNote: FindTheNoteView()
                 case .freePlay: FreePlayView()
                 case .calibration: CalibrationView()
@@ -157,6 +172,8 @@ extension HomeView {
         let parts = spec.split(separator: ":").map(String.init)
         let route: Route? = switch parts.first {
         case "lessons": .lessons
+        case "path": .path
+        case "teach" where parts.count > 1: .teach(parts[1])
         case "learn" where parts.count > 1: .learn(parts[1])
         case "play" where parts.count > 1: .play(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)
         case "findTheNote": .findTheNote
@@ -318,5 +335,55 @@ struct MicStatusBanner: View {
         case .stopped, .running:
             EmptyView()
         }
+    }
+}
+
+/// The big "keep going" card at the top of home: Pip, the next lesson on
+/// the path, and today's XP.
+private struct ContinueHero: View {
+    let results: [LessonResult]
+    let open: (Route) -> Void
+    @Environment(PlayerState.self) private var player
+    @AppStorage("dailyXPGoal") private var goal = XP.dailyGoal
+
+    var body: some View {
+        let mine = results.filter { player.owns($0.profileID) }
+        let progress = LessonProgress.byLesson(mine)
+        let next = LessonLibrary.all.first { (progress[$0.id]?.bestStars ?? 0) == 0 } ?? LessonLibrary.all.last
+        let unit = next.flatMap { Course.unit(containing: $0.id) }
+        let xp = DailyXP.today(mine, owner: player.owns)
+        Button {
+            open(.path)
+        } label: {
+            HStack(spacing: 28) {
+                Pip(mood: xp >= goal ? .cheering : .idle, size: 120)
+                VStack(alignment: .leading, spacing: 6) {
+                    if let unit {
+                        Text("UNIT \(unit.id) · \(unit.title.uppercased())")
+                            .font(.caption.weight(.heavy))
+                            .foregroundStyle(unit.color)
+                    }
+                    Text(mine.isEmpty ? "Start learning with Pip" : "Continue with Pip")
+                        .font(.display(38))
+                    if let next {
+                        Text("Next up: \(next.title)").font(.title3.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                }
+                Spacer()
+                VStack(alignment: .trailing, spacing: 8) {
+                    Label("\(xp) / \(goal) XP today", systemImage: "bolt.fill")
+                        .font(.headline.monospacedDigit())
+                        .foregroundStyle(.yellow)
+                    Image(systemName: "arrow.right.circle.fill")
+                        .font(.system(size: 54))
+                        .foregroundStyle(.green.gradient)
+                }
+            }
+            .padding(.horizontal, 30).padding(.vertical, 14)
+            .frame(maxWidth: .infinity)
+            .glassPanel(cornerRadius: 34, tint: unit?.color.opacity(0.35), interactive: true)
+        }
+        .buttonStyle(PressScale())
+        .accessibilityLabel("Continue with Pip")
     }
 }

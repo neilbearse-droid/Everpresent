@@ -5,7 +5,7 @@ import SwiftData
 /// played date are worked out from these (see `LessonProgress`).
 ///
 /// Results from before profiles existed have no `profileID` and count for
-/// everyone. `mode` is nil (Learn, from phase 2) or "play".
+/// everyone. `mode` is nil (Learn, from phase 2), "play" or "teach".
 @Model
 final class LessonResult {
     var lessonID: String
@@ -20,11 +20,14 @@ final class LessonResult {
     var mode: String?
     /// Play mode tempo: 50, 75 or 100.
     var tempoPercent: Int?
+    /// XP earned (teacher lessons; older results have none).
+    var xp: Int = 0
 
     var isPlay: Bool { mode == "play" }
 
     init(lessonID: String, playedAt: Date, stars: Int, accuracy: Double, wrongAttempts: Int, seconds: Double,
-         profileID: UUID? = nil, mode: String? = nil, tempoPercent: Int? = nil) {
+         profileID: UUID? = nil, mode: String? = nil, tempoPercent: Int? = nil, xp: Int = 0) {
+        self.xp = xp
         self.profileID = profileID
         self.mode = mode
         self.tempoPercent = tempoPercent

@@ -2,6 +2,7 @@ import AVFoundation
 import Foundation
 import Observation
 import PianoEar
+import PianoLessons
 import UIKit
 
 /// The app's single listening session, shared through the SwiftUI
@@ -85,6 +86,54 @@ final class EarSession {
         mic.pipeline.apply(calibration)
     }
 
+    // MARK: Demonstrations
+
+    /// True while the teacher is playing through the speaker. The ear
+    /// judges nothing then, so the iPad never marks its own playing.
+    private(set) var isDemonstrating = false
+    /// Seconds since the current demo started (for lighting keys), via
+    /// `demoStartedAt`.
+    private(set) var demoStartedAt: Date?
+    @ObservationIgnored private var demoSerial = 0
+
+    /// Plays `notes` in the teacher's voice, in tune with the family piano.
+    /// Returns when the sound has died away. The ear is deaf meanwhile and
+    /// starts listening for `then` afterwards.
+    func demo(_ notes: [DemoNote], then expected: Set<Int>) async {
+        demoSerial += 1
+        let serial = demoSerial
+        mic.stopPlaying()
+        mic.pipeline.expect([])
+        isDemonstrating = true
+        let a4 = calibration?.tuning.a4Hz ?? 440
+        let rate = mic.sampleRate
+        let samples = await Task.detached(priority: .userInitiated) {
+            DemoVoice.render(notes, sampleRate: rate, a4Hz: a4)
+        }.value
+        guard serial == demoSerial else { return }
+        demoStartedAt = Date()
+        if mic.isRunning {
+            await mic.play(samples)
+        } else {
+            // No microphone (permission refused): still show the keys.
+            try? await Task.sleep(for: .seconds(Double(samples.count) / rate))
+        }
+        // Let the room go quiet before listening again.
+        try? await Task.sleep(for: .milliseconds(250))
+        guard serial == demoSerial else { return }
+        isDemonstrating = false
+        demoStartedAt = nil
+        mic.pipeline.expect(expected)
+    }
+
+    /// Stops a demonstration early (leaving the screen, skipping).
+    func cancelDemo() {
+        demoSerial += 1
+        mic.stopPlaying()
+        isDemonstrating = false
+        demoStartedAt = nil
+    }
+
     // MARK: Internals
 
     private func start() async {
@@ -115,6 +164,8 @@ final class EarSession {
 
     private func apply(_ update: EarUpdate) {
         if let f = update.frame { frame = f }
+        // Anything heard during a demonstration is the iPad itself.
+        if isDemonstrating { return }
         for v in update.verdicts {
             lastVerdict = v
             verdictSerial += 1

@@ -1,0 +1,623 @@
+import PianoEar
+import PianoLessons
+import SwiftData
+import SwiftUI
+
+/// A lesson with Pip: a short run of challenges. Pip demonstrates through
+/// the speaker (keys light up as it plays), then listens while the kid plays
+/// it back on the real piano. Wrong notes never end the lesson; they only
+/// cost a little XP.
+struct TeacherView: View {
+    let lesson: Lesson
+    var onNext: ((String) -> Void)?
+
+    @Environment(EarSession.self) private var ear
+    @Environment(\.modelContext) private var modelContext
+    @Environment(\.dismiss) private var dismiss
+    @Environment(PlayerState.self) private var player
+    @AppStorage("showHelpers") private var showHelpers = true
+    @Query private var results: [LessonResult]
+
+    @State private var run: TeacherRun
+    @State private var wait: WaitModeSession?
+    @State private var phase: Phase = .intro
+    @State private var line = ""
+    @State private var mood: Pip.Mood = .talking
+    @State private var heardWrong: Set<Int> = []
+    @State private var pickedWrong: Int?
+    @State private var mistakesHere = 0
+    @State private var revealed = false
+    @State private var lastXP = 0
+    @State private var counter = 0
+    @State private var startedAt = Date()
+    @State private var showFinish = false
+    @State private var demoNotes: [DemoNote] = []
+    @State private var flow: Task<Void, Never>?
+
+    enum Phase: Equatable { case intro, demonstrating, listening, choosing, correct }
+
+    private let nextLessonID: String?
+
+    init(lesson: Lesson, onNext: ((String) -> Void)? = nil) {
+        self.lesson = lesson
+        self.onNext = onNext
+        _run = State(initialValue: TeacherRun(lesson: lesson))
+        let all = LessonLibrary.all
+        if let i = all.firstIndex(where: { $0.id == lesson.id }), i + 1 < all.count {
+            nextLessonID = all[i + 1].id
+        } else {
+            nextLessonID = nil
+        }
+    }
+
+    var body: some View {
+        // While Pip plays, redraw often so keys and notes light in time.
+        TimelineView(.animation(minimumInterval: 1 / 30, paused: phase != .demonstrating)) { _ in
+            VStack(spacing: 18) {
+                topBar
+                MicStatusBanner()
+                HStack(alignment: .bottom, spacing: 24) {
+                    teacherColumn.frame(width: 300)
+                    challengeArea.frame(maxWidth: .infinity, maxHeight: .infinity)
+                }
+                .frame(maxHeight: .infinity)
+                bottomArea
+            }
+        }
+        .padding(.horizontal, 24)
+        .padding(.bottom, 16)
+        .screenBackground(player.tint)
+        .toolbar(.hidden, for: .navigationBar)
+        .overlay {
+            if showFinish {
+                TeacherFinishView(run: run, xpToday: xpToday, hasNext: nextLessonID != nil,
+                                  again: restart,
+                                  next: { if let nextLessonID { onNext?(nextLessonID) } },
+                                  done: { dismiss() })
+                    .transition(.opacity.combined(with: .scale(scale: 0.94)))
+            }
+        }
+        .animation(.spring(duration: 0.4), value: showFinish)
+        .animation(.spring(duration: 0.35), value: phase)
+        .onAppear {
+            ear.acquire()
+            startedAt = Date()
+            begin()
+        }
+        .onDisappear {
+            flow?.cancel()
+            ear.cancelDemo()
+            ear.expect([])
+            ear.release()
+        }
+        .onChange(of: ear.verdictSerial) { handle(ear.lastVerdict) }
+        .countsAsPractice("teach")
+    }
+
+    // MARK: - Layout
+
+    private var topBar: some View {
+        HStack(spacing: 18) {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark").font(.title2.bold()).frame(width: 52, height: 52)
+                    .glassCapsule(interactive: true)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("Leave lesson")
+            GlassProgress(value: run.progress, tint: .green)
+            Label("\(run.xpEarned.reduce(0, +)) XP", systemImage: "bolt.fill")
+                .font(.title3.bold().monospacedDigit())
+                .foregroundStyle(.yellow)
+                .contentTransition(.numericText())
+                .padding(.horizontal, 18).padding(.vertical, 12)
+                .glassCapsule()
+                .animation(.spring, value: run.xpEarned)
+        }
+        .padding(.top, 12)
+    }
+
+    private var teacherColumn: some View {
+        VStack(alignment: .leading, spacing: 18) {
+            Spacer(minLength: 0)
+            if !line.isEmpty {
+                SpeechBubble(text: line, tint: phase == .correct ? .green : (heardWrong.isEmpty && pickedWrong == nil ? nil : .orange))
+            }
+            Pip(mood: mood, size: 190)
+                .padding(.leading, 30)
+                .onTapGesture { if run.current?.demonstratesFirst == true, phase == .listening { replay() } }
+        }
+    }
+
+    @ViewBuilder
+    private var challengeArea: some View {
+        if let c = run.current {
+            VStack(spacing: 16) {
+                HStack {
+                    Label(title(for: c.kind), systemImage: symbol(for: c.kind))
+                        .font(.headline.weight(.heavy))
+                        .foregroundStyle(.secondary)
+                        .textCase(.uppercase)
+                    Spacer()
+                }
+                switch c.kind {
+                case .whichNote:
+                    whichNoteCard(c)
+                case .nameNote:
+                    nameNoteCard(c)
+                default:
+                    ScoreView(layout: ScoreLayout(lesson: c.phrase), states: scoreStates(c),
+                              focusEvent: focus(c))
+                        .scorePaper()
+                        .frame(maxHeight: .infinity)
+                        .opacity(c.kind == .listenAndCopy && phase == .demonstrating ? 0.85 : 1)
+                }
+            }
+            .id(c.id)
+            .transition(.asymmetric(insertion: .move(edge: .trailing).combined(with: .opacity),
+                                    removal: .move(edge: .leading).combined(with: .opacity)))
+        } else {
+            Color.clear
+        }
+    }
+
+    private func whichNoteCard(_ c: Challenge) -> some View {
+        VStack(spacing: 22) {
+            Image(systemName: phase == .demonstrating ? "speaker.wave.3.fill" : "ear.fill")
+                .font(.system(size: 96, weight: .bold))
+                .foregroundStyle(player.tint.gradient)
+                .symbolEffect(.variableColor.iterative, isActive: phase == .demonstrating)
+                .symbolEffect(.bounce, value: phase == .correct)
+            Text(phase == .demonstrating ? "Listen…" : "Which glowing key was it? Play it on your piano.")
+                .font(.title2.bold())
+                .multilineTextAlignment(.center)
+            if phase == .listening {
+                Button("Play it again", systemImage: "arrow.counterclockwise", action: replay)
+                    .glassButton()
+                    .font(.title3.bold())
+            }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .glassPanel(cornerRadius: 32)
+    }
+
+    private func nameNoteCard(_ c: Challenge) -> some View {
+        HStack(spacing: 28) {
+            ScoreView(layout: ScoreLayout(lesson: c.phrase),
+                      states: phase == .correct ? [0: .done] : (pickedWrong != nil ? [0: .wrong] : [0: .current]))
+                .scorePaper()
+                .frame(maxWidth: 420)
+            VStack(spacing: 18) {
+                ForEach(c.choices, id: \.self) { m in
+                    let right = m == c.answer
+                    Button {
+                        choose(m, in: c)
+                    } label: {
+                        Text(letter(m))
+                            .font(.display(46))
+                            .frame(maxWidth: .infinity, minHeight: 84)
+                    }
+                    .buttonStyle(PressScale())
+                    .glassPanel(cornerRadius: 26,
+                                tint: phase == .correct && right ? .green : (pickedWrong == m ? .orange : nil),
+                                interactive: true)
+                    .modifier(Shake(amount: pickedWrong == m ? 1 : 0))
+                    .disabled(phase == .correct)
+                }
+            }
+            .frame(maxWidth: 300)
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    private var bottomArea: some View {
+        VStack(spacing: 14) {
+            if let c = run.current, c.listens {
+                PianoKeyboardView(range: keyboardRange,
+                                  expected: litKeys(c),
+                                  correct: phase == .correct ? (wait?.steps.last?.notes ?? []) : [],
+                                  wrong: heardWrong,
+                                  showNames: showHelpers)
+                    .frame(height: 118)
+                    .keyboardTray()
+                    .overlay(alignment: .topTrailing) {
+                        if phase == .demonstrating {
+                            Label("Pip is playing", systemImage: "speaker.wave.2.fill")
+                                .font(.headline)
+                                .padding(.horizontal, 14).padding(.vertical, 8)
+                                .glassCapsule(tint: .yellow)
+                                .offset(x: -14, y: -20)
+                        }
+                    }
+            }
+            HStack(spacing: 16) {
+                if let c = run.current, c.listens, phase == .listening {
+                    if c.demonstratesFirst {
+                        Button("Hear it again", systemImage: "speaker.wave.2.fill", action: replay)
+                            .glassButton()
+                    }
+                    Button("Show me", systemImage: "lightbulb.fill", action: showMe)
+                        .glassButton(tint: .yellow)
+                    Spacer()
+                    Toggle(isOn: $showHelpers) { Text("Note names") }
+                        .fixedSize()
+                        .padding(.horizontal, 16).padding(.vertical, 8)
+                        .glassCapsule()
+                } else if phase == .correct {
+                    Label(lastXP > 0 ? "+\(lastXP) XP" : "Done", systemImage: "bolt.fill")
+                        .font(.title2.bold())
+                        .foregroundStyle(.yellow)
+                        .padding(.horizontal, 22).padding(.vertical, 12)
+                        .glassCapsule(tint: .green)
+                        .transition(.scale.combined(with: .opacity))
+                    Spacer()
+                } else {
+                    Spacer()
+                }
+            }
+            .font(.title3.bold())
+            .frame(height: 56)
+        }
+    }
+
+    // MARK: - What to show
+
+    private func title(for kind: Challenge.Kind) -> String {
+        switch kind {
+        case .findNote: "Find it"
+        case .listenAndCopy: "Listen and copy"
+        case .whichNote: "Ear training"
+        case .nameNote: "Name the note"
+        case .readAndPlay: "Read and play"
+        }
+    }
+
+    private func symbol(for kind: Challenge.Kind) -> String {
+        switch kind {
+        case .findNote: "scope"
+        case .listenAndCopy: "repeat"
+        case .whichNote: "ear"
+        case .nameNote: "textformat.abc"
+        case .readAndPlay: "music.note.list"
+        }
+    }
+
+    /// Keys glowing on the on-screen keyboard.
+    private func litKeys(_ c: Challenge) -> Set<Int> {
+        if c.kind == .whichNote {
+            // The candidates glow; the answer only after "Show me".
+            if revealed, let a = c.answer { return [a] }
+            return Set(c.choices)
+        }
+        if phase == .demonstrating {
+            return demoKeysNow()
+        }
+        guard phase == .listening, let wait else { return [] }
+        // Helpers on: always show the next keys. Off: only after a
+        // couple of misses or "Show me".
+        if showHelpers || revealed || mistakesHere >= 2 || c.kind == .findNote { return wait.expected }
+        return []
+    }
+
+    /// The demo notes sounding right now.
+    private func demoKeysNow() -> Set<Int> {
+        guard let started = ear.demoStartedAt else { return [] }
+        let t = Date().timeIntervalSince(started)
+        return Set(demoNotes.filter { t >= $0.start && t < $0.start + $0.duration }.map(\.midi))
+    }
+
+    private func scoreStates(_ c: Challenge) -> [Int: EventState] {
+        guard let wait else { return [:] }
+        var out: [Int: EventState] = [:]
+        let current = phase == .demonstrating ? demoStepNow() : wait.current
+        for (i, step) in wait.steps.enumerated() {
+            let state: EventState
+            if phase == .demonstrating {
+                guard let current, i <= current else { continue }
+                state = i == current ? .current : .done
+            } else if wait.isFinished || i < wait.current { state = .done }
+            else if i == wait.current { state = heardWrong.isEmpty ? .current : .wrong }
+            else { continue }
+            for e in step.eventIndexes { out[e] = state }
+        }
+        return out
+    }
+
+    private func demoStepNow() -> Int? {
+        guard let started = ear.demoStartedAt else { return nil }
+        let t = Date().timeIntervalSince(started)
+        return demoNotes.filter { t >= $0.start }.map(\.step).max()
+    }
+
+    private func focus(_ c: Challenge) -> Int? {
+        guard let wait else { return nil }
+        let step = phase == .demonstrating ? (demoStepNow() ?? 0) : wait.current
+        return wait.steps.indices.contains(step) ? wait.steps[step].eventIndexes.first : nil
+    }
+
+    private var keyboardRange: ClosedRange<Int> {
+        let notes = lesson.events.flatMap(\.notes) + (run.current?.choices ?? [])
+        var lo = (notes.min() ?? 60) - 4
+        var hi = (notes.max() ?? 72) + 4
+        if hi - lo < 24 { let pad = (24 - (hi - lo)) / 2; lo -= pad; hi += pad }
+        while Piano.isBlack(lo) { lo -= 1 }
+        while Piano.isBlack(hi) { hi += 1 }
+        return lo...hi
+    }
+
+    private func letter(_ m: Int) -> String {
+        Teacher.letter(m, preferFlats: lesson.keySignature < 0)
+            .replacingOccurrences(of: "#", with: "♯")
+            .replacingOccurrences(of: "b", with: "♭")
+    }
+
+    private func name(_ m: Int) -> String {
+        Piano.name(m, preferFlats: lesson.keySignature < 0)
+            .replacingOccurrences(of: "#", with: "♯")
+            .replacingOccurrences(of: "b", with: "♭")
+    }
+
+    private var xpToday: Int {
+        DailyXP.today(results, owner: player.owns)
+    }
+
+    // MARK: - Flow
+
+    private func begin() {
+        guard let c = run.current else { finish(); return }
+        heardWrong = []
+        pickedWrong = nil
+        mistakesHere = 0
+        revealed = false
+        wait = c.listens ? WaitModeSession(lesson: c.phrase) : nil
+        ear.expect([])
+        line = c.prompt
+        mood = .talking
+        phase = .intro
+        flow?.cancel()
+        flow = Task {
+            try? await Task.sleep(for: .seconds(1.6))
+            guard !Task.isCancelled else { return }
+            if c.demonstratesFirst {
+                await demonstrate(c)
+                guard !Task.isCancelled else { return }
+            }
+            startListening(c)
+        }
+    }
+
+    /// Pip plays the challenge through the speaker.
+    private func demonstrate(_ c: Challenge, notes: [DemoNote]? = nil) async {
+        let notes = notes ?? Teacher.demo(of: c.phrase)
+        demoNotes = notes
+        phase = .demonstrating
+        mood = .talking
+        await ear.demo(notes, then: wait?.expected ?? [])
+    }
+
+    private func startListening(_ c: Challenge) {
+        if c.kind == .nameNote {
+            phase = .choosing
+            mood = .thinking
+            return
+        }
+        phase = .listening
+        mood = .listening
+        ear.expect(wait?.expected ?? [])
+        if c.demonstratesFirst {
+            line = c.kind == .whichNote ? "Your turn! Which one did I play?" : "Your turn!"
+        }
+    }
+
+    private func replay() {
+        guard let c = run.current, phase == .listening else { return }
+        flow?.cancel()
+        flow = Task {
+            if c.kind == .listenAndCopy, let wait, wait.current > 0 {
+                // Replay from where the kid is up to.
+                let rest = Teacher.demo(of: c.phrase).filter { $0.step >= wait.current }
+                let shift = rest.first?.start ?? 0
+                await demonstrate(c, notes: rest.map { var n = $0; n.start -= shift; return n })
+            } else {
+                await demonstrate(c)
+            }
+            guard !Task.isCancelled else { return }
+            startListening(c)
+        }
+    }
+
+    /// Help: Pip plays the next note(s) and lights the keys. Costs XP.
+    private func showMe() {
+        guard let c = run.current, let wait, let step = wait.currentStep else { return }
+        run.noteHelp()
+        revealed = true
+        line = c.kind == .whichNote ? "It was \(name(c.answer ?? 0)). Play it!" : "Here, like this. Now you!"
+        flow?.cancel()
+        flow = Task {
+            let notes = step.notes.sorted().map { DemoNote(midi: $0, start: 0, duration: 0.9, step: wait.current) }
+            await demonstrate(c, notes: notes)
+            guard !Task.isCancelled else { return }
+            phase = .listening
+            mood = .listening
+            ear.expect(wait.expected)
+        }
+    }
+
+    private func handle(_ verdict: Verdict?) {
+        guard let verdict, phase == .listening, var session = wait, let c = run.current else { return }
+        let outcome = session.handle(verdict)
+        wait = session
+        switch outcome {
+        case .advanced:
+            heardWrong = []
+            ear.expect(session.expected)
+        case .finished:
+            heardWrong = []
+            ear.expect([])
+            succeed(c)
+        case .tryAgain(let heard):
+            heardWrong = heard
+            mistakesHere += 1
+            run.noteMistake()
+            mood = .oops
+            counter += 1
+            var text = TeacherLines.pick(TeacherLines.tryAgain, counter)
+            if showHelpers, c.kind != .whichNote {
+                text = "I heard \(heard.sorted().map(name).joined(separator: " and ")). " + text
+            }
+            if mistakesHere == 2 { text += " I've lit up the key for you." }
+            line = text
+            ear.expect(session.expected)
+            Task {
+                try? await Task.sleep(for: .seconds(1.2))
+                if phase == .listening { mood = .listening }
+            }
+        case .ignored:
+            break
+        }
+    }
+
+    private func choose(_ m: Int, in c: Challenge) {
+        guard phase == .choosing else { return }
+        if m == c.answer {
+            succeed(c)
+        } else {
+            run.noteMistake()
+            mistakesHere += 1
+            pickedWrong = m
+            mood = .oops
+            counter += 1
+            line = mistakesHere >= 2 ? "Count up the lines and spaces from a note you know." : TeacherLines.pick(TeacherLines.tryAgain, counter)
+            Task {
+                try? await Task.sleep(for: .seconds(0.6))
+                if phase == .choosing { pickedWrong = nil; mood = .thinking }
+            }
+        }
+    }
+
+    private func succeed(_ c: Challenge) {
+        counter += 1
+        let hadTrouble = mistakesHere > 0 || revealed
+        line = TeacherLines.pick(hadTrouble ? TeacherLines.afterMistake : TeacherLines.praise, counter)
+        if c.kind == .nameNote, let a = c.answer { line = "Yes, that's \(letter(a))! " + line }
+        mood = .cheering
+        withAnimation(.spring) {
+            lastXP = run.complete()
+            phase = .correct
+        }
+        flow?.cancel()
+        flow = Task {
+            try? await Task.sleep(for: .seconds(1.7))
+            guard !Task.isCancelled else { return }
+            withAnimation(.spring(duration: 0.45)) { begin() }
+        }
+    }
+
+    private func finish() {
+        ear.expect([])
+        line = "You did it!"
+        mood = .cheering
+        save()
+        showFinish = true
+    }
+
+    private func restart() {
+        showFinish = false
+        run = TeacherRun(lesson: lesson)
+        startedAt = Date()
+        begin()
+    }
+
+    private func save() {
+        modelContext.insert(LessonResult(lessonID: lesson.id, playedAt: Date(), stars: run.stars,
+                                         accuracy: run.accuracy, wrongAttempts: run.mistakes,
+                                         seconds: Date().timeIntervalSince(startedAt),
+                                         profileID: player.currentID, mode: "teach", xp: run.totalXP))
+        try? modelContext.save()
+    }
+}
+
+/// A little side-to-side shake for a wrong answer.
+private struct Shake: GeometryEffect {
+    var amount: CGFloat
+    var animatableData: CGFloat {
+        get { amount }
+        set { amount = newValue }
+    }
+    func effectValue(size: CGSize) -> ProjectionTransform {
+        ProjectionTransform(CGAffineTransform(translationX: 10 * sin(amount * .pi * 4), y: 0))
+    }
+}
+
+/// The end of a lesson with Pip.
+private struct TeacherFinishView: View {
+    let run: TeacherRun
+    /// XP today before this lesson was saved (the query may not have caught up).
+    let xpToday: Int
+    let hasNext: Bool
+    let again: () -> Void
+    let next: () -> Void
+    let done: () -> Void
+
+    @AppStorage("dailyXPGoal") private var goal = XP.dailyGoal
+    @State private var shownXP = 0
+
+    var body: some View {
+        ZStack {
+            Color.black.opacity(0.2).ignoresSafeArea()
+            HStack(spacing: 40) {
+                Pip(mood: .cheering, size: 240)
+                VStack(alignment: .leading, spacing: 20) {
+                    Text(run.stars == 3 ? "Brilliant!" : "Lesson complete!")
+                        .font(.display(54))
+                    StarsView(count: run.stars, size: 54, animated: true)
+                    HStack(spacing: 18) {
+                        stat("\(shownXP)", "XP earned", "bolt.fill", .yellow)
+                        stat("\(Int((run.accuracy * 100).rounded()))%", "first try", "target", .green)
+                    }
+                    VStack(alignment: .leading, spacing: 8) {
+                        Text("Daily goal").font(.headline)
+                        GlassProgress(value: Double(xpToday) / Double(goal), tint: .yellow,
+                                      trailing: "\(min(xpToday, goal))/\(goal)")
+                    }
+                    HStack(spacing: 16) {
+                        Button("Again", systemImage: "arrow.counterclockwise", action: again)
+                            .glassButton()
+                        if hasNext {
+                            Button("Next lesson", systemImage: "arrow.right", action: next)
+                                .glassButton(prominent: true, tint: .green)
+                        }
+                        Button("Back to path", systemImage: "map.fill", action: done)
+                            .glassButton(prominent: !hasNext, tint: hasNext ? nil : .green)
+                    }
+                    .controlSize(.extraLarge)
+                    .font(.title3.bold())
+                }
+                .frame(maxWidth: 560)
+            }
+            .padding(48)
+            .glassPanel(cornerRadius: 44)
+            ConfettiBurst(trigger: 1)
+        }
+        .task {
+            // Count the XP up.
+            let target = run.totalXP
+            for v in stride(from: 0, through: target, by: max(1, target / 30)) {
+                shownXP = v
+                try? await Task.sleep(for: .milliseconds(25))
+            }
+            shownXP = target
+        }
+    }
+
+    private func stat(_ value: String, _ label: String, _ symbol: String, _ color: Color) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Label(value, systemImage: symbol)
+                .font(.display(34))
+                .foregroundStyle(color)
+                .contentTransition(.numericText())
+            Text(label).font(.headline).foregroundStyle(.secondary)
+        }
+        .padding(.horizontal, 22).padding(.vertical, 14)
+        .glassPanel(cornerRadius: 22)
+    }
+}
