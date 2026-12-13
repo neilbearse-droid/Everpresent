@@ -214,6 +214,7 @@ public struct AchievementFacts: Sendable {
     public var streak: Int
     public var totalXP: Int { records.reduce(0) { $0 + $1.xp } }
     var lessons: [PlayRecord] { records.filter(\.isLesson) }
+    var finished: Set<String> { Set(lessons.filter { $0.stars > 0 }.map(\.lessonID)) }
     var starsByLesson: [String: Int] {
         lessons.reduce(into: [:]) { $0[$1.lessonID] = max($0[$1.lessonID] ?? 0, $1.stars) }
     }
@@ -263,6 +264,19 @@ public enum Achievements {
         Achievement(id: "lessons-30", title: "Graduate", detail: "Finish all 30 lessons",
                     symbol: "graduationcap.fill", tier: 3) { f in
             f.starsByLesson.values.filter { $0 > 0 }.count >= 30
+        },
+        Achievement(id: "historian", title: "Historian", detail: "Collect 5 composer cards",
+                    symbol: "books.vertical.fill", tier: 2) { f in
+            MusicHistory.collected(finishedLessons: f.finished).count >= 5
+        },
+        Achievement(id: "time-traveller", title: "Time Traveller", detail: "Collect a Baroque, a Classical and a Romantic card",
+                    symbol: "clock.arrow.circlepath", tier: 2) { f in
+            let eras = Set(MusicHistory.collected(finishedLessons: f.finished).map(\.era))
+            return eras.isSuperset(of: [.baroque, .classical, .romantic])
+        },
+        Achievement(id: "museum", title: "Museum Curator", detail: "Collect every composer card",
+                    symbol: "building.columns.fill", tier: 3) { f in
+            MusicHistory.collected(finishedLessons: f.finished).count == MusicHistory.all.count
         },
         Achievement(id: "xp-1000", title: "Thousand Club", detail: "Earn 1,000 XP",
                     symbol: "bolt.circle.fill", tier: 2) { $0.totalXP >= 1000 },

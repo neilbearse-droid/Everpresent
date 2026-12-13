@@ -17,7 +17,7 @@ struct TeacherTests {
         let run = Teacher.challenges(for: lesson)
         switch lesson.lessonKind {
         case .song:
-            #expect((5...9).contains(run.count), "\(id): \(run.count) challenges")
+            #expect((5...11).contains(run.count), "\(id): \(run.count) challenges")
             #expect(run.first?.kind == .findNote)
         case .practice:
             #expect((7...11).contains(run.count), "\(id): \(run.count) challenges")

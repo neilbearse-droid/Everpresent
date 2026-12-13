@@ -59,6 +59,8 @@ struct TeacherView: View {
     @State private var duets = 0
     @State private var spotDrills = 0
     @State private var rewards = GameRewards()
+    /// A composer card collected by this lesson.
+    @State private var newStory: MusicStory?
     @Query private var logs: [PracticeLog]
 
     enum Phase: Equatable { case intro, demonstrating, listening, choosing, correct }
@@ -112,7 +114,7 @@ struct TeacherView: View {
         .overlay {
             if showFinish {
                 TeacherFinishView(run: run, xpToday: xpToday, hasNext: nextLessonID != nil,
-                                  unlocked: unlockedItems, chestUnit: chestUnit, rewards: rewards,
+                                  unlocked: unlockedItems, chestUnit: chestUnit, rewards: rewards, newStory: newStory,
                                   openChest: openChest,
                                   again: restart,
                                   next: { if let nextLessonID { onNext?(nextLessonID) } },
@@ -210,6 +212,10 @@ struct TeacherView: View {
                     explainCard(c)
                 case .quiz:
                     quizCard(c)
+                case .story:
+                    if let story = MusicHistory.story(c.storyID ?? "") {
+                        StoryCardView(story: story) { if phase == .choosing { succeed(c) } }
+                    }
                 default:
                     ScoreView(layout: ScoreLayout(lesson: c.phrase), states: scoreStates(c),
                               focusEvent: focus(c))
@@ -532,6 +538,7 @@ struct TeacherView: View {
         switch kind {
         case .findNote: "Find it"
         case .explain: "New idea"
+        case .story: "Story time"
         case .quiz: "Quick question"
         case .rhythmEcho: "Rhythm echo"
         case .copyByEar: "Copy by ear"
@@ -549,6 +556,7 @@ struct TeacherView: View {
         switch kind {
         case .findNote: "scope"
         case .explain: "lightbulb.fill"
+        case .story: "book.fill"
         case .quiz: "questionmark.bubble.fill"
         case .rhythmEcho: "metronome"
         case .copyByEar: "ear.and.waveform"
@@ -661,7 +669,11 @@ struct TeacherView: View {
         trouble = TroubleSpots()
         wait = c.usesWaitMode || c.kind == .rhythmEcho ? WaitModeSession(lesson: c.phrase) : nil
         ear.expect([])
-        line = c.kind == .quiz ? "Quick question! Tap your answer." : c.prompt
+        switch c.kind {
+        case .quiz: line = c.storyID != nil ? "Remember the story? Tap your answer." : "Quick question! Tap your answer."
+        case .story: line = "Story time! Who made this music?"
+        default: line = c.prompt
+        }
         mood = .talking
         phase = .intro
         flow?.cancel()
@@ -700,7 +712,7 @@ struct TeacherView: View {
     }
 
     private func startListening(_ c: Challenge) {
-        if c.kind == .explain || c.kind == .quiz {
+        if c.kind == .explain || c.kind == .quiz || c.kind == .story {
             phase = .choosing
             mood = c.kind == .quiz ? .thinking : .talking
             return
@@ -851,8 +863,8 @@ struct TeacherView: View {
     }
 
     private func succeed(_ c: Challenge) {
-        if c.kind == .explain {
-            // Reading an idea: a quick, quiet step forward.
+        if c.kind == .explain || c.kind == .story {
+            // Reading an idea or a story: a quick, quiet step forward.
             ear.cancelDemo()
             withAnimation(.spring) {
                 lastXP = run.complete()
@@ -1002,6 +1014,13 @@ struct TeacherView: View {
         let opened = Set(mine.map(\.lessonID).filter { $0.hasPrefix("chest-") })
         chestUnit = Treasure.chestsToOpen(starsByLesson: stars, opened: opened).first
         rewards = gameRewards(mine)
+        let before = Set(mine.filter { $0.stars > 0 }.map(\.lessonID))
+        if let story = MusicHistory.story(forLesson: lesson.id), run.stars > 0,
+           story.lessonIDs.allSatisfy({ !before.contains($0) }) {
+            newStory = story
+        } else {
+            newStory = nil
+        }
         save()
         showFinish = true
     }
@@ -1090,6 +1109,7 @@ private struct TeacherFinishView: View {
     let unlocked: [WardrobeItem]
     let chestUnit: Int?
     let rewards: GameRewards
+    let newStory: MusicStory?
     let openChest: () -> Void
     let again: () -> Void
     let next: () -> Void
@@ -1116,6 +1136,7 @@ private struct TeacherFinishView: View {
                         }
                     }
                     GameRewardsStrip(rewards: rewards)
+                    if let newStory { NewStoryBanner(story: newStory) }
                     if let chestUnit {
                         TreasureChest(unit: chestUnit, open: openChest)
                     }

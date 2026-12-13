@@ -129,6 +129,8 @@ public struct Challenge: Sendable, Identifiable, Equatable {
         case explain
         /// A multiple-choice question about an idea (no piano).
         case quiz
+        /// Story time: who wrote the song, when, and one surprising fact.
+        case story
     }
 
     public var id: Int
@@ -154,6 +156,8 @@ public struct Challenge: Sendable, Identifiable, Equatable {
     public var options: [String] = []
     /// `explain`: how to show the idea.
     public var show: Concept.Show = .nothing
+    /// `story` (and its history `quiz`): the card it is about.
+    public var storyID: String? = nil
 
     public init(id: Int, kind: Kind, phrase: Lesson, choices: [Int], answer: Int?,
                 rhythm: [Double] = [], repeats: Int = 1, prompt: String) {
@@ -169,7 +173,7 @@ public struct Challenge: Sendable, Identifiable, Equatable {
         }
     }
     /// The kid answers on the piano (not for naming, quizzes or explaining).
-    public var listens: Bool { kind != .nameNote && kind != .quiz && kind != .explain }
+    public var listens: Bool { kind != .nameNote && kind != .quiz && kind != .explain && kind != .story }
     /// Judged note by note in wait mode (the others have their own rules).
     public var usesWaitMode: Bool { listens && kind != .rhythmEcho && kind != .improvise }
     /// The notation is hidden (learning by ear).
@@ -394,6 +398,15 @@ public enum Teacher {
                 prompt: first.notes.count > 1 ? "Warm-up! Find this chord and play it." : "Warm-up! Find this note and play it.")
         }
 
+        // Story time: who made this music, and one surprising fact.
+        let story = MusicHistory.story(forLesson: lesson.id)
+        if let story {
+            var c = Challenge(id: out.count, kind: .story, phrase: lesson, choices: [], answer: nil,
+                              prompt: story.facts.first ?? story.name)
+            c.storyID = story.id
+            out.append(c)
+        }
+
         // 2. Feel the pulse: echo the opening rhythm on one key.
         if let (beats, key) = rhythm(of: lesson) {
             add(.rhythmEcho, single(lesson, notes: [key], hand: key < 60 ? .left : .right),
@@ -435,6 +448,15 @@ public enum Teacher {
         if lesson.order % 2 == 0, let (question, allowed, home) = improvisation(for: lesson) {
             add(.improvise, question, choices: allowed, answer: home,
                 prompt: "Duet time! I'll ask a musical question. Answer with any glowing keys and finish on \(Teacher.letter(home)).")
+        }
+
+        // Remember the story? One quick question (retrieval practice).
+        if let story {
+            var c = Challenge(id: out.count, kind: .quiz, phrase: lesson, choices: [], answer: story.answer,
+                              prompt: story.question)
+            c.options = story.options
+            c.storyID = story.id
+            out.append(c)
         }
 
         // 9. Perform the whole piece from the music.
@@ -748,7 +770,7 @@ public struct TeacherRun: Sendable {
     @discardableResult
     public mutating func complete() -> Int {
         guard !isFinished else { return 0 }
-        if challenges[index].kind == .explain {
+        if challenges[index].kind == .explain || challenges[index].kind == .story {
             // Reading an idea is worth a little; it doesn't touch the combo.
             cleanChallenges += 1
             xpEarned.append(XP.forExplain)

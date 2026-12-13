@@ -90,3 +90,38 @@ struct BossTests {
         #expect(run.totalXP >= plain + XP.bossBonus) // plus combo bonuses
     }
 }
+
+struct MusicHistoryTests {
+    @Test func everyStoryIsSoundAndReachable() {
+        let lessonIDs = Set(LessonLibrary.all.map(\.id))
+        #expect(Set(MusicHistory.all.map(\.id)).count == MusicHistory.all.count)
+        for s in MusicHistory.all {
+            #expect(!s.lessonIDs.isEmpty && s.lessonIDs.allSatisfy(lessonIDs.contains), "\(s.id) points at a missing lesson")
+            #expect(s.facts.count >= 3, "\(s.id) needs three facts")
+            #expect(s.options.indices.contains(s.answer) && Set(s.options).count == s.options.count)
+            #expect(s.facts.allSatisfy { $0.count <= 140 }, "\(s.id): keep facts short")
+        }
+        // A song belongs to at most one card.
+        let all = MusicHistory.all.flatMap(\.lessonIDs)
+        #expect(Set(all).count == all.count)
+        // Every era has at least one card, and the timeline is in order.
+        #expect(Set(MusicHistory.all.map(\.era)) == Set(Era.allCases))
+        #expect(MusicHistory.timeline.map(\.year) == MusicHistory.timeline.map(\.year).sorted())
+    }
+
+    @Test func songsTellTheStoryThenAskAboutIt() {
+        let run = Teacher.challenges(for: LessonLibrary.all.first { $0.id == "song-fur-elise" }!)
+        let story = run.firstIndex { $0.kind == .story }!
+        let quiz = run.lastIndex { $0.kind == .quiz && $0.storyID == "beethoven" }!
+        #expect(story <= 2 && story < quiz && quiz == run.count - 2)
+        #expect(MusicHistory.collected(finishedLessons: ["06-ode-to-joy"]).map(\.id) == ["beethoven"])
+    }
+
+    @Test func historyBadges() {
+        let day = Date()
+        let recs = ["29-minuet-in-g", "06-ode-to-joy", "song-mountain-king", "song-saints", "19-frere-jacques"]
+            .map { PlayRecord(lessonID: $0, date: day, stars: 1, mode: "teach") }
+        let ids = Set(Achievements.earned(AchievementFacts(records: recs, streak: 0)).map(\.id))
+        #expect(ids.isSuperset(of: ["historian", "time-traveller"]))
+    }
+}

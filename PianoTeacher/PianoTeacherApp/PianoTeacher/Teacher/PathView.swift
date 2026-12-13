@@ -38,6 +38,7 @@ struct PathView: View {
     @State private var selected: String?
     @State private var showCloset = false
     @State private var showTrophies = false
+    @State private var showTimeMachine = false
     @State private var claimBurst = 0
     @Query(sort: \Profile.createdAt) private var profiles: [Profile]
     @Environment(\.modelContext) private var modelContext
@@ -81,6 +82,9 @@ struct PathView: View {
         .screenBackground(player.tint)
         .sheet(isPresented: $showCloset) { ClosetView() }
         .sheet(isPresented: $showTrophies) { TrophyRoomView(earned: earnedBadges(mine)) }
+        .sheet(isPresented: $showTimeMachine) {
+            TimeMachineView(finished: Set(mine.filter { $0.stars > 0 }.map(\.lessonID)))
+        }
         .overlay { ConfettiBurst(trigger: claimBurst).allowsHitTesting(false) }
         .navigationTitle("Your Path")
         .navigationBarTitleDisplayMode(.inline)
@@ -131,6 +135,16 @@ struct PathView: View {
             if profiles.count >= 2 {
                 FamilyCupCard(profiles: profiles, results: results, currentID: player.currentID)
             }
+
+            Button {
+                showTimeMachine = true
+            } label: {
+                let n = MusicHistory.collected(finishedLessons: Set(mine.filter { $0.stars > 0 }.map(\.lessonID))).count
+                Label("Time Machine · \(n)/\(MusicHistory.all.count) cards", systemImage: "clock.arrow.circlepath")
+                    .frame(maxWidth: .infinity)
+            }
+            .glassButton(tint: .orange)
+            .font(.headline)
 
             Button {
                 showCloset = true
