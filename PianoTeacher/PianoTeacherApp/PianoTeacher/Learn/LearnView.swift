@@ -98,10 +98,17 @@ struct LearnView: View {
     // MARK: - Pieces
 
     private var header: some View {
+        HStack(spacing: 14) {
+            EarIndicator()
+            headerProgress
+        }
+        .padding(.top, 8)
+    }
+
+    private var headerProgress: some View {
         GlassProgress(value: Double(session.isFinished ? session.steps.count : session.current) / Double(max(1, session.steps.count)),
                       tint: player.tint,
                       trailing: "\(min(session.current + (session.isFinished ? 0 : 1), session.steps.count)) / \(session.steps.count)")
-            .padding(.top, 8)
     }
 
     private var eventStates: [Int: EventState] {

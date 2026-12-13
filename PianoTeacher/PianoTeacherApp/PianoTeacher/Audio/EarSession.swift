@@ -68,6 +68,7 @@ final class EarSession {
 
     /// Notes the lesson expects next. Pass `[]` to judge nothing.
     func expect(_ notes: Set<Int>) {
+        lastExpected = notes
         mic.pipeline.expect(notes)
     }
 
@@ -95,6 +96,14 @@ final class EarSession {
     /// `demoStartedAt`.
     private(set) var demoStartedAt: Date?
     @ObservationIgnored private var demoSerial = 0
+    /// When the last analysis frame arrived (the watchdog's heartbeat).
+    @ObservationIgnored private var lastFrameAt = Date()
+    @ObservationIgnored private var watchdog: Task<Void, Never>?
+    @ObservationIgnored private var lastExpected: Set<Int>?
+    /// Seconds since sound last arrived from the microphone.
+    var secondsSinceSound: Double { Date().timeIntervalSince(lastFrameAt) }
+    /// How many times the watchdog had to restart the ear (shown in EarLab).
+    private(set) var restarts = 0
 
     /// Plays `notes` in the teacher's voice, in tune with the family piano.
     /// Returns when the sound has died away. The ear is deaf meanwhile and
@@ -104,6 +113,7 @@ final class EarSession {
         let serial = demoSerial
         mic.stopPlaying()
         mic.pipeline.expect([])
+        lastExpected = []
         isDemonstrating = true
         let a4 = calibration?.tuning.a4Hz ?? 440
         let rate = mic.sampleRate
@@ -112,18 +122,27 @@ final class EarSession {
         }.value
         guard serial == demoSerial else { return }
         demoStartedAt = Date()
-        if mic.isRunning {
-            await mic.play(samples)
+        let length = Double(samples.count) / rate
+        if mic.isRunning && mic.engineIsRunning {
+            // Never wait longer than the sound itself (plus a little): if the
+            // audio stops mid-demo, the ear must not stay deaf.
+            let mic = self.mic
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await mic.play(samples) }
+                group.addTask { try? await Task.sleep(for: .seconds(length + 0.6)) }
+                await group.next()
+                group.cancelAll()
+            }
         } else {
             // No microphone (permission refused): still show the keys.
-            try? await Task.sleep(for: .seconds(Double(samples.count) / rate))
+            try? await Task.sleep(for: .seconds(length))
         }
         // Let the room go quiet before listening again.
         try? await Task.sleep(for: .milliseconds(250))
         guard serial == demoSerial else { return }
         isDemonstrating = false
         demoStartedAt = nil
-        mic.pipeline.expect(expected)
+        expect(expected)
     }
 
     /// Stops a demonstration early (leaving the screen, skipping).
@@ -144,6 +163,8 @@ final class EarSession {
         do {
             try mic.start()
             status = .running
+            lastFrameAt = Date()
+            startWatchdog()
             UIApplication.shared.isIdleTimerDisabled = true   // keep the screen awake during lessons
         } catch {
             status = .failed(error.localizedDescription)
@@ -151,9 +172,48 @@ final class EarSession {
     }
 
     private func stop() {
+        watchdog?.cancel()
+        watchdog = nil
         mic.stop()
         if case .running = status { status = .stopped }
         UIApplication.shared.isIdleTimerDisabled = false
+    }
+
+    /// Checks twice a second that sound is still arriving. If it is not
+    /// (the system stopped the engine, a route change, a stalled tap), it
+    /// restarts the ear and clears any demo that was waiting on it.
+    private func startWatchdog() {
+        watchdog?.cancel()
+        watchdog = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(500))
+                guard let self, !Task.isCancelled else { return }
+                guard self.holders > 0, self.status == .running else { continue }
+                let stale = Date().timeIntervalSince(self.lastFrameAt) > 1.2
+                if stale || !self.mic.engineIsRunning {
+                    self.recover()
+                }
+                // A demo can never last this long; if one does, let go of it.
+                if self.isDemonstrating, let started = self.demoStartedAt,
+                   Date().timeIntervalSince(started) > 20 {
+                    self.cancelDemo()
+                }
+            }
+        }
+    }
+
+    /// Restart the microphone, keeping what the lesson expects.
+    private func recover() {
+        restarts += 1
+        let wasDemo = isDemonstrating
+        mic.stop()
+        if wasDemo { cancelDemo() }
+        lastFrameAt = Date()
+        Task {
+            await start()
+            // `start` resets the checker; ask for the same notes again.
+            if let expected = lastExpected { mic.pipeline.expect(expected) }
+        }
     }
 
     private func restartIfRunning() {
@@ -163,7 +223,7 @@ final class EarSession {
     }
 
     private func apply(_ update: EarUpdate) {
-        if let f = update.frame { frame = f }
+        if let f = update.frame { frame = f; lastFrameAt = Date() }
         // Anything heard during a demonstration is the iPad itself.
         if isDemonstrating { return }
         for v in update.verdicts {
@@ -197,6 +257,18 @@ final class EarSession {
             let reason = reasonValue.flatMap(AVAudioSession.RouteChangeReason.init(rawValue:))
             guard reason == .newDeviceAvailable || reason == .oldDeviceUnavailable else { return }
             MainActor.assumeIsolated { self.restartIfRunning() }
+        })
+        // The engine stops itself when the hardware setup changes (common
+        // now that the app plays through the speaker too).
+        observers.append(center.addObserver(forName: .AVAudioEngineConfigurationChange, object: mic.audioEngine, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                if self.holders > 0 { self.recover() }
+            }
+        })
+        observers.append(center.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated {
+                if self.holders > 0, !self.mic.engineIsRunning { self.recover() }
+            }
         })
         observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: session, queue: .main) { _ in
             MainActor.assumeIsolated { self.restartIfRunning() }

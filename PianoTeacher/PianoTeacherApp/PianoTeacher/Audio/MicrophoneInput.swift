@@ -213,8 +213,15 @@ final class MicrophoneInput: NoteInputSource, @unchecked Sendable {
 
     /// Plays mono samples through the speaker and returns when they have
     /// been heard (or at once if the engine is not running).
+    /// True when the audio engine itself is running (the system can stop
+    /// it without telling us, for example when the audio route changes).
+    var engineIsRunning: Bool { engine.isRunning }
+
+    /// The engine, for its configuration-change notification.
+    var audioEngine: AVAudioEngine { engine }
+
     func play(_ samples: [Float]) async {
-        guard isRunning, !samples.isEmpty,
+        guard isRunning, engine.isRunning, !samples.isEmpty,
               let format = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1),
               let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(samples.count)),
               let channel = buffer.floatChannelData?[0] else { return }

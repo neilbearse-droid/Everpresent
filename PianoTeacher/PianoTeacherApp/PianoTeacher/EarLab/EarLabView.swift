@@ -91,7 +91,7 @@ struct EarLabView: View {
                 .accessibilityLabel("onset")
             VStack(alignment: .leading) {
                 Text(String(format: "%.0f Hz  •  level %.0f dBFS  •  flux %.1f", ear.sampleRate, f?.frame.rmsDB ?? -100, f?.frame.flux ?? 0))
-                Text("\(ear.calibration == nil ? "not calibrated (auto floor)" : String(format: "A4 = %.1f Hz", ear.calibration!.tuning.a4Hz))  •  dropped \(ear.droppedSamples)")
+                Text("\(ear.calibration == nil ? "not calibrated (auto floor)" : String(format: "A4 = %.1f Hz", ear.calibration!.tuning.a4Hz))  •  dropped \(ear.droppedSamples)  •  restarts \(ear.restarts)")
                     .foregroundStyle(.secondary)
             }
             .font(.callout.monospaced())

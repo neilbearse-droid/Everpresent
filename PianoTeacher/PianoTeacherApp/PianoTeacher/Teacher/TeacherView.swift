@@ -128,6 +128,7 @@ struct TeacherView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Leave lesson")
+            EarIndicator()
             GlassProgress(value: run.progress, tint: run.combo >= 3 ? .orange : .green)
             if run.combo >= 2 {
                 Label("\(run.combo) in a row", systemImage: "flame.fill")
