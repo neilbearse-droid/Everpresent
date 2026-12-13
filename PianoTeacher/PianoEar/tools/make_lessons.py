@@ -110,7 +110,7 @@ L.append(multi('12-ode-to-joy-together', 12, 'Ode to Joy, Hands Together', 'The 
     # Bar 7 leaves C3 out of the left hand: an octave struck by both hands
     # at the same instant is the ear's weakest case (see README).
     part('left', [(['C3','E3','G3'],w,[5,3,1]), (['B2','D3','G3'],w,[5,3,1]), (['C3','E3','G3'],w,[5,3,1]), (['B2','D3','G3'],w,[5,3,1]),
-                  (['C3','E3','G3'],w,[5,3,1]), (['B2','D3','G3'],w,[5,3,1]), (['E3','G3'],w,[3,1]), (['B2','D3','G3'],h,[5,3,1]), (['C3','G3'],h,[5,1])]),
+                  (['C3','E3','G3'],w,[5,3,1]), (['B2','D3','G3'],w,[5,3,1]), (['E3','G3'],w,[3,1]), (['B2','D3','G3'],h,[5,3,1]), (['E3','G3'],h,[3,1])]),
 ], 'both', tempo=90))
 
 # 13. Twinkle, Twinkle (traditional), hands together.
