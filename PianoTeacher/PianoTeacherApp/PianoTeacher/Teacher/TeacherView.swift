@@ -1014,9 +1014,9 @@ struct TeacherView: View {
         let opened = Set(mine.map(\.lessonID).filter { $0.hasPrefix("chest-") })
         chestUnit = Treasure.chestsToOpen(starsByLesson: stars, opened: opened).first
         rewards = gameRewards(mine)
-        let before = Set(mine.filter { $0.stars > 0 }.map(\.lessonID))
+        let finishedBefore = Set(mine.filter { $0.stars > 0 }.map(\.lessonID))
         if let story = MusicHistory.story(forLesson: lesson.id), run.stars > 0,
-           story.lessonIDs.allSatisfy({ !before.contains($0) }) {
+           story.lessonIDs.allSatisfy({ !finishedBefore.contains($0) }) {
             newStory = story
         } else {
             newStory = nil
