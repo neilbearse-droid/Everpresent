@@ -137,12 +137,17 @@ struct TeacherTests {
         run.noteMistake(); run.complete()
         run.noteHelp(); run.complete()
         while !run.isFinished { run.complete() }
-        #expect(run.xpEarned == [10, 8, 3] + Array(repeating: 10, count: n - 3))
-        #expect(run.totalXP == 10 * (n - 2) + 8 + 3 + XP.lessonBonus)
+        // After the help, the clean ones build a new combo: +2 from the third.
+        let tail = (1...(n - 3)).map { 10 + XP.comboBonus($0) }
+        #expect(run.xpEarned == [10, 8, 3] + tail)
+        #expect(run.totalXP == 10 + 8 + 3 + tail.reduce(0, +) + XP.lessonBonus)
+        #expect(run.bestCombo == n - 3)
         #expect(run.progress == 1)
         var perfect = TeacherRun(lesson: Self.lesson("01-middle-c"))
         while !perfect.isFinished { perfect.complete() }
-        #expect(perfect.totalXP == 10 * perfect.challenges.count + XP.lessonBonus + XP.perfectBonus)
+        let combos = (1...perfect.challenges.count).map { XP.comboBonus($0) }.reduce(0, +)
+        #expect(perfect.totalXP == 10 * perfect.challenges.count + combos + XP.lessonBonus + XP.perfectBonus)
+        #expect(perfect.combo == perfect.challenges.count)
         #expect(perfect.stars == 3)
     }
 
@@ -151,5 +156,32 @@ struct TeacherTests {
         #expect(Course.units.allSatisfy { $0.lessonIDs.count == 5 })
         #expect(Course.units.flatMap(\.lessonIDs) == LessonLibrary.all.sorted { $0.order < $1.order }.map(\.id))
         #expect(Course.unit(containing: "12-ode-to-joy-together")?.id == 3)
+    }
+
+    @Test func wardrobeUnlocksInOrder() {
+        #expect(Wardrobe.items.map(\.xp) == Wardrobe.items.map(\.xp).sorted())
+        #expect(Set(Wardrobe.items.map(\.id)).count == Wardrobe.items.count)
+        #expect(Wardrobe.unlocked(atXP: 0).isEmpty)
+        #expect(Wardrobe.newlyUnlocked(from: 100, to: 230).map(\.id) == ["headphones", "sunglasses"])
+        #expect(Wardrobe.next(afterXP: 120)?.id == "sunglasses")
+        // A first lesson (about 70 XP) earns the first item.
+        #expect(Wardrobe.items[0].xp <= 70)
+        var outfit = PipOutfit()
+        outfit.toggle(Wardrobe.item("crown")!)
+        outfit.toggle(Wardrobe.item("bowtie")!)
+        #expect(outfit == PipOutfit(head: "crown", neck: "bowtie"))
+        outfit.toggle(Wardrobe.item("crown")!)
+        #expect(outfit.head == nil)
+        outfit.toggle(Wardrobe.item("wizard")!)
+        #expect(outfit.keepingOnly(unlockedAt: 100) == PipOutfit(neck: "bowtie"))
+    }
+
+    @Test func chestsOpenWhenAUnitIsDone() {
+        let unit1 = Course.units[0].lessonIDs
+        var stars = Dictionary(uniqueKeysWithValues: unit1.map { ($0, 1) })
+        #expect(Treasure.chestsToOpen(starsByLesson: stars, opened: []) == [1])
+        #expect(Treasure.chestsToOpen(starsByLesson: stars, opened: [Treasure.chestID(unit: 1)]).isEmpty)
+        stars[unit1[2]] = 0
+        #expect(Treasure.completedUnits(starsByLesson: stars).isEmpty)
     }
 }

@@ -21,11 +21,13 @@ struct StaffNote: Hashable {
 /// own horizontal position, left to right.
 struct GrandStaffView: View {
     var chords: [[StaffNote]]
+    /// Largest staff space in points (bigger draws bigger notes).
+    var maxSpace: CGFloat = 22
 
     var body: some View {
         Canvas { context, size in
             // Total height is about 21 staff spaces (see layout below).
-            let space = min(size.height / 21, 22)
+            let space = min(size.height / 21, maxSpace)
             let layout = StaffLayout(space: space, size: size)
             layout.drawStaves(in: &context)
             guard !chords.isEmpty else { return }

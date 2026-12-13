@@ -11,6 +11,8 @@ struct ParentView: View {
     @Query(sort: \LessonResult.playedAt, order: .reverse) private var results: [LessonResult]
     @AppStorage("unlockAllLessons") private var unlockAll = false
     @AppStorage("showHelpers") private var showHelpers = true
+    @AppStorage("victoryChimes") private var chimes = true
+    @AppStorage("dailyXPGoal") private var dailyGoal = XP.dailyGoal
     @AppStorage("latencyOffset") private var latency = 0.03
     @State private var editing: ProfileEditor.Target?
 
@@ -33,6 +35,8 @@ struct ParentView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Toggle("Unlock all lessons", isOn: $unlockAll)
                         Toggle("Show note names and keyboard (helpers)", isOn: $showHelpers)
+                        Toggle("Pip's victory chimes", isOn: $chimes)
+                        Stepper("Daily goal: \(dailyGoal) XP", value: $dailyGoal, in: 20...150, step: 10)
                         LabeledContent("Play-mode timing offset", value: "\(Int((latency * 1000).rounded())) ms")
                         Text("Run Timing Check from the home screen to measure it on this piano.")
                             .font(.footnote).foregroundStyle(.secondary)

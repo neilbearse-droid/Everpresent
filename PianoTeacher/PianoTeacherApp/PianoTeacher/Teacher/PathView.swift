@@ -36,6 +36,8 @@ struct PathView: View {
     @AppStorage("unlockAllLessons") private var unlockAll = false
     @AppStorage("dailyXPGoal") private var goal = XP.dailyGoal
     @State private var selected: String?
+    @State private var showCloset = false
+    @Environment(\.modelContext) private var modelContext
 
     private let lessons = LessonLibrary.all
 
@@ -52,6 +54,7 @@ struct PathView: View {
                     VStack(spacing: 34) {
                         ForEach(Course.units) { unit in
                             unitSection(unit, progress: progress, next: next)
+                            chestStop(unit, progress: progress, opened: Set(mine.map(\.lessonID)))
                         }
                         Spacer(minLength: 60)
                     }
@@ -66,6 +69,7 @@ struct PathView: View {
         }
         .padding(.horizontal, 28)
         .screenBackground(player.tint)
+        .sheet(isPresented: $showCloset) { ClosetView() }
         .navigationTitle("Your Path")
         .navigationBarTitleDisplayMode(.inline)
     }
@@ -80,6 +84,7 @@ struct PathView: View {
         return VStack(spacing: 22) {
             VStack(spacing: 4) {
                 Pip(mood: xp >= goal ? .cheering : .idle, size: 150)
+                    .onTapGesture { showCloset = true }
                 Text(xp >= goal ? "Goal smashed! 🎉" : greeting(xp: xp))
                     .font(.title3.bold())
                     .multilineTextAlignment(.center)
@@ -103,6 +108,14 @@ struct PathView: View {
             }
             .padding(20)
             .glassPanel(cornerRadius: 28)
+
+            Button {
+                showCloset = true
+            } label: {
+                Label("Dress up Pip", systemImage: "tshirt.fill").frame(maxWidth: .infinity)
+            }
+            .glassButton(tint: .pink)
+            .font(.headline)
 
             if let nextLesson {
                 Button {
@@ -165,6 +178,41 @@ struct PathView: View {
                 }
             }
         }
+    }
+
+    /// The treasure chest at the end of each unit.
+    @ViewBuilder
+    private func chestStop(_ unit: CourseUnit, progress: [String: LessonProgress], opened: Set<String>) -> some View {
+        let done = unit.lessonIDs.allSatisfy { (progress[$0]?.bestStars ?? 0) > 0 }
+        let isOpen = opened.contains(Treasure.chestID(unit: unit.id))
+        Group {
+            if done && !isOpen {
+                TreasureChest(unit: unit.id) { open(unit.id) }
+                    .frame(maxWidth: 440)
+            } else {
+                Label(isOpen ? "Unit \(unit.id) treasure found" : "Finish Unit \(unit.id) for treasure",
+                      systemImage: isOpen ? "checkmark.seal.fill" : "lock.fill")
+                    .font(.headline)
+                    .foregroundStyle(isOpen ? Color.yellow : Color.secondary)
+                    .padding(.horizontal, 20).padding(.vertical, 12)
+                    .glassCapsule()
+            }
+        }
+    }
+
+    private func open(_ unit: Int) {
+        Task {
+            // Let the lid fly open and the confetti fall first.
+            try? await Task.sleep(for: .seconds(2))
+            save(unit)
+        }
+    }
+
+    private func save(_ unit: Int) {
+        modelContext.insert(LessonResult(lessonID: Treasure.chestID(unit: unit), playedAt: Date(), stars: 0,
+                                         accuracy: 1, wrongAttempts: 0, seconds: 0,
+                                         profileID: player.currentID, mode: "chest", xp: Treasure.chestXP))
+        try? modelContext.save()
     }
 
     enum NodeState { case locked, open, current, done }

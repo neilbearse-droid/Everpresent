@@ -1,3 +1,4 @@
+import PianoLessons
 import SwiftUI
 
 /// Pip, the teacher: a small round songbird drawn entirely in SwiftUI
@@ -7,10 +8,16 @@ import SwiftUI
 struct Pip: View {
     enum Mood: Equatable {
         case idle, talking, listening, cheering, oops, thinking
+        /// Bopping along while Pip plays a demo.
+        case dancing
     }
 
     var mood: Mood = .idle
     var size: CGFloat = 160
+    /// What to wear. nil: the current player's outfit.
+    var outfit: PipOutfit? = nil
+
+    @Environment(PlayerState.self) private var player: PlayerState?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -30,6 +37,7 @@ struct Pip: View {
         // Motion per mood.
         let bob: CGFloat = switch mood {
         case .cheering: -abs(sin(t * 7)) * 0.16
+        case .dancing: -abs(sin(t * 6.3)) * 0.08
         case .talking: sin(t * 9) * 0.012
         case .oops: 0
         default: sin(t * 2.2) * 0.02
@@ -38,6 +46,7 @@ struct Pip: View {
         case .listening: -14 + sin(t * 1.6) * 3
         case .oops: 10
         case .thinking: 8 + sin(t * 1.2) * 2
+        case .dancing: sin(t * 3.15) * 12
         default: sin(t * 1.3) * 2
         }
         // Blink for a tenth of a second every few seconds.
@@ -46,10 +55,15 @@ struct Pip: View {
         let beakOpen: CGFloat = switch mood {
         case .talking: max(0, sin(t * 14)) * 0.7
         case .cheering: 0.8
+        case .dancing: 0.3 + max(0, sin(t * 6.3)) * 0.4
         case .oops: 0.25
         default: 0
         }
-        let wingLift: CGFloat = mood == .cheering ? 35 + sin(t * 14) * 20 : sin(t * 2.2) * 3
+        let wingLift: CGFloat = switch mood {
+        case .cheering: 35 + sin(t * 14) * 20
+        case .dancing: 18 + sin(t * 6.3) * 16
+        default: sin(t * 2.2) * 3
+        }
 
         return ZStack {
             // Shadow on the ground.
@@ -117,6 +131,8 @@ struct Pip: View {
                     beak(s, open: beakOpen).offset(y: s * 0.02)
                 }
 
+                PipOutfitView(outfit: outfit ?? player?.outfit ?? PipOutfit(), s: s)
+
                 // A tiny music note while thinking or talking.
                 if mood == .thinking || mood == .listening {
                     Image(systemName: mood == .listening ? "ear.fill" : "music.note")
@@ -129,7 +145,7 @@ struct Pip: View {
             .rotationEffect(.degrees(Double(tilt)))
             .offset(y: s * bob)
 
-            if mood == .cheering {
+            if mood == .cheering || mood == .dancing {
                 sparkles(s, t: t)
             }
         }
@@ -194,6 +210,132 @@ struct Pip: View {
     static let orange = Color(red: 0.98, green: 0.55, blue: 0.18)
     static let cream = Color(red: 1.0, green: 0.97, blue: 0.86)
     static let beak = Color(red: 0.95, green: 0.42, blue: 0.2)
+}
+
+/// Pip's clothes, drawn in shapes and symbols at Pip's size `s`.
+struct PipOutfitView: View {
+    let outfit: PipOutfit
+    let s: CGFloat
+
+    var body: some View {
+        ZStack {
+            neck(outfit.neck).offset(y: s * 0.17)
+            eyes(outfit.eyes).offset(y: -s * 0.1)
+            head(outfit.head).offset(y: -s * 0.42)
+        }
+        .allowsHitTesting(false)
+    }
+
+    @ViewBuilder private func head(_ id: String?) -> some View {
+        switch id {
+        case "headphones":
+            ZStack {
+                Circle().trim(from: 0.5, to: 1).stroke(Color(white: 0.2), style: StrokeStyle(lineWidth: s * 0.05, lineCap: .round))
+                    .frame(width: s * 0.96, height: s * 0.96)
+                HStack(spacing: s * 0.8) {
+                    Capsule().fill(Color.red.gradient).frame(width: s * 0.14, height: s * 0.24)
+                    Capsule().fill(Color.red.gradient).frame(width: s * 0.14, height: s * 0.24)
+                }
+            }
+            .offset(y: s * 0.42)
+        case "partyhat":
+            ZStack {
+                Triangle().fill(LinearGradient(colors: [.pink, .purple], startPoint: .bottom, endPoint: .top))
+                    .frame(width: s * 0.3, height: s * 0.36)
+                Circle().fill(.yellow).frame(width: s * 0.1).offset(y: -s * 0.19)
+                Circle().fill(.white.opacity(0.8)).frame(width: s * 0.05).offset(x: -s * 0.03, y: s * 0.06)
+                Circle().fill(.white.opacity(0.8)).frame(width: s * 0.05).offset(x: s * 0.04, y: -s * 0.03)
+            }
+            .rotationEffect(.degrees(12))
+            .offset(x: s * 0.05, y: -s * 0.04)
+        case "beanie":
+            ZStack {
+                Ellipse().fill(Color.teal.gradient).frame(width: s * 0.58, height: s * 0.36).offset(y: s * 0.08)
+                Capsule().fill(Color.teal.opacity(0.75)).frame(width: s * 0.62, height: s * 0.1).offset(y: s * 0.17)
+                Circle().fill(.white).frame(width: s * 0.13).offset(y: -s * 0.11)
+            }
+        case "tophat":
+            VStack(spacing: 0) {
+                ZStack(alignment: .bottom) {
+                    Rectangle().fill(Color(white: 0.12)).frame(width: s * 0.3, height: s * 0.3)
+                    Rectangle().fill(Color.red).frame(width: s * 0.3, height: s * 0.05)
+                }
+                Capsule().fill(Color(white: 0.12)).frame(width: s * 0.5, height: s * 0.06)
+            }
+            .offset(y: -s * 0.04)
+        case "wizard":
+            ZStack {
+                Triangle().fill(LinearGradient(colors: [.indigo, .purple], startPoint: .bottom, endPoint: .top))
+                    .frame(width: s * 0.4, height: s * 0.5)
+                Image(systemName: "star.fill").font(.system(size: s * 0.08)).foregroundStyle(.yellow).offset(x: -s * 0.04, y: s * 0.06)
+                Image(systemName: "moon.fill").font(.system(size: s * 0.07)).foregroundStyle(.yellow).offset(x: s * 0.05, y: -s * 0.06)
+                Capsule().fill(Color.indigo).frame(width: s * 0.6, height: s * 0.07).offset(y: s * 0.25)
+            }
+            .rotationEffect(.degrees(-8))
+            .offset(y: -s * 0.1)
+        case "crown":
+            Image(systemName: "crown.fill")
+                .font(.system(size: s * 0.3))
+                .foregroundStyle(LinearGradient(colors: [.yellow, .orange], startPoint: .top, endPoint: .bottom))
+                .shadow(color: .yellow.opacity(0.6), radius: 6)
+                .offset(y: -s * 0.02)
+        default:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder private func eyes(_ id: String?) -> some View {
+        switch id {
+        case "sunglasses":
+            HStack(spacing: s * 0.04) {
+                RoundedRectangle(cornerRadius: s * 0.04).fill(Color(white: 0.1)).frame(width: s * 0.2, height: s * 0.13)
+                RoundedRectangle(cornerRadius: s * 0.04).fill(Color(white: 0.1)).frame(width: s * 0.2, height: s * 0.13)
+            }
+            .overlay(Rectangle().fill(Color(white: 0.1)).frame(width: s * 0.44, height: s * 0.02).offset(y: -s * 0.04))
+        case "stars":
+            HStack(spacing: s * 0.06) {
+                Image(systemName: "star.fill")
+                Image(systemName: "star.fill")
+            }
+            .font(.system(size: s * 0.2))
+            .foregroundStyle(LinearGradient(colors: [.pink, .purple], startPoint: .top, endPoint: .bottom))
+        case "monocle":
+            Circle().stroke(Color.yellow, lineWidth: s * 0.02).frame(width: s * 0.2)
+                .overlay(alignment: .bottom) {
+                    Rectangle().fill(Color.yellow).frame(width: s * 0.01, height: s * 0.2).offset(y: s * 0.19)
+                }
+                .offset(x: s * 0.15)
+        default:
+            EmptyView()
+        }
+    }
+
+    @ViewBuilder private func neck(_ id: String?) -> some View {
+        switch id {
+        case "bowtie":
+            HStack(spacing: 0) {
+                Triangle().fill(Color.red).frame(width: s * 0.14, height: s * 0.12).rotationEffect(.degrees(90))
+                Circle().fill(Color.red).frame(width: s * 0.06)
+                Triangle().fill(Color.red).frame(width: s * 0.14, height: s * 0.12).rotationEffect(.degrees(-90))
+            }
+        case "scarf":
+            ZStack {
+                Capsule().fill(Color.red.gradient).frame(width: s * 0.6, height: s * 0.1)
+                RoundedRectangle(cornerRadius: s * 0.03).fill(Color.red.gradient).frame(width: s * 0.1, height: s * 0.24)
+                    .rotationEffect(.degrees(-10)).offset(x: s * 0.16, y: s * 0.12)
+            }
+        case "medal":
+            VStack(spacing: -s * 0.01) {
+                Triangle().fill(Color.blue).frame(width: s * 0.16, height: s * 0.1).rotationEffect(.degrees(180))
+                Circle().fill(LinearGradient(colors: [.yellow, .orange], startPoint: .top, endPoint: .bottom))
+                    .frame(width: s * 0.14)
+                    .overlay(Image(systemName: "music.note").font(.system(size: s * 0.07, weight: .bold)).foregroundStyle(.white))
+            }
+            .offset(y: s * 0.06)
+        default:
+            EmptyView()
+        }
+    }
 }
 
 private struct Triangle: Shape {

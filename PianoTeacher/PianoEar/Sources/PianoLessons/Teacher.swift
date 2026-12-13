@@ -295,6 +295,11 @@ public enum XP {
         if usedHelp { return 3 }
         return max(4, 10 - 2 * mistakes)
     }
+    /// Extra points for doing challenges first time in a row: +2 from the
+    /// third in a row, +4 from the fifth.
+    public static func comboBonus(_ combo: Int) -> Int {
+        combo >= 5 ? 4 : (combo >= 3 ? 2 : 0)
+    }
     /// Finishing a lesson.
     public static let lessonBonus = 10
     /// No mistakes at all.
@@ -345,12 +350,25 @@ public struct TeacherRun: Sendable {
     public mutating func noteMistake() { currentMistakes += 1; mistakes += 1 }
     public mutating func noteHelp() { currentHelp = true; usedHelp = true }
 
-    /// The current challenge is done. Returns the XP it earned.
+    /// Challenges done first time in a row, right now.
+    public private(set) var combo = 0
+    /// Longest run of first-time challenges in this lesson.
+    public private(set) var bestCombo = 0
+
+    /// The current challenge is done. Returns the XP it earned (combo
+    /// bonus included).
     @discardableResult
     public mutating func complete() -> Int {
         guard !isFinished else { return 0 }
-        let xp = XP.forChallenge(mistakes: currentMistakes, usedHelp: currentHelp)
-        if currentMistakes == 0 && !currentHelp { cleanChallenges += 1 }
+        var xp = XP.forChallenge(mistakes: currentMistakes, usedHelp: currentHelp)
+        if currentMistakes == 0 && !currentHelp {
+            cleanChallenges += 1
+            combo += 1
+            bestCombo = max(bestCombo, combo)
+            xp += XP.comboBonus(combo)
+        } else {
+            combo = 0
+        }
         xpEarned.append(xp)
         currentMistakes = 0
         currentHelp = false

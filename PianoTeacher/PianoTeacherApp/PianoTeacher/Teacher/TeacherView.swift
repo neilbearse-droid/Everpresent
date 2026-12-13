@@ -33,6 +33,15 @@ struct TeacherView: View {
     @State private var showFinish = false
     @State private var demoNotes: [DemoNote] = []
     @State private var flow: Task<Void, Never>?
+    @State private var showIntro = true
+    @State private var sparkNotes: Set<Int> = []
+    @State private var sparkSerial = 0
+    @State private var flyXP: Int?
+    @State private var flySerial = 0
+    /// Rewards found when the lesson ended.
+    @State private var unlockedItems: [WardrobeItem] = []
+    @State private var chestUnit: Int?
+    @AppStorage("victoryChimes") private var chimes = true
 
     enum Phase: Equatable { case intro, demonstrating, listening, choosing, correct }
 
@@ -69,8 +78,24 @@ struct TeacherView: View {
         .screenBackground(player.tint)
         .toolbar(.hidden, for: .navigationBar)
         .overlay {
+            if let flyXP {
+                FlyingXP(amount: flyXP).id(flySerial)
+            }
+        }
+        .overlay {
+            if showIntro {
+                LessonIntro(lesson: lesson, challenges: run.challenges.count) {
+                    withAnimation(.spring(duration: 0.45)) { showIntro = false }
+                    begin()
+                }
+                .transition(.opacity.combined(with: .scale(scale: 1.04)))
+            }
+        }
+        .overlay {
             if showFinish {
                 TeacherFinishView(run: run, xpToday: xpToday, hasNext: nextLessonID != nil,
+                                  unlocked: unlockedItems, chestUnit: chestUnit,
+                                  openChest: openChest,
                                   again: restart,
                                   next: { if let nextLessonID { onNext?(nextLessonID) } },
                                   done: { dismiss() })
@@ -82,7 +107,6 @@ struct TeacherView: View {
         .onAppear {
             ear.acquire()
             startedAt = Date()
-            begin()
         }
         .onDisappear {
             flow?.cancel()
@@ -104,7 +128,16 @@ struct TeacherView: View {
             }
             .buttonStyle(.plain)
             .accessibilityLabel("Leave lesson")
-            GlassProgress(value: run.progress, tint: .green)
+            GlassProgress(value: run.progress, tint: run.combo >= 3 ? .orange : .green)
+            if run.combo >= 2 {
+                Label("\(run.combo) in a row", systemImage: "flame.fill")
+                    .font(.title3.bold())
+                    .foregroundStyle(.orange)
+                    .symbolEffect(.bounce, value: run.combo)
+                    .padding(.horizontal, 18).padding(.vertical, 12)
+                    .glassCapsule(tint: .orange.opacity(0.4))
+                    .transition(.scale.combined(with: .opacity))
+            }
             Label("\(run.xpEarned.reduce(0, +)) XP", systemImage: "bolt.fill")
                 .font(.title3.bold().monospacedDigit())
                 .foregroundStyle(.yellow)
@@ -114,6 +147,7 @@ struct TeacherView: View {
                 .animation(.spring, value: run.xpEarned)
         }
         .padding(.top, 12)
+        .animation(.spring(duration: 0.4, bounce: 0.4), value: run.combo)
     }
 
     private var teacherColumn: some View {
@@ -144,6 +178,8 @@ struct TeacherView: View {
                     whichNoteCard(c)
                 case .nameNote:
                     nameNoteCard(c)
+                case .findNote:
+                    bigNote(c)
                 default:
                     ScoreView(layout: ScoreLayout(lesson: c.phrase), states: scoreStates(c),
                               focusEvent: focus(c))
@@ -180,12 +216,26 @@ struct TeacherView: View {
         .glassPanel(cornerRadius: 32)
     }
 
+    /// One note or chord, drawn big in the middle of the staff.
+    private func bigNote(_ c: Challenge) -> some View {
+        let notes = wait?.steps.first?.notes.sorted() ?? []
+        let mark: NoteMark = phase == .correct ? .correct : (heardWrong.isEmpty ? .normal : .wrong)
+        return GrandStaffView(chords: [notes.map { StaffNote(midi: $0, mark: mark, preferFlat: lesson.keySignature < 0) }],
+                              maxSpace: 34)
+            .padding(.horizontal, 40)
+            .scorePaper()
+            .frame(maxHeight: .infinity)
+            .scaleEffect(phase == .correct ? 1.03 : 1)
+    }
+
     private func nameNoteCard(_ c: Challenge) -> some View {
-        HStack(spacing: 28) {
-            ScoreView(layout: ScoreLayout(lesson: c.phrase),
-                      states: phase == .correct ? [0: .done] : (pickedWrong != nil ? [0: .wrong] : [0: .current]))
+        let mark: NoteMark = phase == .correct ? .correct : (pickedWrong != nil ? .wrong : .normal)
+        return HStack(spacing: 28) {
+            GrandStaffView(chords: [[StaffNote(midi: c.answer ?? 60, mark: mark, preferFlat: lesson.keySignature < 0)]],
+                           maxSpace: 30)
+                .padding(.horizontal, 30)
                 .scorePaper()
-                .frame(maxWidth: 420)
+                .frame(maxWidth: 460)
             VStack(spacing: 18) {
                 ForEach(c.choices, id: \.self) { m in
                     let right = m == c.answer
@@ -218,6 +268,9 @@ struct TeacherView: View {
                                   wrong: heardWrong,
                                   showNames: showHelpers)
                     .frame(height: 118)
+                    .overlay {
+                        KeySparks(range: keyboardRange, notes: sparkNotes, trigger: sparkSerial)
+                    }
                     .keyboardTray()
                     .overlay(alignment: .topTrailing) {
                         if phase == .demonstrating {
@@ -390,7 +443,7 @@ struct TeacherView: View {
         let notes = notes ?? Teacher.demo(of: c.phrase)
         demoNotes = notes
         phase = .demonstrating
-        mood = .talking
+        mood = .dancing
         await ear.demo(notes, then: wait?.expected ?? [])
     }
 
@@ -447,12 +500,14 @@ struct TeacherView: View {
         let outcome = session.handle(verdict)
         wait = session
         switch outcome {
-        case .advanced:
+        case .advanced(let from):
             heardWrong = []
             ear.expect(session.expected)
+            spark(session.steps[from].notes)
         case .finished:
             heardWrong = []
             ear.expect([])
+            spark(session.steps.last?.notes ?? [])
             succeed(c)
         case .tryAgain(let heard):
             heardWrong = heard
@@ -504,6 +559,15 @@ struct TeacherView: View {
             lastXP = run.complete()
             phase = .correct
         }
+        flyXP = lastXP
+        flySerial += 1
+        if run.combo >= 3 { line = "\(run.combo) in a row! " + line }
+        if chimes {
+            // A quick rising chime. The ear is deaf while it plays.
+            let up = run.combo >= 3 ? [72, 76, 79, 84] : [76, 79, 84]
+            let chime = up.enumerated().map { DemoNote(midi: $0.element, start: Double($0.offset) * 0.08, duration: 0.22, step: 0) }
+            Task { await ear.demo(chime, then: []) }
+        }
         flow?.cancel()
         flow = Task {
             try? await Task.sleep(for: .seconds(1.7))
@@ -516,12 +580,39 @@ struct TeacherView: View {
         ear.expect([])
         line = "You did it!"
         mood = .cheering
+        let mine = results.filter { player.owns($0.profileID) }
+        let before = mine.reduce(0) { $0 + $1.xp }
+        unlockedItems = Wardrobe.newlyUnlocked(from: before, to: before + run.totalXP)
+        // Did this lesson finish a unit whose chest is still closed?
+        var stars = LessonProgress.byLesson(mine).mapValues(\.bestStars)
+        stars[lesson.id] = max(stars[lesson.id] ?? 0, run.stars)
+        let opened = Set(mine.map(\.lessonID).filter { $0.hasPrefix("chest-") })
+        chestUnit = Treasure.chestsToOpen(starsByLesson: stars, opened: opened).first
         save()
         showFinish = true
     }
 
+    private func openChest() {
+        guard let unit = chestUnit else { return }
+        let mine = results.filter { player.owns($0.profileID) }
+        let before = mine.reduce(0) { $0 + $1.xp }
+        modelContext.insert(LessonResult(lessonID: Treasure.chestID(unit: unit), playedAt: Date(), stars: 0,
+                                         accuracy: 1, wrongAttempts: 0, seconds: 0,
+                                         profileID: player.currentID, mode: "chest", xp: Treasure.chestXP))
+        try? modelContext.save()
+        unlockedItems += Wardrobe.newlyUnlocked(from: before, to: before + Treasure.chestXP)
+            .filter { !unlockedItems.contains($0) }
+    }
+
+    private func spark(_ notes: Set<Int>) {
+        sparkNotes = notes
+        sparkSerial += 1
+    }
+
     private func restart() {
         showFinish = false
+        unlockedItems = []
+        chestUnit = nil
         run = TeacherRun(lesson: lesson)
         startedAt = Date()
         begin()
@@ -554,6 +645,9 @@ private struct TeacherFinishView: View {
     /// XP today before this lesson was saved (the query may not have caught up).
     let xpToday: Int
     let hasNext: Bool
+    let unlocked: [WardrobeItem]
+    let chestUnit: Int?
+    let openChest: () -> Void
     let again: () -> Void
     let next: () -> Void
     let done: () -> Void
@@ -566,13 +660,22 @@ private struct TeacherFinishView: View {
             Color.black.opacity(0.2).ignoresSafeArea()
             HStack(spacing: 40) {
                 Pip(mood: .cheering, size: 240)
-                VStack(alignment: .leading, spacing: 20) {
+                VStack(alignment: .leading, spacing: 18) {
                     Text(run.stars == 3 ? "Brilliant!" : "Lesson complete!")
                         .font(.display(54))
                     StarsView(count: run.stars, size: 54, animated: true)
                     HStack(spacing: 18) {
                         stat("\(shownXP)", "XP earned", "bolt.fill", .yellow)
                         stat("\(Int((run.accuracy * 100).rounded()))%", "first try", "target", .green)
+                        if run.bestCombo >= 3 {
+                            stat("\(run.bestCombo)", "in a row", "flame.fill", .orange)
+                        }
+                    }
+                    if let chestUnit {
+                        TreasureChest(unit: chestUnit, open: openChest)
+                    }
+                    ForEach(unlocked) { item in
+                        NewItemBanner(item: item)
                     }
                     VStack(alignment: .leading, spacing: 8) {
                         Text("Daily goal").font(.headline)

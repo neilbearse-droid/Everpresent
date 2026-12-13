@@ -1,3 +1,4 @@
+import PianoLessons
 import Foundation
 import SwiftData
 import SwiftUI
@@ -57,7 +58,25 @@ final class PracticeLog {
 @Observable
 final class PlayerState {
     var currentID: UUID? {
-        didSet { UserDefaults.standard.set(currentID?.uuidString, forKey: "currentProfileID") }
+        didSet {
+            UserDefaults.standard.set(currentID?.uuidString, forKey: "currentProfileID")
+            outfit = Self.loadOutfit(for: currentID)
+        }
+    }
+    /// What Pip wears for this player (see `Wardrobe`).
+    var outfit = PipOutfit() {
+        didSet {
+            guard let data = try? JSONEncoder().encode(outfit) else { return }
+            UserDefaults.standard.set(data, forKey: Self.outfitKey(currentID))
+        }
+    }
+
+    private static func outfitKey(_ id: UUID?) -> String { "pipOutfit-\(id?.uuidString ?? "none")" }
+
+    private static func loadOutfit(for id: UUID?) -> PipOutfit {
+        guard let data = UserDefaults.standard.data(forKey: outfitKey(id)),
+              let outfit = try? JSONDecoder().decode(PipOutfit.self, from: data) else { return PipOutfit() }
+        return outfit
     }
     /// The current player's colour; every screen's background is tinted with it.
     var tint: Color = .blue
@@ -65,6 +84,7 @@ final class PlayerState {
 
     init() {
         currentID = UserDefaults.standard.string(forKey: "currentProfileID").flatMap(UUID.init(uuidString:))
+        outfit = Self.loadOutfit(for: currentID)
     }
 
     /// Results belong to the current player. Results saved before profiles
