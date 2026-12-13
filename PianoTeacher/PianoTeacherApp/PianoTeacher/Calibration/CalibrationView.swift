@@ -26,8 +26,14 @@ struct CalibrationView: View {
             MicStatusBanner()
             StepDots(current: step.rawValue, count: Step.allCases.count)
             Spacer()
-            Text(title).font(.system(size: 40, weight: .bold, design: .rounded)).multilineTextAlignment(.center)
-            Text(detail).font(.title2).multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 700)
+            VStack(spacing: 18) {
+                Text(title).font(.display(42, weight: .bold)).multilineTextAlignment(.center)
+                    .contentTransition(.opacity)
+                Text(detail).font(.title2).multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 700)
+            }
+            .padding(36)
+            .glassPanel(cornerRadius: 40)
+            .animation(.smooth, value: step)
             if let problem {
                 Label(problem, systemImage: "exclamationmark.triangle").font(.title3).foregroundStyle(.orange)
             }
@@ -39,10 +45,12 @@ struct CalibrationView: View {
             Button(action: advance) {
                 Text(buttonTitle).font(.title2.bold()).frame(minWidth: 260).padding(.vertical, 8)
             }
-            .buttonStyle(.borderedProminent)
+            .glassButton(prominent: true, tint: .purple)
+            .controlSize(.extraLarge)
             .disabled(busy || ear.status != .running)
         }
         .padding(40)
+        .screenBackground(.purple)
         .navigationTitle("Set Up the Piano")
         .onAppear { ear.acquire(); ear.expect([]) }
         .onDisappear { ear.release() }

@@ -20,49 +20,64 @@ struct HomeView: View {
 
     var body: some View {
         NavigationStack(path: $path) {
-            VStack(spacing: 26) {
-                Text("Piano Teacher")
-                    .font(.system(size: 54, weight: .bold, design: .rounded))
-                    // EarLab is a grown-up tool: long-press the title to open it.
-                    .onLongPressGesture(minimumDuration: 1.2) { path.append(.earLab) }
+            VStack(spacing: 24) {
+                VStack(spacing: 6) {
+                    Text("Piano Teacher")
+                        .font(.display(64))
+                        .foregroundStyle(LinearGradient(colors: [.primary, player.tint], startPoint: .leading, endPoint: .trailing))
+                        // EarLab is a grown-up tool: long-press the title to open it.
+                        .onLongPressGesture(minimumDuration: 1.2) { path.append(.earLab) }
+                    Text(greeting)
+                        .font(.title2.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .contentTransition(.opacity)
+                }
 
-                PlayerPicker(profiles: profiles, editing: $editing)
-
-                if let current = profiles.first(where: { $0.profileID == player.currentID }) {
-                    StreakBadge(profile: current, logs: logs)
+                GlassGroup(spacing: 16) {
+                    HStack(spacing: 16) {
+                        PlayerPicker(profiles: profiles, editing: $editing)
+                        if let current = profiles.first(where: { $0.profileID == player.currentID }) {
+                            StreakBadge(profile: current, logs: logs)
+                        }
+                    }
                 }
 
                 if ear.calibration == nil {
-                    Label("Set up the piano first so I can hear it properly.", systemImage: "exclamationmark.circle")
-                        .font(.title3)
-                        .foregroundStyle(.orange)
+                    Label("Set up the piano first so I can hear it properly.", systemImage: "exclamationmark.circle.fill")
+                        .font(.headline)
+                        .padding(.horizontal, 18).padding(.vertical, 10)
+                        .glassCapsule(tint: .orange)
                 }
 
-                Grid(horizontalSpacing: 22, verticalSpacing: 22) {
-                    GridRow {
-                        HomeCard(title: "Lessons", subtitle: "Learn at your own pace, or play in time", symbol: "music.note.list", color: .green) {
-                            path.append(.lessons)
+                GlassGroup(spacing: 24) {
+                    Grid(horizontalSpacing: 22, verticalSpacing: 22) {
+                        GridRow {
+                            HomeCard(title: "Lessons", subtitle: "Learn at your own pace, or play in time", symbol: "music.note.list", color: .green) {
+                                path.append(.lessons)
+                            }
+                            HomeCard(title: "Find the Note", subtitle: "A note appears. Play it!", symbol: "music.note", color: .blue) {
+                                path.append(.findTheNote)
+                            }
+                            HomeCard(title: "Free Play", subtitle: "Play anything. I'll name the notes", symbol: "sparkles", color: .orange) {
+                                path.append(.freePlay)
+                            }
                         }
-                        HomeCard(title: "Find the Note", subtitle: "A note appears. Play it!", symbol: "music.note", color: .blue) {
-                            path.append(.findTheNote)
+                        GridRow {
+                            HomeCard(title: "Set Up the Piano", subtitle: "Teach me what your piano sounds like", symbol: "slider.horizontal.3", color: .purple) {
+                                path.append(.calibration)
+                            }
+                            HomeCard(title: "Timing Check", subtitle: "Play along so Play mode judges fairly", symbol: "metronome", color: .teal) {
+                                path.append(.timingCheck)
+                            }
+                            GrownUpsCard { path.append(.parent) }
                         }
-                        HomeCard(title: "Free Play", subtitle: "Play anything. I'll name the notes", symbol: "sparkles", color: .orange) {
-                            path.append(.freePlay)
-                        }
-                    }
-                    GridRow {
-                        HomeCard(title: "Set Up the Piano", subtitle: "Teach me what your piano sounds like", symbol: "slider.horizontal.3", color: .purple) {
-                            path.append(.calibration)
-                        }
-                        HomeCard(title: "Timing Check", subtitle: "Play along so Play mode judges fairly", symbol: "metronome", color: .teal) {
-                            path.append(.timingCheck)
-                        }
-                        GrownUpsCard { path.append(.parent) }
                     }
                 }
-                .frame(maxHeight: 420)
+                .frame(maxHeight: 440)
             }
             .padding(36)
+            .screenBackground(player.tint)
+            .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
                 switch route {
                 case .lessons: LessonListView(path: $path)
@@ -103,7 +118,24 @@ struct HomeView: View {
         .onChange(of: profiles.map(\.profileID), initial: true) { _, ids in
             // Keep a valid player selected.
             if player.currentID == nil || !ids.contains(player.currentID!) { player.currentID = ids.first }
+            syncPlayer()
         }
+        .onChange(of: player.currentID) { syncPlayer() }
+        .onChange(of: profiles.map(\.colorName)) { syncPlayer() }
+        .animation(.smooth(duration: 0.6), value: player.currentID)
+    }
+}
+
+extension HomeView {
+    fileprivate var greeting: String {
+        if let name = player.name { return "Hi, \(name)! Ready to play?" }
+        return "Your piano, your pace."
+    }
+
+    fileprivate func syncPlayer() {
+        let current = profiles.first { $0.profileID == player.currentID }
+        player.tint = current?.color ?? .blue
+        player.name = current?.name
     }
 }
 
@@ -147,26 +179,35 @@ private struct PlayerPicker: View {
     @Environment(PlayerState.self) private var player
 
     var body: some View {
-        HStack(spacing: 14) {
-            Text(profiles.isEmpty ? "Who's playing? Add your name:" : "Who's playing?")
-                .font(.title2.bold())
-                .foregroundStyle(.secondary)
+        HStack(spacing: 12) {
+            if profiles.isEmpty {
+                Text("Who's playing? Add your name")
+                    .font(.title3.bold())
+                    .foregroundStyle(.secondary)
+            }
             ForEach(profiles) { p in
                 let selected = p.profileID == player.currentID
-                Button { player.currentID = p.profileID } label: {
-                    Text(p.name)
-                        .font(.title2.bold())
-                        .padding(.horizontal, 22).padding(.vertical, 10)
-                        .foregroundStyle(selected ? .white : p.color)
-                        .background(Capsule().fill(selected ? p.color : p.color.opacity(0.15)))
+                Button { withAnimation(.bouncy) { player.currentID = p.profileID } } label: {
+                    HStack(spacing: 10) {
+                        Circle().fill(p.color.gradient).frame(width: 26, height: 26)
+                            .overlay(Text(String(p.name.prefix(1))).font(.caption.bold()).foregroundStyle(.white))
+                        Text(p.name).font(.title3.bold())
+                    }
+                    .padding(.leading, 8).padding(.trailing, 18).padding(.vertical, 8)
+                    .foregroundStyle(selected ? Color.primary : Color.secondary)
+                    .glassCapsule(tint: selected ? p.color : nil, interactive: true)
+                    .scaleEffect(selected ? 1.06 : 1)
                 }
                 .buttonStyle(.plain)
+                .contextMenu { Button("Edit", systemImage: "pencil") { editing = .edit(p) } }
             }
             if profiles.count < 6 {
                 Button { editing = .new } label: {
-                    Label("Add", systemImage: "plus").font(.title3.bold())
+                    Image(systemName: "plus").font(.title3.bold()).frame(width: 42, height: 42)
+                        .glassCapsule(interactive: true)
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Add a player")
             }
         }
     }
@@ -182,13 +223,16 @@ private struct StreakBadge: View {
         let byDay = PracticeStats.secondsByDay(mine)
         let streak = PracticeStats.streak(byDay)
         let today = (byDay[Calendar.current.startOfDay(for: Date())] ?? 0) / 60
-        HStack(spacing: 22) {
+        HStack(spacing: 16) {
             Label(streak == 1 ? "1 day in a row" : "\(streak) days in a row", systemImage: "flame.fill")
-                .foregroundStyle(streak > 0 ? .orange : .secondary)
-            Label("\(Int(today.rounded())) min today", systemImage: "clock")
+                .foregroundStyle(streak > 0 ? Color.orange : Color.secondary)
+                .symbolEffect(.bounce, value: streak)
+            Label("\(Int(today.rounded())) min today", systemImage: "clock.fill")
                 .foregroundStyle(.secondary)
         }
-        .font(.title3.bold())
+        .font(.headline)
+        .padding(.horizontal, 18).padding(.vertical, 12)
+        .glassCapsule()
     }
 }
 
@@ -201,17 +245,41 @@ private struct HomeCard: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(spacing: 10) {
-                Image(systemName: symbol).font(.system(size: 42))
-                Text(title).font(.title2.bold())
-                Text(subtitle).font(.headline).multilineTextAlignment(.center).opacity(0.85)
-            }
-            .foregroundStyle(.white)
-            .padding(20)
-            .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(color.gradient, in: RoundedRectangle(cornerRadius: 26))
+            CardFace(title: title, subtitle: subtitle, symbol: symbol, color: color)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScale())
+    }
+}
+
+/// The inside of a home card: a glowing icon, a title and a line.
+private struct CardFace: View {
+    let title: String
+    let subtitle: String
+    let symbol: String
+    let color: Color
+
+    var body: some View {
+        VStack(spacing: 12) {
+            ZStack {
+                Circle().fill(color.gradient).frame(width: 78, height: 78)
+                    .shadow(color: color.opacity(0.55), radius: 16, y: 6)
+                Image(systemName: symbol).font(.system(size: 34, weight: .semibold)).foregroundStyle(.white)
+            }
+            Text(title).font(.display(26, weight: .bold))
+            Text(subtitle).font(.headline).multilineTextAlignment(.center).foregroundStyle(.secondary)
+        }
+        .padding(22)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .glassPanel(cornerRadius: 32, tint: color.opacity(0.35), interactive: true)
+    }
+}
+
+/// Springy press feedback for big glass buttons.
+struct PressScale: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .scaleEffect(configuration.isPressed ? 0.96 : 1)
+            .animation(.spring(duration: 0.25, bounce: 0.4), value: configuration.isPressed)
     }
 }
 
@@ -219,21 +287,15 @@ private struct HomeCard: View {
 /// sibling does not wander in.
 private struct GrownUpsCard: View {
     let open: () -> Void
-    @State private var hint = false
+    @State private var holding = false
 
     var body: some View {
-        VStack(spacing: 10) {
-            Image(systemName: "person.2.fill").font(.system(size: 42))
-            Text("Grown-ups").font(.title2.bold())
-            Text(hint ? "Keep holding…" : "Press and hold to open").font(.headline).opacity(0.85)
-        }
-        .foregroundStyle(.white)
-        .padding(20)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color.gray.gradient, in: RoundedRectangle(cornerRadius: 26))
-        .onLongPressGesture(minimumDuration: 1.0, perform: open) { pressing in hint = pressing }
-        .accessibilityAddTraits(.isButton)
-        .accessibilityAction { open() }
+        CardFace(title: "Grown-ups", subtitle: holding ? "Keep holding…" : "Press and hold to open", symbol: "person.2.fill", color: .gray)
+            .scaleEffect(holding ? 0.96 : 1)
+            .animation(.spring(duration: 1.0), value: holding)
+            .onLongPressGesture(minimumDuration: 1.0, perform: open) { pressing in holding = pressing }
+            .accessibilityAddTraits(.isButton)
+            .accessibilityAction { open() }
     }
 }
 
@@ -244,11 +306,15 @@ struct MicStatusBanner: View {
     var body: some View {
         switch ear.status {
         case .needsPermission:
-            Label("Piano Teacher needs the microphone. Turn it on in Settings > Privacy > Microphone.", systemImage: "mic.slash")
-                .foregroundStyle(.red)
+            Label("Piano Teacher needs the microphone. Turn it on in Settings > Privacy > Microphone.", systemImage: "mic.slash.fill")
+                .font(.headline)
+                .padding(.horizontal, 20).padding(.vertical, 10)
+                .glassCapsule(tint: .red)
         case .failed(let message):
-            Label("The microphone did not start: \(message)", systemImage: "mic.slash")
-                .foregroundStyle(.red)
+            Label("The microphone did not start: \(message)", systemImage: "mic.slash.fill")
+                .font(.headline)
+                .padding(.horizontal, 20).padding(.vertical, 10)
+                .glassCapsule(tint: .red)
         case .stopped, .running:
             EmptyView()
         }

@@ -52,29 +52,43 @@ struct ScoreView: View {
                 Canvas { context, size in
                     Geometry(space: space, above: layout.spaceAbove).drawStaffLines(in: &context, from: 0, to: size.width)
                 }
+                if playheadBeat != nil {
+                    // The hit line: a soft glowing bar; notes should sound
+                    // as they cross it.
+                    let x = CGFloat(hitX) * space
+                    LinearGradient(colors: [.blue.opacity(0), .blue.opacity(0.16), .blue.opacity(0)], startPoint: .leading, endPoint: .trailing)
+                        .frame(width: space * 3.2, height: geo.size.height)
+                        .offset(x: x - space * 1.6)
+                    Capsule()
+                        .fill(LinearGradient(colors: [.cyan, .blue, .indigo], startPoint: .top, endPoint: .bottom))
+                        .frame(width: lineWidth, height: geo.size.height * 0.9)
+                        .shadow(color: .blue.opacity(0.6), radius: 8)
+                        .offset(x: x - lineWidth / 2, y: geo.size.height * 0.05)
+                }
+
                 Canvas { context, size in
-                    let g = Geometry(space: space, above: layout.spaceAbove)
-                    g.drawStaffLines(in: &context, from: 0, to: size.width)
-                    drawMusic(g, in: &context)
+                    drawMusic(Geometry(space: space, above: layout.spaceAbove), in: &context)
                 }
                 .frame(width: max(layout.width * space, geo.size.width), height: geo.size.height)
                 .offset(x: -scroll * space)
-                .animation(playheadBeat == nil ? .easeInOut(duration: 0.35) : nil, value: scroll)
-
-                if playheadBeat != nil {
-                    // The hit line: notes should sound as they cross it.
-                    RoundedRectangle(cornerRadius: space * 0.15)
-                        .fill(Color.blue.opacity(0.55))
-                        .frame(width: lineWidth, height: geo.size.height * 0.92)
-                        .offset(x: CGFloat(hitX) * space - lineWidth / 2, y: geo.size.height * 0.04)
-                        .allowsHitTesting(false)
+                .animation(playheadBeat == nil ? .smooth(duration: 0.45) : nil, value: scroll)
+                // Music fades in from the right edge and out under the clefs,
+                // instead of sliding behind an opaque box.
+                .mask(alignment: .leading) {
+                    // Sized to the visible area: the canvas itself is as
+                    // wide as the whole lesson.
+                    HStack(spacing: 0) {
+                        Color.clear.frame(width: layout.headerWidth * space)
+                        LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: space * 2)
+                        Color.black
+                        LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: space * 2.5)
+                    }
+                    .frame(width: geo.size.width)
                 }
+                .allowsHitTesting(false)
 
-                Canvas { context, size in
-                    let g = Geometry(space: space, above: layout.spaceAbove)
-                    context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(uiColor: .systemBackground)))
-                    g.drawStaffLines(in: &context, from: 0, to: size.width)
-                    drawHeader(g, in: &context)
+                Canvas { context, _ in
+                    drawHeader(Geometry(space: space, above: layout.spaceAbove), in: &context)
                 }
                 .frame(width: layout.headerWidth * space, height: geo.size.height)
             }

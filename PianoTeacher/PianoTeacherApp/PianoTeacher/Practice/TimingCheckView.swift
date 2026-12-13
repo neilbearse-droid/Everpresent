@@ -23,7 +23,7 @@ struct TimingCheckView: View {
     var body: some View {
         VStack(spacing: 28) {
             MicStatusBanner()
-            Text("Timing Check").font(.system(size: 44, weight: .heavy, design: .rounded))
+            Text("Timing Check").font(.display(48))
             Text("Play middle C on every beat, in time with the big dot. Four beats to get ready, then eight to play.")
                 .font(.title3)
                 .multilineTextAlignment(.center)
@@ -45,7 +45,7 @@ struct TimingCheckView: View {
             switch phase {
             case .idle:
                 Button("Start", systemImage: "play.fill") { begin() }
-                    .buttonStyle(.borderedProminent).controlSize(.large).font(.title2.bold())
+                    .glassButton(prominent: true, tint: .teal).controlSize(.extraLarge).font(.title2.bold())
                     .disabled(ear.status != .running)
                 Text("Saved timing: \(Int((latency * 1000).rounded())) ms").foregroundStyle(.secondary)
             case .running:
@@ -59,11 +59,12 @@ struct TimingCheckView: View {
                         .font(.title3).foregroundStyle(.orange).multilineTextAlignment(.center)
                 }
                 Button("Again", systemImage: "arrow.counterclockwise") { begin() }
-                    .buttonStyle(.bordered).controlSize(.large)
+                    .glassButton().controlSize(.extraLarge)
             }
             Spacer()
         }
         .padding(40)
+        .screenBackground(.teal)
         .navigationTitle("Timing Check")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { ear.acquire(); ear.expect([]) }

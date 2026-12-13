@@ -59,6 +59,9 @@ final class PlayerState {
     var currentID: UUID? {
         didSet { UserDefaults.standard.set(currentID?.uuidString, forKey: "currentProfileID") }
     }
+    /// The current player's colour; every screen's background is tinted with it.
+    var tint: Color = .blue
+    var name: String?
 
     init() {
         currentID = UserDefaults.standard.string(forKey: "currentProfileID").flatMap(UUID.init(uuidString:))

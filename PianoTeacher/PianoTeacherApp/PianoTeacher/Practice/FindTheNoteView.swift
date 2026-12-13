@@ -37,6 +37,7 @@ struct FindTheNoteView: View {
     }
 
     @Environment(EarSession.self) private var ear
+    @Environment(PlayerState.self) private var player
     @AppStorage("findTheNote.pool") private var pool: Pool = .middleC
     @AppStorage("showHelpers") private var showHelpers = true
     @State private var target = 60
@@ -55,24 +56,34 @@ struct FindTheNoteView: View {
                 .pickerStyle(.segmented)
                 Toggle("Helpers", isOn: $showHelpers).fixedSize()
             }
+            .padding(.horizontal, 16).padding(.vertical, 8)
+            .glassCapsule()
             MicStatusBanner()
 
             GrandStaffView(chords: [[StaffNote(midi: target, mark: mark, preferFlat: preferFlat,
                                                onTrebleStaff: pool == .bassOctave ? false : nil)]])
+                .scorePaper()
                 .frame(maxHeight: .infinity)
                 .animation(.easeOut(duration: 0.15), value: feedback)
 
-            Text(message)
-                .font(.system(size: 34, weight: .bold, design: .rounded))
-                .foregroundStyle(feedback == .correct ? .green : .primary)
-                .contentTransition(.opacity)
+            FeedbackPill(text: message,
+                         tint: feedback == .correct ? .green : (wrongKeys.isEmpty ? nil : .orange),
+                         symbol: feedback == .correct ? "checkmark.circle.fill" : "music.note")
 
-            HStack(spacing: 40) {
-                Label("\(found) found", systemImage: "checkmark.circle")
-                Label("streak \(streak)", systemImage: "flame")
+            GlassGroup(spacing: 12) {
+                HStack(spacing: 12) {
+                    Label("\(found) found", systemImage: "checkmark.circle.fill")
+                        .foregroundStyle(.green)
+                        .padding(.horizontal, 18).padding(.vertical, 10).glassCapsule()
+                    Label("streak \(streak)", systemImage: "flame.fill")
+                        .foregroundStyle(streak > 0 ? .orange : .secondary)
+                        .symbolEffect(.bounce, value: streak)
+                        .padding(.horizontal, 18).padding(.vertical, 10).glassCapsule()
+                }
+                .font(.title3.bold())
+                .contentTransition(.numericText())
+                .animation(.snappy, value: found)
             }
-            .font(.title3)
-            .foregroundStyle(.secondary)
 
             if showHelpers {
                 PianoKeyboardView(range: pool.keyboardRange,
@@ -80,10 +91,12 @@ struct FindTheNoteView: View {
                                   correct: feedback == .correct ? [target] : [],
                                   wrong: wrongKeys,
                                   showNames: true)
-                    .frame(height: 140)
+                    .frame(height: 130)
+                    .keyboardTray()
             }
         }
         .padding(24)
+        .screenBackground(player.tint)
         .navigationTitle("Find the Note")
         .onAppear {
             isVisible = true

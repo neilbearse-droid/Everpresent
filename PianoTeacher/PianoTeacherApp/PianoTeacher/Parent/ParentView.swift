@@ -28,7 +28,8 @@ struct ParentView: View {
                               edit: { editing = .edit(p) })
                 }
 
-                GroupBox("Settings") {
+                VStack(alignment: .leading, spacing: 14) {
+                    Text("Settings").font(.display(28, weight: .bold))
                     VStack(alignment: .leading, spacing: 14) {
                         Toggle("Unlock all lessons", isOn: $unlockAll)
                         Toggle("Show note names and keyboard (helpers)", isOn: $showHelpers)
@@ -39,9 +40,12 @@ struct ParentView: View {
                     .padding(.top, 6)
                 }
                 .font(.title3)
+                .padding(26)
+                .glassPanel(cornerRadius: 32)
             }
             .padding(28)
         }
+        .screenBackground(.indigo)
         .navigationTitle("Grown-ups")
         .sheet(item: $editing) { target in ProfileEditor(target: target) }
     }
@@ -63,7 +67,14 @@ private struct KidReport: View {
         let playBest = LessonProgress.byLesson(results.filter(\.isPlay))
         let finished = lessons.filter { (learnBest[$0.id]?.bestStars ?? 0) > 0 }.count
 
-        GroupBox {
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Circle().fill(profile.color.gradient).frame(width: 34, height: 34)
+                    .overlay(Text(String(profile.name.prefix(1))).font(.headline).foregroundStyle(.white))
+                Text(profile.name).font(.display(32))
+                Spacer()
+                Button("Edit", systemImage: "pencil", action: edit).glassButton()
+            }
             VStack(alignment: .leading, spacing: 18) {
                 HStack(spacing: 30) {
                     stat("\(PracticeStats.streak(byDay))", "days in a row")
@@ -76,6 +87,7 @@ private struct KidReport: View {
                 Chart(days, id: \.day) { d in
                     BarMark(x: .value("Day", d.day, unit: .day), y: .value("Minutes", d.minutes))
                         .foregroundStyle(profile.color.gradient)
+                        .clipShape(RoundedRectangle(cornerRadius: 4))
                 }
                 .chartYAxisLabel("Minutes")
                 .frame(height: 180)
@@ -86,20 +98,14 @@ private struct KidReport: View {
                         .font(.headline).foregroundStyle(.secondary)
                 }
             }
-            .padding(.top, 8)
-        } label: {
-            HStack {
-                Circle().fill(profile.color).frame(width: 18, height: 18)
-                Text(profile.name).font(.title.bold())
-                Spacer()
-                Button("Edit", systemImage: "pencil", action: edit)
-            }
         }
+        .padding(26)
+        .glassPanel(cornerRadius: 34, tint: profile.color.opacity(0.18))
     }
 
     private func stat(_ value: String, _ label: String) -> some View {
         VStack(alignment: .leading) {
-            Text(value).font(.system(size: 30, weight: .heavy, design: .rounded)).foregroundStyle(profile.color)
+            Text(value).font(.display(32)).foregroundStyle(profile.color.gradient)
             Text(label).font(.subheadline).foregroundStyle(.secondary)
         }
     }

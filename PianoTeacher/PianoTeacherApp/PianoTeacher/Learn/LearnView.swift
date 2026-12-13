@@ -36,19 +36,17 @@ struct LearnView: View {
     }
 
     var body: some View {
-        VStack(spacing: 12) {
+        VStack(spacing: 16) {
             header
             MicStatusBanner()
 
             ScoreView(layout: layout, states: eventStates, focusEvent: session.currentStep?.eventIndexes.first)
+                .scorePaper()
                 .frame(maxHeight: .infinity)
 
-            Text(message)
-                .font(.system(size: 32, weight: .bold, design: .rounded))
-                .foregroundStyle(heardWrong.isEmpty ? Color.primary : Color.orange)
-                .contentTransition(.opacity)
-                .animation(.easeOut(duration: 0.15), value: message)
-                .frame(height: 44)
+            FeedbackPill(text: message,
+                         tint: session.isFinished ? .green : (heardWrong.isEmpty ? nil : .orange),
+                         symbol: session.isFinished ? "checkmark.seal.fill" : (heardWrong.isEmpty ? "music.note" : "ear"))
 
             if showHelpers {
                 PianoKeyboardView(range: keyboardRange,
@@ -56,11 +54,15 @@ struct LearnView: View {
                                   correct: [],
                                   wrong: heardWrong,
                                   showNames: true)
-                    .frame(height: 130)
+                    .frame(height: 124)
+                    .keyboardTray()
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
+        .animation(.smooth, value: showHelpers)
         .padding(.horizontal, 24)
         .padding(.bottom, 16)
+        .screenBackground(player.tint)
         .navigationTitle(lesson.title)
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -96,15 +98,10 @@ struct LearnView: View {
     // MARK: - Pieces
 
     private var header: some View {
-        HStack(spacing: 16) {
-            ProgressView(value: Double(session.isFinished ? session.steps.count : session.current),
-                         total: Double(max(1, session.steps.count)))
-                .tint(.green)
-            Text("\(min(session.current + (session.isFinished ? 0 : 1), session.steps.count)) / \(session.steps.count)")
-                .font(.headline.monospacedDigit())
-                .foregroundStyle(.secondary)
-        }
-        .padding(.top, 8)
+        GlassProgress(value: Double(session.isFinished ? session.steps.count : session.current) / Double(max(1, session.steps.count)),
+                      tint: player.tint,
+                      trailing: "\(min(session.current + (session.isFinished ? 0 : 1), session.steps.count)) / \(session.steps.count)")
+            .padding(.top, 8)
     }
 
     private var eventStates: [Int: EventState] {
@@ -205,31 +202,31 @@ private struct FinishOverlay: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.25).ignoresSafeArea()
+            Color.black.opacity(0.18).ignoresSafeArea()
             VStack(spacing: 22) {
                 Text(stars == 3 ? "Perfect!" : (stars == 2 ? "Great playing!" : "Lesson complete!"))
-                    .font(.system(size: 44, weight: .heavy, design: .rounded))
-                StarsView(count: stars, size: 54)
+                    .font(.display(48))
+                StarsView(count: stars, size: 58, animated: true)
                 Text("\(Int((accuracy * 100).rounded()))% right first time")
                     .font(.title2)
                     .foregroundStyle(.secondary)
                 HStack(spacing: 16) {
                     Button("Play again", systemImage: "arrow.counterclockwise", action: playAgain)
-                        .buttonStyle(.bordered)
+                        .glassButton()
                     if hasNext {
                         Button("Next lesson", systemImage: "arrow.right", action: next)
-                            .buttonStyle(.borderedProminent)
+                            .glassButton(prominent: true, tint: .green)
                     } else {
                         Button("Done", systemImage: "checkmark", action: done)
-                            .buttonStyle(.borderedProminent)
+                            .glassButton(prominent: true, tint: .green)
                     }
                 }
-                .controlSize(.large)
+                .controlSize(.extraLarge)
                 .font(.title3.bold())
             }
-            .padding(40)
-            .background(RoundedRectangle(cornerRadius: 32).fill(Color(uiColor: .systemBackground)))
-            .shadow(radius: 20)
+            .padding(48)
+            .glassPanel(cornerRadius: 44)
+            ConfettiBurst(trigger: stars == 3 ? 1 : 0)
         }
     }
 }

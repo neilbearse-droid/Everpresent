@@ -29,12 +29,13 @@ struct LessonListView: View {
         let progress = LessonProgress.byLesson(mine.filter { mode == .play ? $0.isPlay : !$0.isPlay })
         ScrollView {
             VStack(spacing: 18) {
-                HStack(spacing: 24) {
+                HStack(spacing: 18) {
                     Picker("Mode", selection: $mode) {
                         ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
                     }
                     .pickerStyle(.segmented)
                     .frame(maxWidth: 260)
+                    .padding(8).glassCapsule()
                     if mode == .play {
                         Picker("Speed", selection: $tempo) {
                             Text("Slow 50%").tag(50)
@@ -43,6 +44,8 @@ struct LessonListView: View {
                         }
                         .pickerStyle(.segmented)
                         .frame(maxWidth: 420)
+                        .padding(8).glassCapsule()
+                        .transition(.move(edge: .leading).combined(with: .opacity))
                     }
                     Spacer()
                 }
@@ -51,7 +54,7 @@ struct LessonListView: View {
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
 
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 20)], spacing: 20) {
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 22)], spacing: 22) {
                     ForEach(Array(lessons.enumerated()), id: \.element.id) { index, lesson in
                         let unlocked = unlockAll || index == 0 || (any[lessons[index - 1].id]?.bestStars ?? 0) > 0
                         LessonCard(number: index + 1, lesson: lesson, progress: progress[lesson.id], unlocked: unlocked) {
@@ -61,7 +64,9 @@ struct LessonListView: View {
                 }
             }
             .padding(24)
+            .animation(.smooth, value: mode)
         }
+        .screenBackground(player.tint)
         .navigationTitle("Lessons")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
@@ -88,14 +93,24 @@ private struct LessonCard: View {
     let unlocked: Bool
     let action: () -> Void
 
+    private var handColour: Color {
+        switch lesson.hands {
+        case .left: .purple
+        case .right: .blue
+        case .both: .teal
+        }
+    }
+
     var body: some View {
         Button(action: action) {
             VStack(alignment: .leading, spacing: 10) {
                 HStack {
                     Text("\(number)")
-                        .font(.system(size: 22, weight: .heavy, design: .rounded))
-                        .frame(width: 40, height: 40)
-                        .background(Circle().fill(unlocked ? Color.accentColor.opacity(0.15) : Color.gray.opacity(0.15)))
+                        .font(.display(22))
+                        .foregroundStyle(.white)
+                        .frame(width: 44, height: 44)
+                        .background(Circle().fill(unlocked ? handColour.gradient : Color.gray.gradient))
+                        .shadow(color: unlocked ? handColour.opacity(0.45) : .clear, radius: 8, y: 3)
                     Spacer()
                     if unlocked {
                         StarsView(count: progress?.bestStars ?? 0, size: 22)
@@ -103,7 +118,7 @@ private struct LessonCard: View {
                         Image(systemName: "lock.fill").font(.title2).foregroundStyle(.secondary)
                     }
                 }
-                Text(lesson.title).font(.title2.bold())
+                Text(lesson.title).font(.display(24, weight: .bold))
                 Text(lesson.summary).font(.headline).foregroundStyle(.secondary).lineLimit(2, reservesSpace: true)
                 HStack(spacing: 14) {
                     Label(lesson.hands == .left ? "Left hand" : (lesson.hands == .both ? "Both hands" : "Right hand"),
@@ -115,12 +130,12 @@ private struct LessonCard: View {
                 .font(.subheadline)
                 .foregroundStyle(.secondary)
             }
-            .padding(20)
+            .padding(22)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(RoundedRectangle(cornerRadius: 22).fill(Color(uiColor: .secondarySystemBackground)))
-            .opacity(unlocked ? 1 : 0.5)
+            .glassPanel(cornerRadius: 30, tint: unlocked && (progress?.bestStars ?? 0) == 3 ? .yellow.opacity(0.25) : nil, interactive: unlocked)
+            .opacity(unlocked ? 1 : 0.55)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressScale())
         .disabled(!unlocked)
     }
 }
@@ -129,15 +144,29 @@ private struct LessonCard: View {
 struct StarsView: View {
     let count: Int
     var size: CGFloat = 28
+    /// Pop the earned stars in one after another (finish screens).
+    var animated = false
+    @State private var shown = 0
 
     var body: some View {
         HStack(spacing: size * 0.15) {
             ForEach(0..<3, id: \.self) { i in
-                Image(systemName: i < count ? "star.fill" : "star")
-                    .foregroundStyle(i < count ? Color.yellow : Color.gray.opacity(0.5))
+                let lit = i < (animated ? shown : count)
+                Image(systemName: lit ? "star.fill" : "star")
+                    .foregroundStyle(lit ? AnyShapeStyle(LinearGradient(colors: [.yellow, .orange], startPoint: .top, endPoint: .bottom)) : AnyShapeStyle(Color.gray.opacity(0.45)))
+                    .shadow(color: lit ? .orange.opacity(0.5) : .clear, radius: size * 0.2)
+                    .scaleEffect(animated && lit ? 1 : (animated ? 0.8 : 1))
+                    .symbolEffect(.bounce, value: lit)
             }
         }
         .font(.system(size: size))
         .accessibilityLabel("\(count) of 3 stars")
+        .task {
+            guard animated else { return }
+            for i in 1...max(1, count) where i <= count {
+                try? await Task.sleep(for: .milliseconds(350))
+                withAnimation(.spring(duration: 0.4, bounce: 0.5)) { shown = i }
+            }
+        }
     }
 }

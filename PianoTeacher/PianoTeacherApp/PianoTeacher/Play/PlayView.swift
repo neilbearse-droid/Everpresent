@@ -48,29 +48,34 @@ struct PlayView: View {
             TimelineView(.animation(paused: songStart == nil || showFinish)) { context in
                 let t = songTime(at: context.date)
                 let beat = session.beat(at: t)
-                VStack(spacing: 10) {
+                VStack(spacing: 14) {
                     ScoreView(layout: layout, states: eventStates, playheadBeat: beat)
+                        .scorePaper()
                         .frame(maxHeight: .infinity)
                     MetronomeView(beat: beat, beatsPerBar: Int(lesson.beatsPerBar), running: songStart != nil)
                         .frame(height: 44)
                 }
             }
 
-            Text(feedback.text)
-                .font(.system(size: 30, weight: .heavy, design: .rounded))
-                .foregroundStyle(feedback.colour)
-                .id(feedback.serial)
-                .transition(.scale(scale: 1.3).combined(with: .opacity))
-                .animation(.spring(duration: 0.25), value: feedback.serial)
-                .frame(height: 40)
+            ZStack {
+                if !feedback.text.isEmpty {
+                    FeedbackPill(text: feedback.text, tint: feedback.colour == .primary ? nil : feedback.colour)
+                        .id(feedback.serial)
+                        .transition(.scale(scale: 1.25).combined(with: .opacity))
+                }
+            }
+            .animation(.spring(duration: 0.3, bounce: 0.4), value: feedback.serial)
+            .frame(height: 64)
 
             if showHelpers {
                 PianoKeyboardView(range: keyboardRange, expected: session.expected, correct: [], wrong: heardWrong, showNames: true)
-                    .frame(height: 120)
+                    .frame(height: 112)
+                    .keyboardTray()
             }
         }
         .padding(.horizontal, 24)
         .padding(.bottom, 16)
+        .screenBackground(player.tint)
         .navigationTitle("\(lesson.title) · \(tempoPercent)%")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -83,11 +88,13 @@ struct PlayView: View {
             if songStart == nil && !showFinish {
                 Button { start() } label: {
                     Label("Start", systemImage: "play.fill")
-                        .font(.system(size: 34, weight: .heavy, design: .rounded))
-                        .padding(.horizontal, 36).padding(.vertical, 18)
+                        .font(.display(36))
+                        .padding(.horizontal, 30).padding(.vertical, 12)
                 }
-                .buttonStyle(.borderedProminent)
+                .glassButton(prominent: true, tint: player.tint)
+                .controlSize(.extraLarge)
                 .disabled(ear.status != .running)
+                .transition(.scale.combined(with: .opacity))
             }
             if showFinish {
                 PlayFinishOverlay(session: session, tempoPercent: tempoPercent, playAgain: restart, done: { dismiss() })
@@ -117,14 +124,27 @@ struct PlayView: View {
     // MARK: - Pieces
 
     private var header: some View {
-        HStack(spacing: 18) {
-            ProgressView(value: Double(session.next), total: Double(max(1, session.steps.count))).tint(.green)
-            Label("\(session.count(.onTime))", systemImage: "checkmark.circle.fill").foregroundStyle(.green)
-            Label("\(session.count(.early) + session.count(.late))", systemImage: "clock.fill").foregroundStyle(.yellow)
-            Label("\(session.count(.missed))", systemImage: "xmark.circle.fill").foregroundStyle(.red.opacity(0.7))
+        HStack(spacing: 14) {
+            GlassProgress(value: Double(session.next) / Double(max(1, session.steps.count)), tint: player.tint)
+            GlassGroup(spacing: 10) {
+                HStack(spacing: 10) {
+                    counter(session.count(.onTime), "checkmark.circle.fill", .green)
+                    counter(session.count(.early) + session.count(.late), "clock.fill", .yellow)
+                    counter(session.count(.missed), "xmark.circle.fill", .red)
+                }
+            }
         }
-        .font(.headline.monospacedDigit())
         .padding(.top, 8)
+    }
+
+    private func counter(_ n: Int, _ symbol: String, _ colour: Color) -> some View {
+        Label("\(n)", systemImage: symbol)
+            .font(.headline.monospacedDigit())
+            .foregroundStyle(colour)
+            .contentTransition(.numericText())
+            .animation(.snappy, value: n)
+            .padding(.horizontal, 16).padding(.vertical, 12)
+            .glassCapsule()
     }
 
     private var eventStates: [Int: EventState] {
@@ -258,17 +278,23 @@ struct MetronomeView: View {
         HStack(spacing: 18) {
             if running && beat < 0 {
                 Text("\(inBar + 1)")
-                    .font(.system(size: 36, weight: .heavy, design: .rounded))
+                    .font(.display(34))
                     .foregroundStyle(.blue)
+                    .contentTransition(.numericText(countsDown: false))
                     .frame(width: 44)
             }
             ForEach(0..<beatsPerBar, id: \.self) { i in
+                let on = i == inBar && running
                 Circle()
-                    .fill(i == inBar && running ? Color.blue.opacity(0.35 + 0.65 * pulse) : Color.gray.opacity(0.25))
-                    .frame(width: i == 0 ? 26 : 20, height: i == 0 ? 26 : 20)
-                    .scaleEffect(i == inBar && running ? 1 + 0.35 * pulse : 1)
+                    .fill(on ? AnyShapeStyle(LinearGradient(colors: [.cyan, .blue], startPoint: .top, endPoint: .bottom).opacity(0.35 + 0.65 * pulse))
+                             : AnyShapeStyle(Color.primary.opacity(0.10)))
+                    .frame(width: i == 0 ? 24 : 18, height: i == 0 ? 24 : 18)
+                    .shadow(color: on ? .blue.opacity(0.7 * pulse) : .clear, radius: 10)
+                    .scaleEffect(on ? 1 + 0.4 * pulse : 1)
             }
         }
+        .padding(.horizontal, 22).padding(.vertical, 10)
+        .glassCapsule()
         .accessibilityHidden(true)
     }
 }
@@ -281,31 +307,34 @@ private struct PlayFinishOverlay: View {
 
     var body: some View {
         ZStack {
-            Color.black.opacity(0.25).ignoresSafeArea()
-            VStack(spacing: 20) {
-                Text(title).font(.system(size: 44, weight: .heavy, design: .rounded))
-                StarsView(count: session.stars, size: 54)
+            Color.black.opacity(0.18).ignoresSafeArea()
+            VStack(spacing: 22) {
+                Text(title).font(.display(48))
+                StarsView(count: session.stars, size: 58, animated: true)
                 Text("Score \(Int((session.score * 100).rounded()))% at \(tempoPercent)% speed")
                     .font(.title2).foregroundStyle(.secondary)
-                HStack(spacing: 28) {
-                    stat("On time", session.count(.onTime), .green)
-                    stat("Early", session.count(.early), .yellow)
-                    stat("Late", session.count(.late), .yellow)
-                    stat("Missed", session.count(.missed), .red)
+                GlassGroup(spacing: 14) {
+                    HStack(spacing: 14) {
+                        stat("On time", session.count(.onTime), .green)
+                        stat("Early", session.count(.early), .yellow)
+                        stat("Late", session.count(.late), .orange)
+                        stat("Missed", session.count(.missed), .red)
+                    }
                 }
                 if session.stars < 3 && tempoPercent > 50 {
-                    Text("Tip: try it slower first, then speed up.").font(.headline).foregroundStyle(.secondary)
+                    Label("Try it slower first, then speed up.", systemImage: "tortoise.fill")
+                        .font(.headline).foregroundStyle(.secondary)
                 }
                 HStack(spacing: 16) {
-                    Button("Play again", systemImage: "arrow.counterclockwise", action: playAgain).buttonStyle(.bordered)
-                    Button("Done", systemImage: "checkmark", action: done).buttonStyle(.borderedProminent)
+                    Button("Play again", systemImage: "arrow.counterclockwise", action: playAgain).glassButton()
+                    Button("Done", systemImage: "checkmark", action: done).glassButton(prominent: true, tint: .green)
                 }
-                .controlSize(.large)
+                .controlSize(.extraLarge)
                 .font(.title3.bold())
             }
-            .padding(40)
-            .background(RoundedRectangle(cornerRadius: 32).fill(Color(uiColor: .systemBackground)))
-            .shadow(radius: 20)
+            .padding(48)
+            .glassPanel(cornerRadius: 44)
+            ConfettiBurst(trigger: session.stars == 3 ? 1 : 0)
         }
     }
 
@@ -319,9 +348,11 @@ private struct PlayFinishOverlay: View {
     }
 
     private func stat(_ label: String, _ value: Int, _ colour: Color) -> some View {
-        VStack {
-            Text("\(value)").font(.system(size: 34, weight: .heavy, design: .rounded)).foregroundStyle(colour)
+        VStack(spacing: 2) {
+            Text("\(value)").font(.display(34)).foregroundStyle(colour)
             Text(label).font(.headline).foregroundStyle(.secondary)
         }
+        .frame(width: 96).padding(.vertical, 12)
+        .glassPanel(cornerRadius: 22, tint: colour.opacity(0.25))
     }
 }
