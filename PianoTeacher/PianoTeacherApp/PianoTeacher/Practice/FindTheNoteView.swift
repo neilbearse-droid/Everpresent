@@ -95,6 +95,7 @@ struct FindTheNoteView: View {
             ear.expect([])
             ear.release()
         }
+        .countsAsPractice("findTheNote")
         .onChange(of: pool) { nextNote() }
         .onChange(of: ear.verdictSerial) { handle(ear.lastVerdict) }
     }

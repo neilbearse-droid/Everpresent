@@ -2,30 +2,67 @@ import PianoLessons
 import SwiftData
 import SwiftUI
 
-/// The lesson path: cards in curriculum order. A lesson unlocks when the one
-/// before it has been finished (any stars). A parent can unlock everything
-/// from the toolbar menu.
+/// The lesson path: cards in curriculum order, for the current player. A
+/// lesson unlocks when the one before it has any stars (Learn or Play). A
+/// parent can unlock everything from the toolbar menu or the Grown-ups screen.
+///
+/// The switch at the top picks the mode: Learn waits for each note; Play
+/// scrolls in time at 50, 75 or 100% speed.
 struct LessonListView: View {
+    enum Mode: String, CaseIterable, Identifiable {
+        case learn = "Learn", play = "Play"
+        var id: String { rawValue }
+    }
+
     @Binding var path: [Route]
+    @Environment(PlayerState.self) private var player
     @Query private var results: [LessonResult]
     @AppStorage("unlockAllLessons") private var unlockAll = false
+    @AppStorage("lessonMode") private var mode: Mode = .learn
+    @AppStorage("playTempo") private var tempo = 75
 
     private let lessons = LessonLibrary.all
 
     var body: some View {
-        let progress = LessonProgress.byLesson(results)
+        let mine = results.filter { player.owns($0.profileID) }
+        let any = LessonProgress.byLesson(mine)
+        let progress = LessonProgress.byLesson(mine.filter { mode == .play ? $0.isPlay : !$0.isPlay })
         ScrollView {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 20)], spacing: 20) {
-                ForEach(Array(lessons.enumerated()), id: \.element.id) { index, lesson in
-                    let unlocked = unlockAll || index == 0 || (progress[lessons[index - 1].id]?.bestStars ?? 0) > 0
-                    LessonCard(number: index + 1, lesson: lesson, progress: progress[lesson.id], unlocked: unlocked) {
-                        path.append(.learn(lesson.id))
+            VStack(spacing: 18) {
+                HStack(spacing: 24) {
+                    Picker("Mode", selection: $mode) {
+                        ForEach(Mode.allCases) { Text($0.rawValue).tag($0) }
+                    }
+                    .pickerStyle(.segmented)
+                    .frame(maxWidth: 260)
+                    if mode == .play {
+                        Picker("Speed", selection: $tempo) {
+                            Text("Slow 50%").tag(50)
+                            Text("Medium 75%").tag(75)
+                            Text("Full 100%").tag(100)
+                        }
+                        .pickerStyle(.segmented)
+                        .frame(maxWidth: 420)
+                    }
+                    Spacer()
+                }
+                Text(mode == .learn ? "The music waits for you at every note." : "The notes scroll to the line. Play each one as it gets there!")
+                    .font(.headline)
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 20)], spacing: 20) {
+                    ForEach(Array(lessons.enumerated()), id: \.element.id) { index, lesson in
+                        let unlocked = unlockAll || index == 0 || (any[lessons[index - 1].id]?.bestStars ?? 0) > 0
+                        LessonCard(number: index + 1, lesson: lesson, progress: progress[lesson.id], unlocked: unlocked) {
+                            path.append(mode == .learn ? .learn(lesson.id) : .play(lesson.id, tempo))
+                        }
                     }
                 }
             }
             .padding(24)
         }
-        .navigationTitle("Learn")
+        .navigationTitle("Lessons")
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {

@@ -13,6 +13,7 @@ struct LearnView: View {
     @Environment(EarSession.self) private var ear
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
+    @Environment(PlayerState.self) private var player
     @AppStorage("showHelpers") private var showHelpers = true
 
     @State private var session: WaitModeSession
@@ -89,6 +90,7 @@ struct LearnView: View {
             ear.release()
         }
         .onChange(of: ear.verdictSerial) { handle(ear.lastVerdict) }
+        .countsAsPractice("learn")
     }
 
     // MARK: - Pieces
@@ -187,7 +189,8 @@ struct LearnView: View {
         let end = session.finishedAt ?? Date()
         modelContext.insert(LessonResult(lessonID: lesson.id, playedAt: end, stars: session.stars,
                                          accuracy: session.accuracy, wrongAttempts: session.wrongAttempts,
-                                         seconds: end.timeIntervalSince(session.startedAt)))
+                                         seconds: end.timeIntervalSince(session.startedAt),
+                                         profileID: player.currentID))
         try? modelContext.save()
     }
 }
