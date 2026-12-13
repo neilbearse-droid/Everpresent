@@ -13,6 +13,10 @@ struct FixtureRecorderView: View {
         let instruction: String
         let label: FixtureLabel
         let seconds: Double
+
+        // FixtureLabel is not Hashable; the id is unique, so it is enough.
+        static func == (a: Prompt, b: Prompt) -> Bool { a.id == b.id }
+        func hash(into h: inout Hasher) { h.combine(id) }
     }
 
     @Environment(EarSession.self) private var ear

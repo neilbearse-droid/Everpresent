@@ -32,6 +32,6 @@ jobs:
             | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
           grep -q "BUILD SUCCEEDED" build.log
       - name: PianoEar tests (macOS)
-        if: always()
         working-directory: PianoTeacher/PianoEar
-        run: swift test 2>&1 | tail -15
+        timeout-minutes: 15
+        run: swift test -c release 2>&1 | tail -15
