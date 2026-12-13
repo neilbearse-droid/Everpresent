@@ -1,0 +1,241 @@
+{
+ "stages": [
+  {
+   "name": "First Steps",
+   "subtitle": "Never played before? Start here.",
+   "units": [
+    {
+     "title": "Meet the Keyboard",
+     "subtitle": "Low, high, and where C lives",
+     "color": "blue",
+     "lessons": [
+      "learn-keyboard",
+      "learn-music-alphabet",
+      "14-find-every-c",
+      "01-middle-c",
+      "02-c-d-e"
+     ]
+    },
+    {
+     "title": "Fingers and Beat",
+     "subtitle": "Finger numbers and a steady pulse",
+     "color": "purple",
+     "lessons": [
+      "learn-finger-numbers",
+      "learn-steady-beat",
+      "03-five-finger-walk",
+      "practice-beat-patterns",
+      "17-mary-had-a-little-lamb"
+     ]
+    },
+    {
+     "title": "Reading Music",
+     "subtitle": "The treble staff, steps and skips",
+     "color": "teal",
+     "lessons": [
+      "learn-treble-staff",
+      "learn-steps-skips",
+      "15-steps-and-skips",
+      "18-au-clair-de-la-lune",
+      "song-lightly-row"
+     ]
+    },
+    {
+     "title": "The Left Hand",
+     "subtitle": "The bass clef",
+     "color": "orange",
+     "lessons": [
+      "learn-bass-clef",
+      "05-left-hand-hello",
+      "16-left-hand-walk",
+      "20-middle-c-position"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Prep A",
+   "subtitle": "Rhythm, rests and both hands",
+   "units": [
+    {
+     "title": "Rhythm Grows",
+     "subtitle": "Eighth notes and rests",
+     "color": "pink",
+     "lessons": [
+      "learn-eighth-notes",
+      "learn-rests",
+      "practice-rhythm-mix",
+      "04-hot-cross-buns",
+      "19-frere-jacques",
+      "song-saints"
+     ]
+    },
+    {
+     "title": "Three Beats",
+     "subtitle": "3/4 time and the dotted half",
+     "color": "green",
+     "lessons": [
+      "learn-three-four",
+      "07-waltz-in-three",
+      "song-amazing-grace"
+     ]
+    },
+    {
+     "title": "Hands Together",
+     "subtitle": "Two hands, one piece",
+     "color": "blue",
+     "lessons": [
+      "learn-hands-together",
+      "08-take-turns",
+      "13-twinkle-together",
+      "song-yankee-doodle"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Prep B",
+   "subtitle": "Intervals, black keys and chords",
+   "units": [
+    {
+     "title": "Intervals",
+     "subtitle": "Measuring the distance between notes",
+     "color": "purple",
+     "lessons": [
+      "learn-intervals",
+      "09-thirds",
+      "24-fourths-and-fifths",
+      "25-left-hand-fifths",
+      "27-au-clair-together"
+     ]
+    },
+    {
+     "title": "Sharps and Flats",
+     "subtitle": "The black keys get names",
+     "color": "teal",
+     "lessons": [
+      "learn-sharps-flats",
+      "practice-black-keys",
+      "21-g-position",
+      "22-meet-f-sharp",
+      "23-meet-b-flat"
+     ]
+    },
+    {
+     "title": "First Chords",
+     "subtitle": "Three notes at once",
+     "color": "orange",
+     "lessons": [
+      "learn-chords",
+      "10-c-major-chord",
+      "11-left-hand-chords",
+      "26-right-hand-chords",
+      "28-jingle-bells"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Level 1",
+   "subtitle": "Keys, dotted rhythms, major and minor",
+   "units": [
+    {
+     "title": "Key Signatures",
+     "subtitle": "G major and F major",
+     "color": "pink",
+     "lessons": [
+      "learn-key-signatures",
+      "practice-g-major",
+      "29-minuet-in-g",
+      "30-minuet-together"
+     ]
+    },
+    {
+     "title": "Dotted Rhythms",
+     "subtitle": "Long, short",
+     "color": "green",
+     "lessons": [
+      "learn-dotted-quarter",
+      "practice-dotted",
+      "06-ode-to-joy",
+      "12-ode-to-joy-together"
+     ]
+    },
+    {
+     "title": "Major and Minor",
+     "subtitle": "Bright and dark",
+     "color": "purple",
+     "lessons": [
+      "learn-major-minor",
+      "practice-minor-five",
+      "song-happy-birthday",
+      "song-mountain-king"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Level 2",
+   "subtitle": "Scales, progressions and 6/8",
+   "units": [
+    {
+     "title": "Scales",
+     "subtitle": "Thumb under, finger over",
+     "color": "blue",
+     "lessons": [
+      "learn-scales",
+      "practice-c-scale",
+      "practice-g-scale",
+      "song-canon"
+     ]
+    },
+    {
+     "title": "Chord Progressions",
+     "subtitle": "I, IV, V and the pop loop",
+     "color": "orange",
+     "lessons": [
+      "learn-primary-chords",
+      "practice-chord-loop",
+      "song-four-chords"
+     ]
+    },
+    {
+     "title": "Six-Eight",
+     "subtitle": "Two big beats",
+     "color": "teal",
+     "lessons": [
+      "learn-six-eight",
+      "practice-six-eight",
+      "song-row-row"
+     ]
+    }
+   ]
+  },
+  {
+   "name": "Level 3",
+   "subtitle": "Arpeggios and minor keys",
+   "units": [
+    {
+     "title": "Arpeggios",
+     "subtitle": "Broken chords",
+     "color": "pink",
+     "lessons": [
+      "learn-arpeggios",
+      "practice-broken-chords",
+      "song-prelude-in-c"
+     ]
+    },
+    {
+     "title": "Minor Keys",
+     "subtitle": "A minor and G sharp",
+     "color": "purple",
+     "lessons": [
+      "learn-minor-keys",
+      "practice-a-minor-scale",
+      "song-fur-elise"
+     ]
+    }
+   ]
+  }
+ ]
+}

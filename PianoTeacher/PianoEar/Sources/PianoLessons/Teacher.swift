@@ -19,21 +19,49 @@ public struct CourseUnit: Sendable, Identifiable, Equatable {
     /// Colour name the app maps to a palette colour.
     public var colorName: String
     public var lessonIDs: [String]
+    /// The stage this unit belongs to, e.g. "First Steps" or "Level 1".
+    public var stage: String = ""
+}
+
+/// A stage of the course: a group of units at about one Royal Conservatory
+/// level (see docs/CURRICULUM.md).
+public struct CourseStage: Sendable, Identifiable, Equatable {
+    public var id: String { name }
+    public var name: String
+    public var subtitle: String
+    public var units: [CourseUnit]
 }
 
 public enum Course {
-    /// The path: every bundled lesson in order, five per unit.
-    public static let units: [CourseUnit] = makeUnits(LessonLibrary.all)
-
-    static let unitThemes: [(String, String, String)] = [
-        ("First Notes", "Middle C and the right hand", "blue"),
-        ("Songs and Thirds", "First tunes, first two-note sounds", "purple"),
-        ("Two Hands", "Chords and taking turns", "teal"),
-        ("Famous Tunes", "Songs everyone knows", "orange"),
-        ("New Places", "Moving around the keyboard", "pink"),
-        ("Big Finish", "Chords, Jingle Bells and Bach", "green"),
+    /// The stages, from Lessons/course.json.
+    public static let stages: [CourseStage] = loadStages() ?? [
+        CourseStage(name: "Lessons", subtitle: "", units: makeUnits(LessonLibrary.all)),
     ]
+    /// Every unit, in order.
+    public static let units: [CourseUnit] = stages.flatMap(\.units)
 
+    private struct File: Decodable {
+        struct Stage: Decodable { var name: String; var subtitle: String; var units: [Unit] }
+        struct Unit: Decodable { var title: String; var subtitle: String; var color: String; var lessons: [String] }
+        var stages: [Stage]
+    }
+
+    static func loadStages() -> [CourseStage]? {
+        guard let url = Bundle.module.url(forResource: "course", withExtension: "json", subdirectory: "Course"),
+              let data = try? Data(contentsOf: url),
+              let file = try? JSONDecoder().decode(File.self, from: data) else { return nil }
+        let known = Set(LessonLibrary.all.map(\.id))
+        var n = 0
+        return file.stages.map { s in
+            CourseStage(name: s.name, subtitle: s.subtitle, units: s.units.map { u in
+                n += 1
+                return CourseUnit(id: n, title: u.title, subtitle: u.subtitle, colorName: u.color,
+                                  lessonIDs: u.lessons.filter(known.contains), stage: s.name)
+            })
+        }
+    }
+
+    /// Fallback when there is no course file: five lessons per unit.
     public static func makeUnits(_ lessons: [Lesson], perUnit: Int = 5) -> [CourseUnit] {
         let sorted = lessons.sorted { $0.order < $1.order }
         var units: [CourseUnit] = []
@@ -41,12 +69,15 @@ public enum Course {
         while index < sorted.count {
             let chunk = sorted[index..<min(index + perUnit, sorted.count)]
             let n = units.count
-            let theme = n < unitThemes.count ? unitThemes[n] : ("Unit \(n + 1)", "More music", "blue")
-            units.append(CourseUnit(id: n + 1, title: theme.0, subtitle: theme.1,
-                                    colorName: theme.2, lessonIDs: chunk.map(\.id)))
+            units.append(CourseUnit(id: n + 1, title: "Unit \(n + 1)", subtitle: "", colorName: "blue",
+                                    lessonIDs: chunk.map(\.id)))
             index += perUnit
         }
         return units
+    }
+
+    public static func stage(of unit: CourseUnit) -> CourseStage? {
+        stages.first { $0.units.contains(unit) }
     }
 
     public static func unit(containing lessonID: String) -> CourseUnit? {
@@ -93,6 +124,11 @@ public struct Challenge: Sendable, Identifiable, Equatable {
         case spotPractice
         /// Play the whole piece from the music, no demo first.
         case readAndPlay
+        /// Pip explains one idea (learn lessons). Shown on the keys, the
+        /// staff or as a rhythm; "Hear it" plays it.
+        case explain
+        /// A multiple-choice question about an idea (no piano).
+        case quiz
     }
 
     public var id: Int
@@ -114,6 +150,10 @@ public struct Challenge: Sendable, Identifiable, Equatable {
     public var repeats: Int = 1
     /// What the teacher says to introduce it.
     public var prompt: String
+    /// `quiz`: the answers to choose from (`answer` is the right index).
+    public var options: [String] = []
+    /// `explain`: how to show the idea.
+    public var show: Concept.Show = .nothing
 
     public init(id: Int, kind: Kind, phrase: Lesson, choices: [Int], answer: Int?,
                 rhythm: [Double] = [], repeats: Int = 1, prompt: String) {
@@ -128,8 +168,8 @@ public struct Challenge: Sendable, Identifiable, Equatable {
         default: false
         }
     }
-    /// The kid answers on the piano (everything except `nameNote`).
-    public var listens: Bool { kind != .nameNote }
+    /// The kid answers on the piano (not for naming, quizzes or explaining).
+    public var listens: Bool { kind != .nameNote && kind != .quiz && kind != .explain }
     /// Judged note by note in wait mode (the others have their own rules).
     public var usesWaitMode: Bool { listens && kind != .rhythmEcho && kind != .improvise }
     /// The notation is hidden (learning by ear).
@@ -156,6 +196,180 @@ public enum Teacher {
     /// lesson always gives the same run (so it can be tested and tuned).
     /// `previous` is the lesson before it on the path, for the review warm-up.
     public static func challenges(for lesson: Lesson, previous: Lesson? = nil) -> [Challenge] {
+        let previous = previous ?? previousLesson(before: lesson)
+        switch lesson.lessonKind {
+        case .learn:
+            if let concept = Concepts.concept(lesson.concept) { return learn(lesson, concept: concept) }
+        case .practice:
+            return practice(lesson, concept: Concepts.concept(lesson.concept), previous: previous)
+        case .song:
+            break
+        }
+        return song(lesson, previous: previous)
+    }
+
+    /// The lesson before this one on the path (for review).
+    public static func previousLesson(before lesson: Lesson) -> Lesson? {
+        let ids = Course.units.flatMap(\.lessonIDs)
+        if let i = ids.firstIndex(of: lesson.id), i > 0 {
+            return LessonLibrary.all.first { $0.id == ids[i - 1] }
+        }
+        return LessonLibrary.all.first { $0.order == lesson.order - 1 }
+    }
+
+    /// Concepts taught before this lesson, oldest first (for spaced review).
+    static func earlierConcepts(than lesson: Lesson) -> [Concept] {
+        let ids = Course.units.flatMap(\.lessonIDs)
+        guard let i = ids.firstIndex(of: lesson.id) else { return [] }
+        let byID = Dictionary(LessonLibrary.all.map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var seen: [String] = []
+        for id in ids[..<i] {
+            if let l = byID[id], l.lessonKind == .learn, let c = l.concept, !seen.contains(c) { seen.append(c) }
+        }
+        return seen.compactMap { Concepts.concept($0) }
+    }
+
+    // MARK: Learn: explain, then check, one idea at a time
+
+    static func learn(_ lesson: Lesson, concept: Concept) -> [Challenge] {
+        var out: [Challenge] = []
+        func add(_ c: Challenge) { var c = c; c.id = out.count; out.append(c) }
+        for step in concept.steps {
+            switch step {
+            case .explain(let text, let show):
+                var c = Challenge(id: 0, kind: .explain, phrase: staffPhrase(lesson, show: show), choices: [],
+                                  answer: nil, prompt: text)
+                c.show = show
+                if case .keys(let keys) = show { c.choices = keys }
+                if case .rhythm(let beats, let key) = show { c.rhythm = beats; c.answer = key }
+                add(c)
+            case .find(let notes, let text):
+                add(Challenge(id: 0, kind: .findNote, phrase: single(lesson, notes: notes.sorted(), hand: notes.min()! < 60 ? .left : .right),
+                              choices: [], answer: nil, prompt: text))
+            case .name(let note, let choices, let text):
+                add(Challenge(id: 0, kind: .nameNote, phrase: single(lesson, notes: [note], hand: note < 60 ? .left : .right),
+                              choices: choices, answer: note, prompt: text))
+            case .ear(let choices, let answer, let text):
+                add(Challenge(id: 0, kind: .whichNote, phrase: single(lesson, notes: [answer], hand: answer < 60 ? .left : .right),
+                              choices: choices, answer: answer, prompt: text))
+            case .echo(let beats, let key, let text):
+                add(Challenge(id: 0, kind: .rhythmEcho, phrase: single(lesson, notes: [key], hand: key < 60 ? .left : .right),
+                              choices: [], answer: key, rhythm: beats, prompt: text))
+            case .quiz(let question, let options, let answer):
+                var c = Challenge(id: 0, kind: .quiz, phrase: lesson, choices: [], answer: answer, prompt: question)
+                c.options = options
+                add(c)
+            }
+        }
+        // Then use it in a little piece: hear it with the music, then read it.
+        let phrases = Self.phrases(of: lesson)
+        if phrases.count > 1, let a = phrases.first {
+            add(Challenge(id: 0, kind: .listenAndCopy, phrase: a, choices: [], answer: nil,
+                          prompt: "Now let's use it. Watch the music while I play."))
+        }
+        add(Challenge(id: 0, kind: .readAndPlay, phrase: lesson, choices: [], answer: nil,
+                      prompt: "Your turn: read it and play it."))
+        return out
+    }
+
+    /// The notes of an `explain` card as a small phrase for the staff.
+    static func staffPhrase(_ lesson: Lesson, show: Concept.Show) -> Lesson {
+        guard case .staff(let notes) = show, !notes.isEmpty else { return lesson }
+        var p = lesson
+        p.timeSignature = [4, 4]
+        let hand: Hand = notes.max()! < 60 ? .left : .right
+        var events = notes.enumerated().map { i, n in LessonEvent(beat: Double(i), duration: 1, notes: [n], hand: hand) }
+        while events.count % 4 != 0 { events.append(LessonEvent(beat: Double(events.count), duration: 1, notes: [], hand: hand)) }
+        p.events = events
+        p.hands = hand
+        return p
+    }
+
+    // MARK: Practice: varied, quick reps, plus review
+
+    static func practice(_ lesson: Lesson, concept: Concept?, previous: Lesson?) -> [Challenge] {
+        var rng = LessonRandom(seed: UInt64(lesson.order) &* 2_654_435_761 &+ 29)
+        var drills: [Challenge] = []
+        let singles = singleNotes(in: lesson)
+        let drill = concept?.drill ?? Concept.Drill()
+        let pool = drill.notes.isEmpty ? singles : drill.notes
+        func hand(_ n: Int) -> Hand { n < 60 ? .left : .right }
+
+        // Find notes on the piano (two different ones).
+        for n in pool.shuffled(using: &rng).prefix(2) {
+            drills.append(Challenge(id: 0, kind: .findNote, phrase: single(lesson, notes: [n], hand: hand(n)),
+                                    choices: [], answer: nil, prompt: "Quick! Find this one."))
+        }
+        // Name notes on the staff.
+        for n in pool.shuffled(using: &rng).prefix(2) {
+            drills.append(Challenge(id: 0, kind: .nameNote, phrase: single(lesson, notes: [n], hand: hand(n)),
+                                    choices: nameChoices(for: n, rng: &rng), answer: n, prompt: "Name it!"))
+        }
+        // Rhythm.
+        if let r = drill.rhythms.randomElement(using: &rng) ?? rhythm(of: lesson)?.0 {
+            let key = pool.first ?? 60
+            drills.append(Challenge(id: 0, kind: .rhythmEcho, phrase: single(lesson, notes: [key], hand: hand(key)),
+                                    choices: [], answer: key, rhythm: r, prompt: "Echo my rhythm on \(letter(key))."))
+        }
+        // Ear.
+        if let set = drill.earSets.randomElement(using: &rng), let answer = set.randomElement(using: &rng) {
+            drills.append(Challenge(id: 0, kind: .whichNote, phrase: single(lesson, notes: [answer], hand: hand(answer)),
+                                    choices: set, answer: answer, prompt: "Ears on! Which one did I play?"))
+        } else if let (choices, answer) = earChoices(from: singles, unit: 0, rng: &rng) {
+            drills.append(Challenge(id: 0, kind: .whichNote, phrase: single(lesson, notes: [answer], hand: hand(answer)),
+                                    choices: choices, answer: answer, prompt: "Ears on! Which one did I play?"))
+        }
+        // A question on this idea, and one on an older idea (spaced review).
+        if let q = drill.quizzes.randomElement(using: &rng) {
+            var c = Challenge(id: 0, kind: .quiz, phrase: lesson, choices: [], answer: q.2, prompt: q.0)
+            c.options = q.1
+            drills.append(c)
+        }
+        let older = earlierConcepts(than: lesson).filter { $0.id != concept?.id }
+        if let old = older.dropLast().randomElement(using: &rng) ?? older.last {
+            if let q = old.drill.quizzes.randomElement(using: &rng) {
+                var c = Challenge(id: 0, kind: .quiz, phrase: lesson, choices: [], answer: q.2,
+                                  prompt: "Remember \(old.title.lowercased())? \(q.0)")
+                c.options = q.1
+                drills.append(c)
+            } else if let n = old.drill.notes.randomElement(using: &rng) {
+                drills.append(Challenge(id: 0, kind: .nameNote, phrase: single(lesson, notes: [n], hand: hand(n)),
+                                        choices: nameChoices(for: n, rng: &rng), answer: n,
+                                        prompt: "From \(old.title.lowercased()): name this note."))
+            }
+        }
+        // Interleave: never the same kind twice in a row (the warm-up, a
+        // findNote, comes first). Try a few shuffles; keep the first that works.
+        func spacedOut(_ list: [Challenge]) -> Bool {
+            var last: Challenge.Kind = .findNote
+            for c in list { if c.kind == last { return false }; last = c.kind }
+            return true
+        }
+        for _ in 0..<200 {
+            drills.shuffle(using: &rng)
+            if spacedOut(drills) { break }
+        }
+
+        var out: [Challenge] = []
+        func add(_ c: Challenge) { var c = c; c.id = out.count; out.append(c) }
+        // Warm-up from the lesson before.
+        if let prev = previous, let n = singleNotes(in: prev).first(where: { !pool.contains($0) }) ?? singleNotes(in: prev).first {
+            add(Challenge(id: 0, kind: .findNote, phrase: single(lesson, notes: [n], hand: hand(n)),
+                          choices: [], answer: nil, prompt: "Warm-up from last time! Can you still find this one?"))
+        }
+        drills.forEach(add)
+        // Finish with the exercise: hear a bit by ear, then read it all.
+        if let a = phrases(of: lesson).first, phrases(of: lesson).count > 1 {
+            add(Challenge(id: 0, kind: .copyByEar, phrase: a, choices: [], answer: nil, prompt: "Ears only: copy me."))
+        }
+        add(Challenge(id: 0, kind: .readAndPlay, phrase: lesson, choices: [], answer: nil,
+                      prompt: "Last one: play the exercise from the music."))
+        return out
+    }
+
+    // MARK: Song: hear it, chunk it, read it, own it
+
+    static func song(_ lesson: Lesson, previous: Lesson?) -> [Challenge] {
         var rng = LessonRandom(seed: UInt64(lesson.order) &* 2_654_435_761 &+ 17)
         var out: [Challenge] = []
         func add(_ kind: Challenge.Kind, _ phrase: Lesson, choices: [Int] = [], answer: Int? = nil,
@@ -168,7 +382,6 @@ public enum Teacher {
         guard let first = steps.first else { return [] }
         let phrases = Self.phrases(of: lesson)
         let singles = singleNotes(in: lesson)
-        let previous = previous ?? LessonLibrary.all.first { $0.order == lesson.order - 1 }
 
         // 1. Review warm-up (spaced repetition): a note from the last lesson
         //    that this one does not lean on, else this lesson's first note.
@@ -407,6 +620,21 @@ public enum Teacher {
         return (choices, answer)
     }
 
+    /// What Pip plays for an explain card: the keys one after another, the
+    /// staff notes as a phrase, or the rhythm.
+    public static func demo(explaining c: Challenge, tempo: Double) -> [DemoNote] {
+        switch c.show {
+        case .keys(let keys):
+            return keys.enumerated().map { DemoNote(midi: $0.element, start: Double($0.offset) * 0.45, duration: 0.5, step: $0.offset) }
+        case .staff:
+            return demo(of: c.phrase)
+        case .rhythm(let beats, let key):
+            return demo(rhythm: beats, key: key, tempo: tempo)
+        case .nothing:
+            return []
+        }
+    }
+
     /// The rhythm demonstration: taps on one key.
     public static func demo(rhythm beats: [Double], key: Int, tempo: Double, tempoScale: Double = 0.85) -> [DemoNote] {
         let secondsPerBeat = 60 / (max(40, min(tempo, 100)) * tempoScale)
@@ -454,6 +682,8 @@ public enum XP {
     public static let perfectBonus = 5
     /// Beating a unit's boss song.
     public static let bossBonus = 25
+    /// Reading a new idea in a learn lesson.
+    public static let forExplain = 3
     /// The default daily goal.
     public static let dailyGoal = 50
 
@@ -518,6 +748,15 @@ public struct TeacherRun: Sendable {
     @discardableResult
     public mutating func complete() -> Int {
         guard !isFinished else { return 0 }
+        if challenges[index].kind == .explain {
+            // Reading an idea is worth a little; it doesn't touch the combo.
+            cleanChallenges += 1
+            xpEarned.append(XP.forExplain)
+            currentMistakes = 0
+            currentHelp = false
+            index += 1
+            return XP.forExplain
+        }
         var xp = XP.forChallenge(mistakes: currentMistakes, usedHelp: currentHelp)
         if currentMistakes == 0 && !currentHelp {
             cleanChallenges += 1

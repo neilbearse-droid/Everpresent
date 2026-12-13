@@ -1,6 +1,6 @@
 {
  "id": "22-meet-f-sharp",
- "order": 22,
+ "order": 41,
  "title": "Meet F Sharp",
  "summary": "The sharp at the start means every F is F sharp, the black key.",
  "tempo": 80,
@@ -143,5 +143,6 @@
     2
    ]
   }
- ]
+ ],
+ "kind": "song"
 }

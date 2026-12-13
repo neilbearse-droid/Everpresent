@@ -1,6 +1,6 @@
 {
  "id": "30-minuet-together",
- "order": 30,
+ "order": 51,
  "title": "Minuet in G, Hands Together",
  "summary": "The minuet with a left hand of long notes. Well done for getting here!",
  "tempo": 72,
@@ -455,5 +455,6 @@
     3
    ]
   }
- ]
+ ],
+ "kind": "song"
 }

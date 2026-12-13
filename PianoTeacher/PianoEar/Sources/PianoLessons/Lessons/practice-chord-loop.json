@@ -1,0 +1,169 @@
+{
+ "id": "practice-chord-loop",
+ "order": 65,
+ "title": "The Pop Chord Loop",
+ "summary": "C, G, A minor, F: the loop in a hundred songs.",
+ "tempo": 80,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "both",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 2,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 0.0,
+   "duration": 2,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    3,
+    5
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [
+    48
+   ],
+   "hand": "left",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 4.0,
+   "duration": 2,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 4.0,
+   "duration": 2,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    2,
+    5
+   ]
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 8.0,
+   "duration": 2,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 8.0,
+   "duration": 2,
+   "notes": [
+    60,
+    64,
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    2,
+    5
+   ]
+  },
+  {
+   "beat": 10.0,
+   "duration": 2,
+   "notes": [
+    57
+   ],
+   "hand": "left",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 10.0,
+   "duration": 2,
+   "notes": [],
+   "hand": "right"
+  },
+  {
+   "beat": 12.0,
+   "duration": 2,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 12.0,
+   "duration": 2,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    3,
+    5
+   ]
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [
+    53
+   ],
+   "hand": "left",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [],
+   "hand": "right"
+  }
+ ],
+ "kind": "practice",
+ "concept": "primary-chords"
+}

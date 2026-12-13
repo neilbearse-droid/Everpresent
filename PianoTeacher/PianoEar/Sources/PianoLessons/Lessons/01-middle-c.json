@@ -1,6 +1,6 @@
 {
  "id": "01-middle-c",
- "order": 1,
+ "order": 4,
  "title": "Hello, Middle C",
  "summary": "Find middle C and play it with your thumb.",
  "tempo": 80,
@@ -121,5 +121,6 @@
     1
    ]
   }
- ]
+ ],
+ "kind": "song"
 }

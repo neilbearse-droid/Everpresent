@@ -1,6 +1,6 @@
 {
  "id": "20-middle-c-position",
- "order": 20,
+ "order": 19,
  "title": "Middle C Position",
  "summary": "Both thumbs on middle C. The hands take turns.",
  "tempo": 80,
@@ -257,5 +257,6 @@
     1
    ]
   }
- ]
+ ],
+ "kind": "song"
 }

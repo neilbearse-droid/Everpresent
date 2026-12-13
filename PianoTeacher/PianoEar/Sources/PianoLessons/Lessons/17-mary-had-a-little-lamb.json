@@ -1,6 +1,6 @@
 {
  "id": "17-mary-had-a-little-lamb",
- "order": 17,
+ "order": 10,
  "title": "Mary Had a Little Lamb",
  "summary": "A traditional song with lots of repeated notes.",
  "tempo": 100,
@@ -297,5 +297,6 @@
     1
    ]
   }
- ]
+ ],
+ "kind": "song"
 }

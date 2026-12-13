@@ -28,7 +28,7 @@ let package = Package(
         .target(name: "PianoEar"),
         .target(name: "PianoSynth", dependencies: ["PianoEar"]),
         // Lesson format, bundled lessons, wait-mode logic and notation layout.
-        .target(name: "PianoLessons", dependencies: ["PianoEar"], resources: [.copy("Lessons")]),
+        .target(name: "PianoLessons", dependencies: ["PianoEar"], resources: [.copy("Lessons"), .copy("Course")]),
         .target(name: "EarScoring", dependencies: ["PianoEar", "PianoSynth"]),
         .executableTarget(name: "EarHarness", dependencies: ["EarScoring"]),
         .testTarget(

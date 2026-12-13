@@ -1,6 +1,6 @@
 {
  "id": "21-g-position",
- "order": 21,
+ "order": 40,
  "title": "G Position",
  "summary": "Move your right thumb up to the G above middle C.",
  "tempo": 80,
@@ -176,5 +176,7 @@
     1
    ]
   }
- ]
+ ],
+ "kind": "practice",
+ "concept": "sharps-flats"
 }

@@ -1,6 +1,6 @@
 {
  "id": "03-five-finger-walk",
- "order": 3,
+ "order": 8,
  "title": "Five-Finger Walk",
  "summary": "Climb up to G and back down to C.",
  "tempo": 80,
@@ -121,5 +121,7 @@
     1
    ]
   }
- ]
+ ],
+ "kind": "practice",
+ "concept": "finger-numbers"
 }

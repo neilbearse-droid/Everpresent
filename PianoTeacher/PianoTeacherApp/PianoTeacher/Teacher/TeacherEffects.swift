@@ -22,6 +22,9 @@ struct LessonIntro: View {
                     .rotationEffect(.degrees(appeared ? 0 : -25))
                 VStack(alignment: .leading, spacing: 14) {
                     if let unit {
+                        Text("\(unit.stage.uppercased()) · UNIT \(unit.id) · \(lesson.lessonKind == .learn ? "NEW IDEA" : lesson.lessonKind == .practice ? "PRACTICE" : "SONG")")
+                            .font(.subheadline.weight(.heavy))
+                            .foregroundStyle(.secondary)
                         Text("UNIT \(unit.id) · \(unit.title.uppercased())")
                             .font(.headline.weight(.heavy))
                             .foregroundStyle(colour)

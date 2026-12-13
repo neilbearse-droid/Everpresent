@@ -1,0 +1,288 @@
+{
+ "id": "song-canon",
+ "order": 63,
+ "title": "Canon in D (theme)",
+ "summary": "Pachelbel's famous chords, around 1700. A descending scale over a walking bass.",
+ "tempo": 66,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "both",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 2,
+   "notes": [
+    60
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 0.0,
+   "duration": 2,
+   "notes": [
+    76
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [
+    59
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [
+    74
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 4.0,
+   "duration": 2,
+   "notes": [
+    57
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 4.0,
+   "duration": 2,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 8.0,
+   "duration": 2,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 8.0,
+   "duration": 2,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 10.0,
+   "duration": 2,
+   "notes": [
+    52
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 10.0,
+   "duration": 2,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 12.0,
+   "duration": 2,
+   "notes": [
+    53
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 12.0,
+   "duration": 2,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [
+    55
+   ],
+   "hand": "left"
+  },
+  {
+   "beat": 14.0,
+   "duration": 2,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 16.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 16.0,
+   "duration": 1,
+   "notes": [
+    76
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 17.0,
+   "duration": 1,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 18.0,
+   "duration": 1,
+   "notes": [
+    74
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 19.0,
+   "duration": 1,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 20.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 20.0,
+   "duration": 1,
+   "notes": [
+    72
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 21.0,
+   "duration": 1,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 22.0,
+   "duration": 1,
+   "notes": [
+    71
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 23.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 24.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 24.0,
+   "duration": 1,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 25.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 26.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 27.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 28.0,
+   "duration": 4,
+   "notes": [],
+   "hand": "left"
+  },
+  {
+   "beat": 28.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 29.0,
+   "duration": 1,
+   "notes": [
+    69
+   ],
+   "hand": "right"
+  },
+  {
+   "beat": 30.0,
+   "duration": 2,
+   "notes": [
+    67
+   ],
+   "hand": "right"
+  }
+ ],
+ "kind": "song"
+}

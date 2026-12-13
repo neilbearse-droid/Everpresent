@@ -1,0 +1,105 @@
+{
+ "id": "learn-hands-together",
+ "order": 29,
+ "title": "Hands Together",
+ "summary": "Both hands at once, slowly.",
+ "tempo": 72,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "both",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 4,
+   "notes": [
+    48
+   ],
+   "hand": "left",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 0.0,
+   "duration": 2,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 4,
+   "notes": [
+    55
+   ],
+   "hand": "left",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 2,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 4,
+   "notes": [
+    48
+   ],
+   "hand": "left",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 4,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  }
+ ],
+ "kind": "learn",
+ "concept": "hands-together"
+}

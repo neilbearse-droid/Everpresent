@@ -1,6 +1,6 @@
 {
  "id": "14-find-every-c",
- "order": 14,
+ "order": 3,
  "title": "Find Every C",
  "summary": "C sits just left of the two black keys. Find three of them.",
  "tempo": 80,
@@ -107,5 +107,7 @@
    ],
    "hand": "right"
   }
- ]
+ ],
+ "kind": "practice",
+ "concept": "keyboard"
 }

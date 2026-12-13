@@ -1,6 +1,6 @@
 {
  "id": "12-ode-to-joy-together",
- "order": 12,
+ "order": 55,
  "title": "Ode to Joy, Hands Together",
  "summary": "The tune you know, with chords underneath.",
  "tempo": 90,
@@ -472,5 +472,6 @@
     1
    ]
   }
- ]
+ ],
+ "kind": "song"
 }

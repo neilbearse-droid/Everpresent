@@ -1,6 +1,6 @@
 {
  "id": "28-jingle-bells",
- "order": 28,
+ "order": 47,
  "title": "Jingle Bells",
  "summary": "The chorus, with a left hand that keeps the beat.",
  "tempo": 100,
@@ -397,5 +397,6 @@
     5
    ]
   }
- ]
+ ],
+ "kind": "song"
 }

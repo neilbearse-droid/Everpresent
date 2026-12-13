@@ -59,9 +59,12 @@ struct PathView: View {
             ScrollViewReader { proxy in
                 ScrollView {
                     VStack(spacing: 34) {
-                        ForEach(Course.units) { unit in
-                            unitSection(unit, progress: progress, next: next)
-                            chestStop(unit, progress: progress, opened: Set(mine.map(\.lessonID)))
+                        ForEach(Course.stages) { stage in
+                            stageBanner(stage, progress: progress)
+                            ForEach(stage.units) { unit in
+                                unitSection(unit, progress: progress, next: next)
+                                chestStop(unit, progress: progress, opened: Set(mine.map(\.lessonID)))
+                            }
                         }
                         Spacer(minLength: 60)
                     }
@@ -185,6 +188,24 @@ struct PathView: View {
     }
 
     // MARK: - Units and nodes
+
+    /// The start of a stage: "First Steps", "Prep A", … "Level 3".
+    private func stageBanner(_ stage: CourseStage, progress: [String: LessonProgress]) -> some View {
+        let ids = stage.units.flatMap(\.lessonIDs)
+        let done = ids.filter { (progress[$0]?.bestStars ?? 0) > 0 }.count
+        return VStack(spacing: 8) {
+            Text(stage.name.uppercased())
+                .font(.system(size: 44, weight: .black, design: .rounded))
+                .tracking(3)
+            Text(stage.subtitle).font(.title3.weight(.semibold)).foregroundStyle(.secondary)
+            GlassProgress(value: Double(done) / Double(max(1, ids.count)), tint: done == ids.count ? .yellow : .mint,
+                          trailing: done == ids.count ? "Complete!" : "\(done)/\(ids.count)")
+                .frame(maxWidth: 360)
+        }
+        .padding(.vertical, 24).padding(.horizontal, 40)
+        .glassPanel(cornerRadius: 36)
+        .padding(.top, 20)
+    }
 
     private func unitSection(_ unit: CourseUnit, progress: [String: LessonProgress], next: String?) -> some View {
         VStack(spacing: 26) {
@@ -343,6 +364,10 @@ private struct PathNode: View {
             Text(lesson.title)
                 .font(.headline)
                 .foregroundStyle(state == .locked ? .secondary : .primary)
+            Text(lesson.lessonKind == .learn ? "NEW IDEA" : (lesson.lessonKind == .practice ? "PRACTICE" : "SONG"))
+                .font(.caption2.weight(.heavy))
+                .tracking(1)
+                .foregroundStyle(.secondary)
         }
         .overlay(alignment: .leading) {
             if state == .current {
@@ -369,8 +394,15 @@ private struct PathNode: View {
         switch state {
         case .locked: "lock.fill"
         case .done: stars == 3 ? "crown.fill" : "checkmark"
-        case .current: Course.isBoss(lesson.id) ? "crown.fill" : "music.note"
-        case .open: Course.isBoss(lesson.id) ? "crown.fill" : "star.fill"
+        case .current, .open: Course.isBoss(lesson.id) ? "crown.fill" : kindSymbol
+        }
+    }
+
+    private var kindSymbol: String {
+        switch lesson.lessonKind {
+        case .learn: "lightbulb.fill"
+        case .practice: "dumbbell.fill"
+        case .song: "music.note"
         }
     }
 

@@ -1,6 +1,6 @@
 {
  "id": "24-fourths-and-fifths",
- "order": 24,
+ "order": 35,
  "title": "Fourths and Fifths",
  "summary": "Bigger gaps: thumb with finger 4, then thumb with pinkie.",
  "tempo": 72,
@@ -128,5 +128,7 @@
     5
    ]
   }
- ]
+ ],
+ "kind": "practice",
+ "concept": "intervals"
 }

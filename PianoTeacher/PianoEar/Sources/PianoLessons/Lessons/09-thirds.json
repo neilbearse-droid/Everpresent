@@ -1,6 +1,6 @@
 {
  "id": "09-thirds",
- "order": 9,
+ "order": 34,
  "title": "Thirds",
  "summary": "Two keys at once, with one key skipped between them.",
  "tempo": 80,
@@ -115,5 +115,7 @@
     3
    ]
   }
- ]
+ ],
+ "kind": "practice",
+ "concept": "intervals"
 }

@@ -206,6 +206,10 @@ struct TeacherView: View {
                     improvCard(c)
                 case .copyByEar:
                     earCard(c)
+                case .explain:
+                    explainCard(c)
+                case .quiz:
+                    quizCard(c)
                 default:
                     ScoreView(layout: ScoreLayout(lesson: c.phrase), states: scoreStates(c),
                               focusEvent: focus(c))
@@ -317,6 +321,93 @@ struct TeacherView: View {
         .padding(30)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .glassPanel(cornerRadius: 32)
+    }
+
+    /// A new idea: shown on the keys, the staff or as a rhythm.
+    @ViewBuilder
+    private func explainCard(_ c: Challenge) -> some View {
+        VStack(spacing: 22) {
+            switch c.show {
+            case .keys(let keys):
+                let lo = max(21, (keys.min() ?? 60) - 5), hi = min(108, (keys.max() ?? 72) + 5)
+                PianoKeyboardView(range: explainRange(lo, hi),
+                                  expected: phase == .demonstrating ? demoKeysNow() : Set(keys),
+                                  correct: [], wrong: [], showNames: true)
+                    .frame(height: 170)
+                    .keyboardTray()
+            case .staff:
+                ScoreView(layout: ScoreLayout(lesson: c.phrase), states: [:], focusEvent: nil)
+                    .scorePaper()
+                    .frame(maxHeight: 260)
+            case .rhythm:
+                rhythmCard(c)
+            case .nothing:
+                Image(systemName: "lightbulb.max.fill")
+                    .font(.system(size: 110))
+                    .foregroundStyle(.yellow)
+                    .symbolEffect(.bounce, value: c.id)
+                    .frame(maxHeight: .infinity)
+            }
+            HStack(spacing: 16) {
+                if c.show != .nothing {
+                    Button("Hear it", systemImage: "speaker.wave.2.fill") { explainAgain(c) }
+                        .glassButton()
+                        .disabled(phase == .demonstrating)
+                }
+                Spacer()
+                Button {
+                    succeed(c)
+                } label: {
+                    Label("Got it", systemImage: "checkmark")
+                        .font(.display(28))
+                        .padding(.horizontal, 18)
+                }
+                .glassButton(prominent: true, tint: .green)
+                .controlSize(.extraLarge)
+                .disabled(phase != .choosing)
+            }
+        }
+        .frame(maxHeight: .infinity)
+    }
+
+    private func explainRange(_ lo: Int, _ hi: Int) -> ClosedRange<Int> {
+        var lo = lo, hi = max(hi, lo + 14)
+        while Piano.isBlack(lo) { lo -= 1 }
+        while Piano.isBlack(hi) { hi += 1 }
+        return lo...hi
+    }
+
+    /// A quick question: tap the answer.
+    private func quizCard(_ c: Challenge) -> some View {
+        VStack(spacing: 18) {
+            Text(c.prompt)
+                .font(.display(40))
+                .multilineTextAlignment(.center)
+                .padding(.horizontal, 30)
+                .frame(maxHeight: .infinity)
+            HStack(spacing: 18) {
+                ForEach(Array(c.options.enumerated()), id: \.offset) { i, option in
+                    let right = i == c.answer
+                    Button {
+                        choose(i, in: c)
+                    } label: {
+                        Text(option)
+                            .font(.display(32))
+                            .minimumScaleFactor(0.6)
+                            .lineLimit(2)
+                            .frame(maxWidth: .infinity, minHeight: 96)
+                            .padding(.horizontal, 10)
+                    }
+                    .buttonStyle(PressScale())
+                    .glassPanel(cornerRadius: 26,
+                                tint: phase == .correct && right ? .green : (pickedWrong == i ? .orange : nil),
+                                interactive: true)
+                    .modifier(Shake(amount: pickedWrong == i ? 1 : 0))
+                    .disabled(phase == .correct)
+                }
+            }
+        }
+        .frame(maxHeight: .infinity)
     }
 
     private func whichNoteCard(_ c: Challenge) -> some View {
@@ -440,6 +531,8 @@ struct TeacherView: View {
     private func title(for kind: Challenge.Kind) -> String {
         switch kind {
         case .findNote: "Find it"
+        case .explain: "New idea"
+        case .quiz: "Quick question"
         case .rhythmEcho: "Rhythm echo"
         case .copyByEar: "Copy by ear"
         case .putTogether: "Put it together"
@@ -455,6 +548,8 @@ struct TeacherView: View {
     private func symbol(for kind: Challenge.Kind) -> String {
         switch kind {
         case .findNote: "scope"
+        case .explain: "lightbulb.fill"
+        case .quiz: "questionmark.bubble.fill"
         case .rhythmEcho: "metronome"
         case .copyByEar: "ear.and.waveform"
         case .putTogether: "link"
@@ -566,7 +661,7 @@ struct TeacherView: View {
         trouble = TroubleSpots()
         wait = c.usesWaitMode || c.kind == .rhythmEcho ? WaitModeSession(lesson: c.phrase) : nil
         ear.expect([])
-        line = c.prompt
+        line = c.kind == .quiz ? "Quick question! Tap your answer." : c.prompt
         mood = .talking
         phase = .intro
         flow?.cancel()
@@ -576,7 +671,19 @@ struct TeacherView: View {
             if c.demonstratesFirst {
                 await demonstrate(c)
                 guard !Task.isCancelled else { return }
+            } else if c.kind == .explain, c.show != .nothing {
+                await demonstrate(c, notes: Teacher.demo(explaining: c, tempo: lesson.tempo))
+                guard !Task.isCancelled else { return }
             }
+            startListening(c)
+        }
+    }
+
+    private func explainAgain(_ c: Challenge) {
+        flow?.cancel()
+        flow = Task {
+            await demonstrate(c, notes: Teacher.demo(explaining: c, tempo: lesson.tempo))
+            guard !Task.isCancelled else { return }
             startListening(c)
         }
     }
@@ -593,6 +700,11 @@ struct TeacherView: View {
     }
 
     private func startListening(_ c: Challenge) {
+        if c.kind == .explain || c.kind == .quiz {
+            phase = .choosing
+            mood = c.kind == .quiz ? .thinking : .talking
+            return
+        }
         if c.kind == .nameNote {
             phase = .choosing
             mood = .thinking
@@ -726,7 +838,11 @@ struct TeacherView: View {
             pickedWrong = m
             mood = .oops
             counter += 1
-            line = mistakesHere >= 2 ? "Count up the lines and spaces from a note you know." : TeacherLines.pick(TeacherLines.tryAgain, counter)
+            if c.kind == .quiz {
+                line = mistakesHere >= 2 ? "Think back to what we just learned. You've got this." : TeacherLines.pick(TeacherLines.tryAgain, counter)
+            } else {
+                line = mistakesHere >= 2 ? "Count up the lines and spaces from a note you know." : TeacherLines.pick(TeacherLines.tryAgain, counter)
+            }
             Task {
                 try? await Task.sleep(for: .seconds(0.6))
                 if phase == .choosing { pickedWrong = nil; mood = .thinking }
@@ -735,6 +851,23 @@ struct TeacherView: View {
     }
 
     private func succeed(_ c: Challenge) {
+        if c.kind == .explain {
+            // Reading an idea: a quick, quiet step forward.
+            ear.cancelDemo()
+            withAnimation(.spring) {
+                lastXP = run.complete()
+                phase = .correct
+            }
+            flyXP = lastXP
+            flySerial += 1
+            flow?.cancel()
+            flow = Task {
+                try? await Task.sleep(for: .seconds(0.5))
+                guard !Task.isCancelled else { return }
+                withAnimation(.spring(duration: 0.45)) { begin() }
+            }
+            return
+        }
         counter += 1
         let hadTrouble = mistakesHere > 0 || revealed
         switch c.kind {

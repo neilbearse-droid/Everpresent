@@ -1,6 +1,6 @@
 {
  "id": "10-c-major-chord",
- "order": 10,
+ "order": 44,
  "title": "Your First Chord",
  "summary": "C major: thumb, middle finger and pinkie together.",
  "tempo": 80,
@@ -134,5 +134,7 @@
     5
    ]
   }
- ]
+ ],
+ "kind": "practice",
+ "concept": "chords"
 }

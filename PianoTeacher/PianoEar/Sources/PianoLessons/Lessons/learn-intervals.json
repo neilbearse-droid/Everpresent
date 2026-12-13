@@ -1,0 +1,126 @@
+{
+ "id": "learn-intervals",
+ "order": 33,
+ "title": "Intervals",
+ "summary": "2nds, 3rds, 4ths and 5ths.",
+ "tempo": 72,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 2,
+   "notes": [
+    60,
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    2
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [
+    60,
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    3
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 2,
+   "notes": [
+    60,
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    4
+   ]
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [
+    60,
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    5
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 9.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 10.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 11.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 4,
+   "notes": [
+    60,
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    5
+   ]
+  }
+ ],
+ "kind": "learn",
+ "concept": "intervals"
+}

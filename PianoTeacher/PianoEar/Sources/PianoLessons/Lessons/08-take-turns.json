@@ -1,6 +1,6 @@
 {
  "id": "08-take-turns",
- "order": 8,
+ "order": 30,
  "title": "Take Turns",
  "summary": "Right hand, then left hand, then both at the very end.",
  "tempo": 80,
@@ -213,5 +213,7 @@
     3
    ]
   }
- ]
+ ],
+ "kind": "practice",
+ "concept": "hands-together"
 }

@@ -1,6 +1,6 @@
 {
  "id": "23-meet-b-flat",
- "order": 23,
+ "order": 42,
  "title": "Meet B Flat",
  "summary": "The flat at the start means every B is B flat, the black key.",
  "tempo": 80,
@@ -176,5 +176,6 @@
     1
    ]
   }
- ]
+ ],
+ "kind": "song"
 }

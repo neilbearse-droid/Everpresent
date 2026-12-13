@@ -1,6 +1,6 @@
 {
  "id": "18-au-clair-de-la-lune",
- "order": 18,
+ "order": 14,
  "title": "Au Clair de la Lune",
  "summary": "A gentle French song from the 1700s.",
  "tempo": 90,
@@ -253,5 +253,6 @@
     1
    ]
   }
- ]
+ ],
+ "kind": "song"
 }

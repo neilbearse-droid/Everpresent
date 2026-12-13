@@ -252,6 +252,298 @@ L.append(keyed(multi('30-minuet-together', 30, 'Minuet in G, Hands Together', 'T
     part('left', [(['G3','B3'],dh,[5,3]), ('B3',dh,3), ('A3',dh,4), ('B3',dh,3), ('A3',dh,4), ('G3',dh,5), ('D3',dh,5), (['D3','F#3'],dh,[5,3])]),
 ], 'both', tempo=72, ts=(3,4)), 1))
 
+
+# ============================================================================
+# The full course: learn -> practice -> song, from never-played to Level 3.
+# ============================================================================
+import re
+def nm(name):
+    """MIDI number from 'C4', 'F#3', 'Bb4'."""
+    m_ = re.fullmatch(r'([A-G])([#b]*)(-?\d)', name)
+    base = {'C':0,'D':2,'E':4,'F':5,'G':7,'A':9,'B':11}[m_.group(1)]
+    shift = m_.group(2).count('#') - m_.group(2).count('b')
+    return (int(m_.group(3)) + 1) * 12 + base + shift
+class _N(dict):
+    def __missing__(self, k): return nm(k)
+N = _N(N)
+
+def song(id, title, summary, parts, hands, tempo=80, ts=(4,4), key=0):
+    l = multi(id, 0, title, summary, parts, hands, tempo=tempo, ts=ts)
+    l['keySignature'] = key
+    return l
+
+def seq(hand, items, fingers=None):
+    """items: (notes, dur) or (notes, dur, fingers); fingers dict for single notes."""
+    out = []
+    for it in items:
+        if len(it) == 2 and fingers and not isinstance(it[0], list) and it[0] in fingers:
+            out.append((it[0], it[1], fingers[it[0]]))
+        else:
+            out.append(it)
+    return part(hand, out)
+
+R1 = RH_FINGER
+# ---- Learn lessons: a short example piece for each concept -----------------
+L += [
+ song('learn-keyboard', 'Meet the Keyboard', 'Low and high, black-key groups, and middle C.', [
+    seq('right', [('C4',q),('C4',q),('C4',h), ('C5',q),('C5',q),('C5',h), ('C4',w)], {'C4':1,'C5':1})], 'right'),
+ song('learn-music-alphabet', 'The Music Alphabet', 'Seven letters, A to G, then they repeat.', [
+    seq('right', [('C4',q),('D4',q),('E4',q),('F4',q), ('G4',h),('G4',h), ('G4',q),('F4',q),('E4',q),('D4',q), ('C4',w)], R1)], 'right'),
+ song('learn-finger-numbers', 'Finger Numbers', 'Thumb is 1, pinkie is 5.', [
+    seq('right', [('C4',h),('E4',h), ('G4',h),('E4',h), ('D4',h),('F4',h), ('E4',w)], R1)], 'right'),
+ song('learn-steady-beat', 'Feel the Beat', 'Quarter, half and whole notes.', [
+    seq('right', [('C4',q),('C4',q),('C4',q),('C4',q), ('D4',h),('D4',h), ('E4',q),('E4',q),('D4',h), ('C4',w)], R1)], 'right'),
+ song('learn-treble-staff', 'The Treble Staff', 'Lines, spaces, and middle C.', [
+    seq('right', [('C4',q),('D4',q),('E4',h), ('F4',q),('G4',q),('E4',h), ('G4',q),('E4',q),('D4',h), ('C4',w)], R1)], 'right'),
+ song('learn-steps-skips', 'Steps and Skips', 'Read the direction: up, down, step or skip.', [
+    seq('right', [('C4',q),('E4',q),('G4',h), ('F4',q),('D4',q),('E4',h), ('C4',q),('D4',q),('E4',q),('G4',q), ('C4',w)], R1)], 'right'),
+ song('learn-bass-clef', 'The Bass Clef', 'The left hand reads the bass staff.', [
+    seq('left', [('C3',q),('E3',q),('G3',h), ('F3',q),('E3',q),('D3',h), ('E3',q),('D3',q),('C3',h), ('C3',w)], LH_FINGER)], 'left'),
+ song('learn-eighth-notes', 'Eighth Notes', 'Two to a beat: ti-ti.', [
+    seq('right', [('C4',e),('C4',e),('D4',q),('E4',h), ('E4',e),('E4',e),('D4',q),('C4',h), ('C4',e),('D4',e),('E4',e),('F4',e),('G4',h), ('C4',w)], R1)], 'right', tempo=84),
+ song('learn-rests', 'Rests', 'Silent beats count too.', [
+    seq('right', [('C4',q),('E4',q),('R',q),('G4',q), ('G4',h),('R',h), ('E4',q),('R',q),('D4',q),('R',q), ('C4',w)], R1)], 'right'),
+ song('learn-three-four', 'Three Beats in a Bar', 'Count ONE two three.', [
+    seq('right', [('C4',q),('E4',q),('E4',q), ('D4',q),('F4',q),('F4',q), ('E4',q),('G4',q),('G4',q), ('C4',dh)], R1)], 'right', ts=(3,4), tempo=90),
+ song('learn-hands-together', 'Hands Together', 'Both hands at once, slowly.', [
+    seq('right', [('C4',h),('E4',h), ('G4',h),('E4',h), ('C4',w)], R1),
+    seq('left', [('C3',w), ('G3',w), ('C3',w)], LH_FINGER)], 'both', tempo=72),
+ song('learn-intervals', 'Intervals', '2nds, 3rds, 4ths and 5ths.', [
+    part('right', [(['C4','D4'],h,[1,2]), (['C4','E4'],h,[1,3]), (['C4','F4'],h,[1,4]), (['C4','G4'],h,[1,5]),
+                   ('C4',q,1),('E4',q,3),('C4',q,1),('G4',q,5), (['C4','G4'],w,[1,5])])], 'right', tempo=72),
+ song('learn-sharps-flats', 'Sharps and Flats', 'Black keys get new names.', [
+    seq('right', [('F4',q),('F#4',q),('G4',h), ('B4',q),('Bb4',q),('A4',h), ('G4',q),('F#4',q),('G4',h), ('G4',w)],
+        {'F4':1,'F#4':2,'G4':3,'A4':3,'Bb4':4,'B4':5})], 'right'),
+ song('learn-chords', 'Chords', 'Three notes at once.', [
+    part('right', [(['C4','E4','G4'],w,[1,3,5]), (['C4','F4','A4'],w,[1,4,5]), (['B3','D4','G4'],w,[1,2,5]), (['C4','E4','G4'],w,[1,3,5])])], 'right', tempo=72),
+ song('learn-key-signatures', 'Key Signatures', 'One sharp means G major.', [
+    seq('right', [('G4',q),('A4',q),('B4',q),('C5',q), ('D5',h),('B4',h), ('C5',q),('A4',q),('F#4',q),('A4',q), ('G4',w)],
+        {'F#4':1,'G4':1,'A4':2,'B4':3,'C5':4,'D5':5})], 'right', key=1),
+ song('learn-dotted-quarter', 'Dotted Rhythms', 'Long, short: ta-a ti.', [
+    seq('right', [('E4',dq),('D4',e),('C4',h), ('E4',dq),('F4',e),('G4',h), ('G4',q),('F4',q),('E4',q),('D4',q), ('C4',w)], R1)], 'right'),
+ song('learn-major-minor', 'Major and Minor', 'Bright and dark.', [
+    seq('right', [('C4',q),('D4',q),('E4',q),('F4',q), ('G4',w), ('C4',q),('D4',q),('Eb4',q),('F4',q), ('G4',w)],
+        {'C4':1,'D4':2,'E4':3,'Eb4':3,'F4':4,'G4':5})], 'right'),
+ song('learn-scales', 'Scales', 'Tuck the thumb under.', [
+    seq('right', [('C4',q),('D4',q),('E4',q),('F4',q), ('G4',q),('A4',q),('B4',q),('C5',q),
+                  ('C5',q),('B4',q),('A4',q),('G4',q), ('F4',q),('E4',q),('D4',q),('C4',q)],
+        {'C4':1,'D4':2,'E4':3,'F4':1,'G4':2,'A4':3,'B4':4,'C5':5})], 'right', tempo=72),
+ song('learn-primary-chords', 'Chord Progressions', 'I, IV, V, and the pop loop.', [
+    part('right', [(['C4','E4','G4'],w,[1,3,5]), (['B3','D4','G4'],w,[1,2,5]), (['C4','E4','A4'],w,[1,2,5]), (['C4','F4','A4'],w,[1,3,5])])], 'right', tempo=72),
+ song('learn-six-eight', '6/8 Time', 'Two big beats in every bar.', [
+    seq('right', [('C4',dq),('E4',dq), ('G4',q),('E4',e),('C4',dq), ('D4',q),('E4',e),('F4',q),('D4',e), ('C4',dq),('R',dq)], R1)], 'right', ts=(6,8), tempo=80),
+ song('learn-arpeggios', 'Arpeggios', 'Chords, one note at a time.', [
+    seq('right', [('C4',q),('E4',q),('G4',q),('C5',q), ('C5',q),('G4',q),('E4',q),('C4',q), ('C4',e),('E4',e),('G4',e),('C5',e),('G4',e),('E4',e),('C4',q), ('C4',w)],
+        {'C4':1,'E4':2,'G4':3,'C5':5})], 'right', tempo=72),
+ song('learn-minor-keys', 'Minor Keys', 'A minor and its G sharp.', [
+    seq('right', [('A3',q),('B3',q),('C4',q),('D4',q), ('E4',h),('E4',h), ('G#3',q),('A3',q),('B3',q),('G#3',q), ('A3',w)],
+        {'G#3':1,'A3':1,'B3':2,'C4':3,'D4':4,'E4':5})], 'right'),
+]
+
+# ---- Practice lessons: exercises that drill one concept ---------------------
+L += [
+ song('practice-beat-patterns', 'Beat Patterns', 'Quarters, halves and wholes on C, D and E.', [
+    seq('right', [('C4',q),('D4',q),('E4',h), ('E4',h),('D4',q),('C4',q), ('C4',q),('C4',q),('D4',q),('D4',q), ('E4',w),
+                  ('E4',q),('D4',q),('C4',h), ('D4',w), ('E4',h),('D4',h), ('C4',w)], R1)], 'right', tempo=88),
+ song('practice-rhythm-mix', 'Rhythm Mix', 'Ta, ti-ti and rests.', [
+    seq('right', [('C4',q),('C4',e),('C4',e),('D4',q),('R',q), ('E4',e),('E4',e),('E4',q),('D4',h),
+                  ('G4',q),('R',q),('G4',e),('F4',e),('E4',q), ('D4',q),('E4',e),('D4',e),('C4',h)], R1)], 'right', tempo=84),
+ song('practice-black-keys', 'Black Key Workout', 'Sharps and flats around the keyboard.', [
+    seq('right', [('G4',q),('F#4',q),('G4',h), ('A4',q),('Bb4',q),('A4',h), ('C4',q),('C#4',q),('D4',h), ('Eb4',q),('D4',q),('C4',h)],
+        {'C4':1,'C#4':2,'D4':3,'Eb4':4,'G4':1,'F#4':1,'A4':2,'Bb4':3})], 'right', tempo=76),
+ song('practice-g-major', 'G Major Workout', 'Every F is F sharp.', [
+    seq('right', [('G4',q),('A4',q),('B4',q),('A4',q), ('G4',q),('F#4',q),('G4',h), ('D5',q),('C5',q),('B4',q),('A4',q), ('G4',w)],
+        {'F#4':1,'G4':1,'A4':2,'B4':3,'C5':4,'D5':5})], 'right', key=1),
+ song('practice-dotted', 'Dotted Rhythm Workout', 'Long-short patterns.', [
+    seq('right', [('C4',dq),('D4',e),('E4',h), ('E4',dq),('F4',e),('G4',h), ('G4',dq),('F4',e),('E4',q),('D4',q), ('C4',w)], R1)], 'right', tempo=80),
+ song('practice-minor-five', 'Minor Five-Finger Patterns', 'A minor and D minor.', [
+    seq('right', [('A3',q),('B3',q),('C4',q),('D4',q), ('E4',w), ('E4',q),('D4',q),('C4',q),('B3',q), ('A3',w)],
+        {'A3':1,'B3':2,'C4':3,'D4':4,'E4':5}),
+    ], 'right'),
+ song('practice-c-scale', 'C Major Scale', 'Up and down, thumb under, finger 3 over.', [
+    seq('right', [('C4',q),('D4',q),('E4',q),('F4',q), ('G4',q),('A4',q),('B4',q),('C5',q),
+                  ('B4',q),('A4',q),('G4',q),('F4',q), ('E4',q),('D4',q),('C4',h)],
+        {'C4':1,'D4':2,'E4':3,'F4':1,'G4':2,'A4':3,'B4':4,'C5':5})], 'right', tempo=76),
+ song('practice-g-scale', 'G Major Scale', 'Same fingers, F sharp near the top.', [
+    seq('right', [('G4',q),('A4',q),('B4',q),('C5',q), ('D5',q),('E5',q),('F#5',q),('G5',q),
+                  ('F#5',q),('E5',q),('D5',q),('C5',q), ('B4',q),('A4',q),('G4',h)],
+        {'G4':1,'A4':2,'B4':3,'C5':1,'D5':2,'E5':3,'F#5':4,'G5':5})], 'right', tempo=76, key=1),
+ song('practice-chord-loop', 'The Pop Chord Loop', 'C, G, A minor, F: the loop in a hundred songs.', [
+    # Right-hand chord, then the left hand answers with the bass note.
+    part('right', [(['C4','E4','G4'],h,[1,3,5]), ('R',h), (['B3','D4','G4'],h,[1,2,5]), ('R',h),
+                   (['C4','E4','A4'],h,[1,2,5]), ('R',h), (['C4','F4','A4'],h,[1,3,5]), ('R',h)]),
+    part('left', [('R',h), ('C3',h,5), ('R',h), ('G3',h,1), ('R',h), ('A3',h,1), ('R',h), ('F3',h,2)])], 'both', tempo=80),
+ song('practice-six-eight', '6/8 Workout', 'Big beats, little beats.', [
+    seq('right', [('C4',dq),('D4',dq), ('E4',q),('D4',e),('C4',dq), ('E4',e),('F4',e),('G4',e),('E4',dq), ('C4',dq),('R',dq)], R1)], 'right', ts=(6,8), tempo=80),
+ song('practice-broken-chords', 'Broken Chords', 'C, F and G, one note at a time.', [
+    seq('right', [('C4',e),('E4',e),('G4',e),('E4',e),('C4',h), ('C4',e),('F4',e),('A4',e),('F4',e),('C4',h),
+                  ('B3',e),('D4',e),('G4',e),('D4',e),('B3',h), ('C4',e),('E4',e),('G4',e),('C5',e),('G4',h)],
+        {'B3':1,'C4':1,'D4':2,'E4':2,'F4':3,'G4':4,'A4':5,'C5':5})], 'right', tempo=72),
+ song('practice-a-minor-scale', 'A Harmonic Minor Scale', 'A minor with G sharp.', [
+    seq('right', [('A3',q),('B3',q),('C4',q),('D4',q), ('E4',q),('F4',q),('G#4',q),('A4',q),
+                  ('G#4',q),('F4',q),('E4',q),('D4',q), ('C4',q),('B3',q),('A3',h)],
+        {'A3':1,'B3':2,'C4':3,'D4':1,'E4':2,'F4':3,'G#4':4,'A4':5})], 'right', tempo=72),
+]
+
+# ---- New songs (public domain tunes, our own simple arrangements) -----------
+LIGHTLY = [('G4',q),('E4',q),('E4',h), ('F4',q),('D4',q),('D4',h), ('C4',q),('D4',q),('E4',q),('F4',q), ('G4',q),('G4',q),('G4',h),
+           ('G4',q),('E4',q),('E4',h), ('F4',q),('D4',q),('D4',h), ('C4',q),('E4',q),('G4',q),('G4',q), ('C4',w)]
+L.append(song('song-lightly-row', 'Lightly Row', 'A German folk song. Steps, skips and repeats.', [seq('right', LIGHTLY, R1)], 'right', tempo=96))
+
+YANKEE_RH = [('C4',q),('C4',q),('D4',q),('E4',q), ('C4',q),('E4',q),('D4',h), ('C4',q),('C4',q),('D4',q),('E4',q), ('C4',h),('R',h),
+             ('C4',q),('C4',q),('D4',q),('E4',q), ('F4',q),('E4',q),('D4',q),('C4',q), ('R',w), ('C4',h),('C4',h)]
+YANKEE_LH = [('R',w), ('R',h),('G3',h), ('R',w), ('R',h),('B3',h), ('R',w), ('R',w), ('B3',q),('G3',q),('A3',q),('B3',q), ('R',w)]
+L.append(song('song-yankee-doodle', 'Yankee Doodle', 'An American folk tune. Both thumbs near middle C.', [
+    seq('right', YANKEE_RH, R1), seq('left', YANKEE_LH, {'G3':4,'A3':3,'B3':2})], 'both', tempo=100))
+
+SAINTS = [('R',q),('C4',q),('E4',q),('F4',q), ('G4',w), ('R',q),('C4',q),('E4',q),('F4',q), ('G4',w),
+          ('R',q),('C4',q),('E4',q),('F4',q), ('G4',h),('E4',h), ('C4',h),('E4',h), ('D4',w)]
+L.append(song('song-saints', 'When the Saints Go Marching In', 'A New Orleans classic. Count the rests!', [
+    seq('right', SAINTS, R1)], 'right', tempo=100))
+
+GRACE = [('R',h),('C4',q), ('F4',h),('A4',e),('F4',e), ('A4',h),('G4',q), ('F4',h),('D4',q), ('C4',h),('C4',q),
+         ('F4',h),('A4',e),('F4',e), ('A4',h),('G4',e),('A4',e), ('C5',dh)]
+L.append(song('song-amazing-grace', 'Amazing Grace', 'An old hymn tune in 3/4. Let it sing.', [
+    seq('right', GRACE, {'C4':1,'D4':2,'F4':2,'G4':3,'A4':4,'C5':5})], 'right', tempo=80, ts=(3,4)))
+
+BIRTHDAY = [('R',h),('G4',e),('G4',e), ('A4',q),('G4',q),('C5',q), ('B4',h),('G4',e),('G4',e), ('A4',q),('G4',q),('D5',q),
+            ('C5',h),('G4',e),('G4',e), ('G5',q),('E5',q),('C5',q), ('B4',q),('A4',q),('F5',e),('F5',e), ('E5',q),('C5',q),('D5',q), ('C5',dh)]
+L.append(song('song-happy-birthday', 'Happy Birthday', 'The tune everyone knows. Your hand has to move!', [
+    seq('right', BIRTHDAY, {'G4':1,'A4':2,'B4':3,'C5':4,'D5':5,'E5':3,'F5':4,'G5':5})], 'right', tempo=90, ts=(3,4)))
+
+KING = [('A3',e),('B3',e),('C4',e),('D4',e),('E4',e),('C4',e),('E4',q), ('D#4',e),('B3',e),('D#4',q),('D4',e),('Bb3',e),('D4',q),
+        ('A3',e),('B3',e),('C4',e),('D4',e),('E4',e),('C4',e),('E4',e),('A4',e), ('G4',e),('E4',e),('C4',e),('E4',e),('G4',h)]
+L.append(song('song-mountain-king', 'In the Hall of the Mountain King', "Grieg's sneaky march, 1875. Start slow, then speed up!", [
+    seq('right', KING, {'A3':1,'Bb3':2,'B3':2,'C4':3,'D4':4,'D#4':4,'E4':5,'G4':4,'A4':5})], 'right', tempo=88))
+
+CANON_RH = [('E5',h),('D5',h), ('C5',h),('B4',h), ('A4',h),('G4',h), ('A4',h),('B4',h),
+            ('E5',q),('C5',q),('D5',q),('B4',q), ('C5',q),('A4',q),('B4',q),('G4',q), ('A4',q),('F4',q),('G4',q),('E4',q), ('F4',q),('A4',q),('G4',h)]
+# A scale-wise bass under the half notes (every pair a 10th, which the ear
+# can tell apart), then the melody alone.
+CANON_LH = [('C4',h),('B3',h), ('A3',h),('G3',h), ('F3',h),('E3',h), ('F3',h),('G3',h), ('R',w), ('R',w), ('R',w), ('R',w)]
+L.append(song('song-canon', 'Canon in D (theme)', "Pachelbel's famous chords, around 1700. A descending scale over a walking bass.", [
+    seq('right', CANON_RH), seq('left', CANON_LH)], 'both', tempo=66))
+
+FOUR = []
+for ch, f in [(['E4','G4','C5'],[1,2,5]), (['D4','G4','B4'],[1,3,5]), (['E4','A4','C5'],[1,3,5]), (['F4','A4','C5'],[1,3,5])]:
+    FOUR += [(ch,dq,f), (ch,e,f), (ch,h,f)]
+L.append(song('song-four-chords', 'Four-Chord Jam', 'I–V–vi–IV: the chord loop behind countless hits. Long, short, long: make it groove.', [
+    part('right', FOUR * 2)], 'right', tempo=88))
+
+ROW = [('C4',dq),('C4',dq), ('C4',q),('D4',e),('E4',dq), ('E4',q),('D4',e),('E4',q),('F4',e), ('G4',dq),('R',dq),
+       ('C5',e),('C5',e),('C5',e),('G4',e),('G4',e),('G4',e), ('E4',e),('E4',e),('E4',e),('C4',e),('C4',e),('C4',e),
+       ('G4',q),('F4',e),('E4',q),('D4',e), ('C4',dq),('R',dq)]
+L.append(song('song-row-row', 'Row, Row, Row Your Boat', 'A round in 6/8. Feel two big beats.', [
+    seq('right', ROW, {'C4':1,'D4':2,'E4':3,'F4':4,'G4':5,'C5':5})], 'right', ts=(6,8), tempo=72))
+
+PRELUDE = []
+for a,b,c,d,e_ in [('C4','E4','G4','C5','E5'), ('C4','D4','A4','D5','F5'), ('B3','D4','G4','D5','F5'), ('C4','E4','G4','C5','E5')]:
+    PRELUDE += [(a,e),(b,e),(c,e),(d,e),(e_,e),(c,e),(d,e),(e_,e)] * 2
+L.append(song('song-prelude-in-c', 'Prelude in C', 'J. S. Bach, 1722: the first four bars, as flowing broken chords.', [
+    seq('right', PRELUDE)], 'right', tempo=60))
+
+ELISE = [('E5',e),('D#5',e),('E5',e),('D#5',e),('E5',e),('B4',e), ('D5',e),('C5',e),('A4',q),('R',q),
+         ('C4',e),('E4',e),('A4',e),('B4',e),('R',q), ('E4',e),('G#4',e),('B4',e),('C5',e),('R',q),
+         ('E5',e),('D#5',e),('E5',e),('D#5',e),('E5',e),('B4',e), ('D5',e),('C5',e),('A4',q),('R',q),
+         ('C4',e),('E4',e),('A4',e),('B4',e),('R',q), ('E4',e),('C5',e),('B4',e),('A4',e),('R',q)]
+ELISE_LH = [('R',dh), ('R',dh), ('A2',q),('E3',q),('A3',q), ('E2',q),('E3',q),('G#3',q),
+            ('R',dh), ('R',dh), ('A2',q),('E3',q),('A3',q), ('A2',dh)]
+L.append(song('song-fur-elise', 'Für Elise', 'Beethoven, 1810: the famous opening, simplified, in 3/4.', [
+    seq('right', ELISE, {'E5':5,'D#5':4,'B4':2,'D5':4,'C5':3,'A4':1,'C4':1,'E4':2,'G#4':2}),
+    seq('left', ELISE_LH, {'A2':5,'E3':2,'A3':1,'E2':5,'G#3':1})], 'both', tempo=72, ts=(3,4)))
+
+# ---- The course: stages and units, in teaching order ------------------------
+COURSE = [
+ ('First Steps', 'Never played before? Start here.', [
+   ('Meet the Keyboard', 'Low, high, and where C lives', 'blue',
+     ['learn-keyboard', 'learn-music-alphabet', '14-find-every-c', '01-middle-c', '02-c-d-e']),
+   ('Fingers and Beat', 'Finger numbers and a steady pulse', 'purple',
+     ['learn-finger-numbers', 'learn-steady-beat', '03-five-finger-walk', 'practice-beat-patterns', '17-mary-had-a-little-lamb']),
+   ('Reading Music', 'The treble staff, steps and skips', 'teal',
+     ['learn-treble-staff', 'learn-steps-skips', '15-steps-and-skips', '18-au-clair-de-la-lune', 'song-lightly-row']),
+   ('The Left Hand', 'The bass clef', 'orange',
+     ['learn-bass-clef', '05-left-hand-hello', '16-left-hand-walk', '20-middle-c-position']),
+ ]),
+ ('Prep A', 'Rhythm, rests and both hands', [
+   ('Rhythm Grows', 'Eighth notes and rests', 'pink',
+     ['learn-eighth-notes', 'learn-rests', 'practice-rhythm-mix', '04-hot-cross-buns', '19-frere-jacques', 'song-saints']),
+   ('Three Beats', '3/4 time and the dotted half', 'green',
+     ['learn-three-four', '07-waltz-in-three', 'song-amazing-grace']),
+   ('Hands Together', 'Two hands, one piece', 'blue',
+     ['learn-hands-together', '08-take-turns', '13-twinkle-together', 'song-yankee-doodle']),
+ ]),
+ ('Prep B', 'Intervals, black keys and chords', [
+   ('Intervals', 'Measuring the distance between notes', 'purple',
+     ['learn-intervals', '09-thirds', '24-fourths-and-fifths', '25-left-hand-fifths', '27-au-clair-together']),
+   ('Sharps and Flats', 'The black keys get names', 'teal',
+     ['learn-sharps-flats', 'practice-black-keys', '21-g-position', '22-meet-f-sharp', '23-meet-b-flat']),
+   ('First Chords', 'Three notes at once', 'orange',
+     ['learn-chords', '10-c-major-chord', '11-left-hand-chords', '26-right-hand-chords', '28-jingle-bells']),
+ ]),
+ ('Level 1', 'Keys, dotted rhythms, major and minor', [
+   ('Key Signatures', 'G major and F major', 'pink',
+     ['learn-key-signatures', 'practice-g-major', '29-minuet-in-g', '30-minuet-together']),
+   ('Dotted Rhythms', 'Long, short', 'green',
+     ['learn-dotted-quarter', 'practice-dotted', '06-ode-to-joy', '12-ode-to-joy-together']),
+   ('Major and Minor', 'Bright and dark', 'purple',
+     ['learn-major-minor', 'practice-minor-five', 'song-happy-birthday', 'song-mountain-king']),
+ ]),
+ ('Level 2', 'Scales, progressions and 6/8', [
+   ('Scales', 'Thumb under, finger over', 'blue',
+     ['learn-scales', 'practice-c-scale', 'practice-g-scale', 'song-canon']),
+   ('Chord Progressions', 'I, IV, V and the pop loop', 'orange',
+     ['learn-primary-chords', 'practice-chord-loop', 'song-four-chords']),
+   ('Six-Eight', 'Two big beats', 'teal',
+     ['learn-six-eight', 'practice-six-eight', 'song-row-row']),
+ ]),
+ ('Level 3', 'Arpeggios and minor keys', [
+   ('Arpeggios', 'Broken chords', 'pink',
+     ['learn-arpeggios', 'practice-broken-chords', 'song-prelude-in-c']),
+   ('Minor Keys', 'A minor and G sharp', 'purple',
+     ['learn-minor-keys', 'practice-a-minor-scale', 'song-fur-elise']),
+ ]),
+]
+CONCEPT_OF = {
+ 'learn-keyboard':'keyboard', 'learn-music-alphabet':'music-alphabet', 'learn-finger-numbers':'finger-numbers',
+ 'learn-steady-beat':'steady-beat', 'learn-treble-staff':'treble-staff', 'learn-steps-skips':'steps-skips',
+ 'learn-bass-clef':'bass-clef', 'learn-eighth-notes':'eighth-notes', 'learn-rests':'rests', 'learn-three-four':'three-four',
+ 'learn-hands-together':'hands-together', 'learn-intervals':'intervals', 'learn-sharps-flats':'sharps-flats',
+ 'learn-chords':'chords', 'learn-key-signatures':'key-signatures', 'learn-dotted-quarter':'dotted-quarter',
+ 'learn-major-minor':'major-minor', 'learn-scales':'scales', 'learn-primary-chords':'primary-chords',
+ 'learn-six-eight':'six-eight', 'learn-arpeggios':'arpeggios', 'learn-minor-keys':'minor-keys',
+}
+# Existing lessons that are drills rather than songs.
+PRACTICE = {'14-find-every-c':'keyboard', '03-five-finger-walk':'finger-numbers', 'practice-beat-patterns':'steady-beat',
+            '15-steps-and-skips':'steps-skips', '05-left-hand-hello':'bass-clef', '16-left-hand-walk':'bass-clef',
+            'practice-rhythm-mix':'eighth-notes', '07-waltz-in-three':'three-four', '08-take-turns':'hands-together',
+            '09-thirds':'intervals', '24-fourths-and-fifths':'intervals', '25-left-hand-fifths':'intervals',
+            'practice-black-keys':'sharps-flats', '21-g-position':'sharps-flats',
+            '10-c-major-chord':'chords', '11-left-hand-chords':'chords', 'practice-g-major':'key-signatures',
+            'practice-dotted':'dotted-quarter', 'practice-minor-five':'major-minor', 'practice-c-scale':'scales',
+            'practice-g-scale':'scales', 'practice-chord-loop':'primary-chords', 'practice-six-eight':'six-eight',
+            'practice-broken-chords':'arpeggios', 'practice-a-minor-scale':'minor-keys'}
+byid = {l['id']: l for l in L}
+order = 0
+course_json = {'stages': []}
+for stage, sub, units in COURSE:
+    st = {'name': stage, 'subtitle': sub, 'units': []}
+    for title, usub, color, ids in units:
+        for i in ids:
+            order += 1
+            l = byid[i]
+            l['order'] = order
+            if i in CONCEPT_OF: l['kind'] = 'learn'; l['concept'] = CONCEPT_OF[i]
+            elif i in PRACTICE: l['kind'] = 'practice'; l['concept'] = PRACTICE[i]
+            else: l['kind'] = 'song'
+        st['units'].append({'title': title, 'subtitle': usub, 'color': color, 'lessons': ids})
+    course_json['stages'].append(st)
+missing = [l['id'] for l in L if l['order'] == 0 or l['id'] not in sum([u[3] for s_ in COURSE for u in s_[2]], [])]
+assert not missing, missing
+course_dir = os.path.join(os.path.dirname(OUT.rstrip('/')), 'Course')
+os.makedirs(course_dir, exist_ok=True)
+with open(os.path.join(course_dir, 'course.json'), 'w') as f:
+    json.dump(course_json, f, indent=1)
+
 os.makedirs(OUT, exist_ok=True)
 for l in L:
     with open(os.path.join(OUT, l['id'] + '.json'), 'w') as f:

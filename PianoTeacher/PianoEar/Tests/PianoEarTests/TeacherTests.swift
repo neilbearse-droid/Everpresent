@@ -15,24 +15,42 @@ struct TeacherTests {
     func everyLessonMakesAGoodRun(_ id: String) {
         let lesson = Self.lesson(id)
         let run = Teacher.challenges(for: lesson)
-        #expect((5...9).contains(run.count), "\(id): \(run.count) challenges")
-        #expect(run.first?.kind == .findNote)
+        switch lesson.lessonKind {
+        case .song:
+            #expect((5...9).contains(run.count), "\(id): \(run.count) challenges")
+            #expect(run.first?.kind == .findNote)
+        case .practice:
+            #expect((7...11).contains(run.count), "\(id): \(run.count) challenges")
+            #expect(run.first?.kind == .findNote)
+        case .learn:
+            // Explain first; every check comes after something was explained.
+            #expect((6...12).contains(run.count), "\(id): \(run.count) challenges")
+            #expect(run.first?.kind == .explain)
+            #expect(run.filter { $0.kind == .explain }.count >= 2)
+        }
         #expect(run.last?.kind == .readAndPlay)
         #expect(run.map(\.id) == Array(0..<run.count))
-        // Never two of the same kind in a row: it should feel varied.
-        for (a, b) in zip(run, run.dropFirst()) { #expect(a.kind != b.kind, "\(id): two \(a.kind) in a row") }
+        // Never two of the same kind in a row in songs and practice: it
+        // should feel varied. (Learn lessons follow the concept's steps.)
+        if lesson.lessonKind != .learn {
+            for (a, b) in zip(run, run.dropFirst()) { #expect(a.kind != b.kind, "\(id): two \(a.kind) in a row") }
+        }
         for c in run {
             #expect(!WaitModeSession.steps(for: c.phrase).isEmpty, "\(id): challenge \(c.id) has nothing to play")
             switch c.kind {
             case .nameNote:
                 let answer = try! #require(c.answer)
-                #expect(c.choices.count == 3 && c.choices.contains(answer))
-                #expect(Set(c.choices.map { Teacher.letter($0) }).count == 3, "\(id): repeated note names \(c.choices)")
+                #expect((2...3).contains(c.choices.count) && c.choices.contains(answer))
+                #expect(Set(c.choices.map { Teacher.letter($0) }).count == c.choices.count, "\(id): repeated note names \(c.choices)")
+            case .quiz:
+                let answer = try! #require(c.answer)
+                #expect(c.options.indices.contains(answer) && c.options.count >= 2 && Set(c.options).count == c.options.count)
             case .whichNote:
                 let answer = try! #require(c.answer)
                 #expect(c.choices.contains(answer) && (2...3).contains(c.choices.count))
                 for a in c.choices { for b in c.choices where a < b {
-                    #expect(b - a >= 2 && ![12, 19, 24].contains(b - a), "\(id): choices \(c.choices) are too alike")
+                    // Semitones only where the semitone is the point (major/minor, sharps).
+                    #expect(b - a >= (lesson.lessonKind == .song ? 2 : 1) && ![12, 19, 24].contains(b - a), "\(id): choices \(c.choices) are too alike")
                 } }
                 #expect(WaitModeSession.steps(for: c.phrase).map(\.notes) == [[answer]])
             default: break
@@ -151,11 +169,30 @@ struct TeacherTests {
         #expect(perfect.stars == 3)
     }
 
-    @Test func courseHasSixUnitsOfFive() {
-        #expect(Course.units.count == 6)
-        #expect(Course.units.allSatisfy { $0.lessonIDs.count == 5 })
-        #expect(Course.units.flatMap(\.lessonIDs) == LessonLibrary.all.sorted { $0.order < $1.order }.map(\.id))
-        #expect(Course.unit(containing: "12-ode-to-joy-together")?.id == 3)
+    /// From never played to Level 3, and every unit teaches before it
+    /// drills, and drills before it plays songs.
+    @Test func courseTeachesConceptsBeforeSongs() {
+        #expect(Course.stages.map(\.name) == ["First Steps", "Prep A", "Prep B", "Level 1", "Level 2", "Level 3"])
+        let ids = Course.units.flatMap(\.lessonIDs)
+        #expect(ids == LessonLibrary.all.sorted { $0.order < $1.order }.map(\.id))
+        #expect(Set(ids).count == LessonLibrary.all.count)
+        for u in Course.units {
+            let kinds = u.lessonIDs.map { Self.lesson($0).lessonKind }
+            #expect(kinds.first == .learn, "\(u.title) starts with \(kinds.first!)")
+            #expect(kinds == kinds.sorted(), "\(u.title): \(kinds)")
+            #expect(kinds.last == .song, "\(u.title) ends without a song")
+            #expect((3...6).contains(u.lessonIDs.count))
+        }
+        // Every learn and practice lesson names a concept that exists, and
+        // a concept is learned before it is practised.
+        var learned: Set<String> = []
+        for id in ids {
+            let l = Self.lesson(id)
+            if l.lessonKind == .song { continue }
+            let c = try! #require(Concepts.concept(l.concept), "\(id) has no concept")
+            if l.lessonKind == .learn { learned.insert(c.id) } else { #expect(learned.contains(c.id), "\(id) drills \(c.id) before it is taught") }
+        }
+        #expect(learned.count == Concepts.all.count)
     }
 
     @Test func wardrobeUnlocksInOrder() {
@@ -194,7 +231,7 @@ struct TeacherTests {
         #expect(kinds.last == .readAndPlay)
         #expect(kinds.contains(.improvise))           // even-numbered lessons
         // The warm-up reviews the lesson before.
-        let previous = Set(Teacher.singleNotes(in: Self.lesson("05-left-hand-hello")))
+        let previous = Set(Teacher.singleNotes(in: Teacher.previousLesson(before: Self.lesson("06-ode-to-joy"))!))
         let warm = WaitModeSession.steps(for: run[0].phrase)[0].notes
         #expect(warm.isSubset(of: previous))
     }

@@ -1,0 +1,77 @@
+{
+ "id": "learn-chords",
+ "order": 43,
+ "title": "Chords",
+ "summary": "Three notes at once.",
+ "tempo": 72,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 4,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    3,
+    5
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 4,
+   "notes": [
+    60,
+    65,
+    69
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    4,
+    5
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 4,
+   "notes": [
+    59,
+    62,
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    2,
+    5
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 4,
+   "notes": [
+    60,
+    64,
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    1,
+    3,
+    5
+   ]
+  }
+ ],
+ "kind": "learn",
+ "concept": "chords"
+}

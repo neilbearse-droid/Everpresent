@@ -1,6 +1,6 @@
 {
  "id": "04-hot-cross-buns",
- "order": 4,
+ "order": 23,
  "title": "Hot Cross Buns",
  "summary": "A traditional tune with quick eighth notes.",
  "tempo": 90,
@@ -198,5 +198,6 @@
     1
    ]
   }
- ]
+ ],
+ "kind": "song"
 }

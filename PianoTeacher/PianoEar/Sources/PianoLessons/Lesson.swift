@@ -39,6 +39,21 @@ public struct LessonEvent: Codable, Sendable, Equatable {
     }
 }
 
+/// The three kinds of lesson in a unit, always in this order: learn the
+/// idea, practise it, then use it in real music.
+public enum LessonKind: String, Codable, Sendable, CaseIterable, Comparable {
+    /// Pip explains one concept in small steps, checking each one.
+    case learn
+    /// Quick, varied drills on the concept, mixed with review.
+    case practice
+    /// A real piece that uses it.
+    case song
+
+    public static func < (a: LessonKind, b: LessonKind) -> Bool {
+        allCases.firstIndex(of: a)! < allCases.firstIndex(of: b)!
+    }
+}
+
 /// A lesson as stored in JSON (see `Lessons/*.json`).
 public struct Lesson: Codable, Sendable, Identifiable, Equatable {
     public var id: String
@@ -55,6 +70,13 @@ public struct Lesson: Codable, Sendable, Identifiable, Equatable {
     public var keySignature: Int
     public var hands: Hand
     public var events: [LessonEvent]
+    /// What sort of lesson it is on the path (see `LessonKind`). Missing
+    /// means a song.
+    public var kind: LessonKind? = nil
+    /// The concept a learn or practice lesson teaches (see `Concepts`).
+    public var concept: String? = nil
+
+    public var lessonKind: LessonKind { kind ?? .song }
 
     /// Length of one bar, in quarter-note beats.
     public var beatsPerBar: Double {
