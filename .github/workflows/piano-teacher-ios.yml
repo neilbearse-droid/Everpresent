@@ -1,0 +1,37 @@
+name: Piano Teacher iPad build
+
+# Compiles the iPad app (no signing) and runs the PianoEar tests on a Mac,
+# so build errors show up without Neil's Mac. Only runs when PianoTeacher changes.
+on:
+  push:
+    branches: ["claude/**"]
+    paths: ["PianoTeacher/**", ".github/workflows/piano-teacher-ios.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: piano-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ipad:
+    runs-on: macos-15
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: Xcode version
+        run: |
+          sudo xcode-select -s "$(ls -d /Applications/Xcode_16*.app | sort -V | tail -1)"
+          xcodebuild -version
+      - name: Build for iPad simulator
+        working-directory: PianoTeacher/PianoTeacherApp
+        run: |
+          set -o pipefail
+          xcodebuild -project PianoTeacher.xcodeproj -scheme PianoTeacher \
+            -destination 'generic/platform=iOS Simulator' \
+            -configuration Debug CODE_SIGNING_ALLOWED=NO build 2>&1 | tee build.log \
+            | grep -E "error:|warning:|BUILD (SUCCEEDED|FAILED)" || true
+          grep -q "BUILD SUCCEEDED" build.log
+      - name: PianoEar tests (macOS)
+        if: always()
+        working-directory: PianoTeacher/PianoEar
+        run: swift test 2>&1 | tail -15
