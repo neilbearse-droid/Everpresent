@@ -79,3 +79,43 @@ about to play.
 
 Facts are short and checkable. Famous tales that historians aren't sure of
 are marked "the story goes".
+
+## The deep expansion: Pop Studio and more songs
+
+The course now runs First Steps → Prep A → Prep B → Level 1 → **Pop Studio**
+→ Level 2 → Level 3: 108 lessons, every unit still teaching the idea first,
+then drilling it, then playing songs with it.
+
+**Pop Studio** sits right after Level 1, as soon as the kids know chords and
+major/minor, because that's when pop becomes playable and it's the stage teens
+care most about:
+
+| Unit | New ideas | Songs |
+|---|---|---|
+| Chord Charts | chord symbols (C, Am, F, G) | Hometown Lights (original, the 50s progression) |
+| The Pop Loop | I–V–vi–IV; inversions | Sunset Drive (original, vi–IV–I–V) |
+| Grooves | syncopation; boom-chick pop patterns | The Entertainer (Joplin), Neon Nights (original synth-pop) |
+| Blues and Riffs | the 12-bar blues; the blues scale | Level Up Boogie, Riff Machine (originals) |
+
+**Why no current chart hits as note-for-note lessons.** Their melodies and
+arrangements are copyrighted, and this repository is public. Instead the app
+teaches the skill pop pianists actually use: reading **chord charts**. The
+**Song Book** lets the kids type the chords of any song they love (chord
+progressions belong to nobody), then:
+
+- **Practice**: the ear checks every chord, with smooth inversions chosen the
+  way a pianist would (the hand barely moves).
+- **Jam**: the microphone switches off, the real song plays on a speaker, and
+  the chords move on a visual beat with tempo, key-shift and count-in.
+
+Starter charts: the pop loop, the moody loop, the 50s progression, Canon
+chords, the Royal Road, the 12-bar blues, House of the Rising Sun and
+Greensleeves.
+
+**More public-domain favourites** across the stages: Oh! Susanna, We Wish You
+a Merry Christmas, Eine kleine Nachtmusik, Auld Lang Syne, Deck the Halls, a
+sea shanty, Beethoven's Fifth, Carol of the Bells, Korobeiniki (the Tetris
+tune), Vivaldi's Spring, Morning Mood, Silent Night, the Moonlight Sonata and
+Greensleeves. A new **Motifs** unit (Level 1) teaches how short ideas build
+whole pieces. Every new song has a Time Machine card, including a new **Modern
+& Pop** era (the 50s progression, the synthesizer, the four-chord loop).

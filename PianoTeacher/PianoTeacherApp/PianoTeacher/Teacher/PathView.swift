@@ -155,6 +155,14 @@ struct PathView: View {
             .font(.headline)
 
             Button {
+                path.append(.songBook)
+            } label: {
+                Label("Song Book", systemImage: "book.fill").frame(maxWidth: .infinity)
+            }
+            .glassButton(tint: .teal)
+            .font(.headline)
+
+            Button {
                 showCloset = true
             } label: {
                 Label("Dress up Pip", systemImage: "tshirt.fill").frame(maxWidth: .infinity)

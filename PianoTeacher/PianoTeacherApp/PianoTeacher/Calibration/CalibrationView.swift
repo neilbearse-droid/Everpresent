@@ -52,6 +52,13 @@ struct CalibrationView: View {
         .padding(40)
         .screenBackground(.purple)
         .navigationTitle("Set Up the Piano")
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink(value: Route.timingCheck) {
+                    Label("Timing Check", systemImage: "metronome")
+                }
+            }
+        }
         .onAppear { ear.acquire(); ear.expect([]) }
         .onDisappear { ear.release() }
     }

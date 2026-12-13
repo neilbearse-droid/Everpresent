@@ -36,11 +36,13 @@ public struct PlayRecord: Sendable, Equatable {
     }
 
     /// A real lesson played (not a chest or quest reward, not the Arcade).
-    public var isLesson: Bool { mode != "chest" && mode != "quest" && mode != "arcade" }
+    public var isLesson: Bool { mode != "chest" && mode != "quest" && mode != "arcade" && mode != "songbook" }
     /// An Arcade game.
     public var isArcade: Bool { mode == "arcade" }
-    /// Time at the piano: lessons and Arcade games.
-    public var isPlaying: Bool { isLesson || isArcade }
+    /// A song from the Song Book.
+    public var isSongBook: Bool { mode == "songbook" }
+    /// Time at the piano: lessons, Arcade games and Song Book songs.
+    public var isPlaying: Bool { isLesson || isArcade || isSongBook }
 }
 
 // MARK: - Levels
@@ -91,7 +93,7 @@ public struct PlayerLevel: Sendable, Equatable {
 public struct Quest: Sendable, Equatable, Identifiable {
     public enum Kind: String, Sendable, CaseIterable {
         case lessons, xp, combo, threeStars, earTraining, rhythm, duet, minutes, newLesson, spotDrill
-        case arcade, rushScore, pipSaysScore
+        case arcade, rushScore, pipSaysScore, songBook
     }
     public var kind: Kind
     public var target: Int
@@ -113,6 +115,7 @@ public struct Quest: Sendable, Equatable, Identifiable {
         case .arcade: "Play an Arcade game"
         case .rushScore: "Score \(target) in Note Rush"
         case .pipSaysScore: "Remember \(target) notes in Pip Says"
+        case .songBook: "Play a song from your Song Book"
         }
     }
 
@@ -131,6 +134,7 @@ public struct Quest: Sendable, Equatable, Identifiable {
         case .arcade: "gamecontroller.fill"
         case .rushScore: "bolt.fill"
         case .pipSaysScore: "brain.head.profile"
+        case .songBook: "book.fill"
         }
     }
 
@@ -158,6 +162,7 @@ public struct Quest: Sendable, Equatable, Identifiable {
             value = games.filter { $0.lessonID == ArcadeGame.noteRush.rawValue }.map(\.score).max() ?? 0
         case .pipSaysScore:
             value = games.filter { $0.lessonID == ArcadeGame.pipSays.rawValue }.map(\.score).max() ?? 0
+        case .songBook: value = today.filter(\.isSongBook).count
         }
         return min(value, target)
     }
@@ -195,6 +200,7 @@ public enum DailyQuests {
         Quest(kind: .arcade, target: 1, reward: 10),
         Quest(kind: .rushScore, target: 200, reward: 15),
         Quest(kind: .pipSaysScore, target: 5, reward: 15),
+        Quest(kind: .songBook, target: 1, reward: 15),
     ]
 
     /// Today's three quests: an easy one, a skill one and a stretch one,
@@ -205,7 +211,7 @@ public enum DailyQuests {
         let seed: Int = y * 10000 + m * 100 + d
         var rng = LessonRandom(seed: UInt64(seed))
         let easy = pool.filter { [.lessons, .minutes, .arcade].contains($0.kind) && $0.reward <= 15 }
-        let skill = pool.filter { [.combo, .earTraining, .rhythm, .duet, .spotDrill, .rushScore, .pipSaysScore].contains($0.kind) }
+        let skill = pool.filter { [.combo, .earTraining, .rhythm, .duet, .spotDrill, .rushScore, .pipSaysScore, .songBook].contains($0.kind) }
         let stretch = pool.filter { $0.reward >= 20 }
         var out: [Quest] = []
         for bucket in [easy, skill, stretch] {
@@ -324,6 +330,16 @@ public enum Achievements {
                 }
             }
             return broken >= 3
+        },
+        Achievement(id: "chart-reader", title: "Chart Reader", detail: "Play 3 different songs from your Song Book",
+                    symbol: "book.fill", tier: 2) { f in
+            Set(f.records.filter(\.isSongBook).map(\.lessonID)).count >= 3
+        },
+        Achievement(id: "pop-star", title: "Pop Star", detail: "Finish every Pop Studio song",
+                    symbol: "music.mic", tier: 3) { f in
+            let pop = Course.stages.first { $0.name == "Pop Studio" }?.units.flatMap(\.lessonIDs) ?? []
+            let songs = pop.filter { id in LessonLibrary.all.first { $0.id == id }?.lessonKind == .song }
+            return !songs.isEmpty && songs.allSatisfy { (f.starsByLesson[$0] ?? 0) > 0 }
         },
         Achievement(id: "xp-1000", title: "Thousand Club", detail: "Earn 1,000 XP",
                     symbol: "bolt.circle.fill", tier: 2) { $0.totalXP >= 1000 },

@@ -8,7 +8,8 @@ enum Route: Hashable {
     case play(String, Int)        // lesson id, tempo percent
     case teach(String)            // lesson id, with Pip
     case findTheNote, freePlay, calibration, timingCheck, parent, earLab, fixtureRecorder, path
-    case arcade, noteRush, pipSays
+    case arcade, noteRush, pipSays, songBook
+    case chartPractice(ChartSpec), jam(ChartSpec)
 }
 
 struct HomeView: View {
@@ -71,8 +72,8 @@ struct HomeView: View {
                             HomeCard(title: "Set Up the Piano", subtitle: "Teach me what your piano sounds like", symbol: "slider.horizontal.3", color: .purple) {
                                 path.append(.calibration)
                             }
-                            HomeCard(title: "Timing Check", subtitle: "Play along so Play mode judges fairly", symbol: "metronome", color: .teal) {
-                                path.append(.timingCheck)
+                            HomeCard(title: "Song Book", subtitle: "Type the chords of any song. Play it!", symbol: "book.fill", color: .teal) {
+                                path.append(.songBook)
                             }
                             GrownUpsCard { path.append(.parent) }
                         }
@@ -124,6 +125,9 @@ struct HomeView: View {
                 case .arcade: ArcadeView(path: $path)
                 case .noteRush: NoteRushView()
                 case .pipSays: PipSaysView()
+                case .songBook: SongBookView(path: $path)
+                case .chartPractice(let spec): ChartPracticeView(spec: spec).id(spec)
+                case .jam(let spec): JamView(spec: spec).id(spec)
                 }
             }
             .sheet(item: $editing) { target in ProfileEditor(target: target) }
@@ -186,6 +190,11 @@ extension HomeView {
             }
             try? modelContext.save()
         }
+        if spec == "songBook" {
+            modelContext.insert(SongChart(title: "Our favourite song", chords: "G D Em C\nG D C C", tempo: 100,
+                                          profileID: player.currentID))
+            try? modelContext.save()
+        }
         let parts = spec.split(separator: ":").map(String.init)
         let route: Route? = switch parts.first {
         case "lessons": .lessons
@@ -202,6 +211,9 @@ extension HomeView {
         case "arcade": .arcade
         case "noteRush": .noteRush
         case "pipSays": .pipSays
+        case "songBook": .songBook
+        case "chartPractice": .chartPractice(ChartSpec(ChordCharts.starters[0]))
+        case "jam": .jam(ChartSpec(ChordCharts.starters[5]))
         default: nil
         }
         if let route { path = [route] }

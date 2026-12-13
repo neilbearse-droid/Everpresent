@@ -34,9 +34,10 @@ struct GamificationTests {
                               seconds: 60, score: 400)
         let pipSays = PlayRecord(lessonID: ArcadeGame.pipSays.rawValue, date: day, xp: 20, mode: "arcade",
                                  seconds: 60, score: 8)
+        let chart = PlayRecord(lessonID: "songbook:starter-pop-loop", date: day, xp: 15, mode: "songbook", seconds: 90)
         // Every quest in the pool can be finished in one good day.
         for quest in DailyQuests.pool {
-            let today = quest.kind == .lessons ? [lesson, lesson, rush, pipSays] : [lesson, rush, pipSays]
+            let today = quest.kind == .lessons ? [lesson, lesson, rush, pipSays, chart] : [lesson, rush, pipSays, chart]
             if quest.kind == .threeStars && quest.target > 1 { continue }
             #expect(quest.isDone(today: today, everBefore: []), "\(quest.title)")
         }
