@@ -156,3 +156,37 @@ jobs:
       - name: API log on failure
         if: failure()
         run: cat api.log
+
+  # Shell (watch + Mac service) lives under shell/ and is independent of the
+  # app above. Service tests decode real audio, so ffmpeg is installed.
+  shell-service:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || !startsWith(github.head_ref, 'claude/')
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: shell/service
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: shell/service/requirements.lock
+      - name: ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+      - name: Install
+        run: pip install -r requirements.lock
+      - name: Lint
+        run: ruff check .. && ruff format --check ..
+      - name: Tests (includes OpenAPI contract drift)
+        run: python -m pytest -q
+
+  shell-core:
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || !startsWith(github.head_ref, 'claude/')
+    runs-on: ubuntu-latest
+    container: swift:6.1-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: ShellCore tests (state machine, storage, API contract)
+        working-directory: shell/watch/ShellCore
+        run: swift test

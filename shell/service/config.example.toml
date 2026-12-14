@@ -1,0 +1,45 @@
+# Shell service configuration. Copy to ~/ShellService/config.toml (outside the
+# repo) and edit. Relative paths resolve against this file's folder.
+# Everything defaults to fixtures and mocks: nothing paid, nothing private.
+
+[service]
+data_dir = "var"                 # SQLite, transient audio. Keep it local.
+host = "0.0.0.0"                 # LAN; needs [tls]. Use 127.0.0.1 for simulator-only.
+port = 8443
+hostname = "shell.example.net"   # must match the certificate (see docs/network.md)
+default_workspace = "synthetic"
+retention_hours = 24
+ffmpeg = "/opt/homebrew/bin/ffmpeg"
+
+[tls]
+certfile = "/Users/YOU/ShellService/tls/fullchain.pem"
+keyfile = "/Users/YOU/ShellService/tls/privkey.pem"
+
+[workspaces.synthetic]
+display_name = "Synthetic demo"
+dojo_dir = "/path/to/Everpresent/shell/fixtures/dojo"
+vocabulary_file = "/path/to/Everpresent/shell/fixtures/vocabulary/synthetic.txt"
+demo = true
+
+# Enable only when Neil approves a real workspace. Point at a read-only copy
+# of approved exports; never at the source of truth.
+# [workspaces.smith]
+# display_name = "Smith"
+# dojo_dir = "/Users/YOU/ShellService/dojo/smith"      # SPLINTER.md, OPERATIONS.md, roster.json, ...
+# vocabulary_file = "/Users/YOU/ShellService/dojo/smith/vocabulary.txt"
+# demo = false
+
+[transcriber]
+provider = "fixture"             # fixture | whisper_cpp
+# provider = "whisper_cpp"
+# whisper_cli = "/opt/homebrew/bin/whisper-cli"
+# whisper_model = "/Users/YOU/models/ggml-large-v3-turbo.bin"
+threads = 6
+use_hints = true
+
+[llm]
+provider = "mock"                # mock | anthropic (paid; key stays on the Mac)
+model = "claude-opus-5-5"
+effort = "medium"
+max_tokens = 4000
+fallbacks = true                 # server-side refusal fallback

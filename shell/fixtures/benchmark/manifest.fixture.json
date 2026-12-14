@@ -1,0 +1,16 @@
+{
+  "_comment": "Runs the benchmark pipeline end to end on the synthetic tone clips with the fixture transcriber. Proves the harness, not the model.",
+  "clips": [
+    {"file": "../audio/donnie-cpl.m4a", "setting": "quiet",
+     "reference": "Donnie, give me three checks for a jump in MMA cost per lead.",
+     "entities": ["Donnie", "MMA"]},
+    {"file": "../audio/karai-pacing.m4a", "setting": "kitchen",
+     "reference": "Karai, pacing is fifteen per cent behind, not fifty.",
+     "entities": ["Karai"]},
+    {"file": "../audio/raph-unicode.m4a", "setting": "walking",
+     "reference": "Raph, what’s the risk in moving $125,000 from Queen’s to Smith? Don’t change anything.",
+     "entities": ["Raph", "Queen's", "Smith"]},
+    {"file": "../audio/silence.m4a", "setting": "quiet",
+     "reference": "Nothing was said.", "entities": []}
+  ]
+}

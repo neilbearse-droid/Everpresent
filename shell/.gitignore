@@ -1,0 +1,18 @@
+# Never commit recordings, databases, local config, credentials or private Dojo files.
+var/
+**/var/
+bench-out/
+*.sqlite3
+*.sqlite3-*
+config.toml
+*.pem
+*.key
+*.p12
+recordings/
+private/
+# Xcode
+watch/build/
+watch/DerivedData/
+xcuserdata/
+.build/
+.swiftpm/

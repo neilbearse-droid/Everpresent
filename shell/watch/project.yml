@@ -1,0 +1,76 @@
+# XcodeGen spec: `brew install xcodegen && xcodegen generate` in shell/watch
+# produces Shell.xcodeproj with a shared "Shell" scheme. The generated project
+# is committed so it opens without XcodeGen, but this file is the source of
+# truth: regenerate after editing it.
+name: Shell
+options:
+  bundleIdPrefix: com.example.shell        # set to your own reverse-DNS prefix
+  deploymentTarget:
+    watchOS: "10.0"                        # confirm against the Ultra's installed watchOS
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    DEVELOPMENT_TEAM: ""                   # your Apple Developer team ID, for device builds
+    CODE_SIGN_STYLE: Automatic
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+packages:
+  ShellCore:
+    path: ShellCore
+targets:
+  Shell:
+    type: application
+    platform: watchOS
+    sources:
+      - path: Shell
+      # Sample clips for the simulator demo (Settings > Sample clips, debug builds).
+      - path: ../fixtures/audio/donnie-cpl.m4a
+        buildPhase: resources
+      - path: ../fixtures/audio/which-first.m4a
+        buildPhase: resources
+      - path: ../fixtures/audio/splinter-hooks.m4a
+        buildPhase: resources
+      - path: ../fixtures/audio/raph-unicode.m4a
+        buildPhase: resources
+      - path: ../fixtures/audio/silence.m4a
+        buildPhase: resources
+    dependencies:
+      - package: ShellCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.shell.watchkitapp
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_KEY_CFBundleDisplayName: Shell
+        INFOPLIST_KEY_WKWatchOnly: YES
+        INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
+        INFOPLIST_KEY_NSMicrophoneUsageDescription: "Shell records only while you tap the microphone, so your Mac can transcribe it for you to check before anything is sent."
+        SKIP_INSTALL: NO
+  ShellTests:
+    type: bundle.unit-test
+    platform: watchOS
+    sources:
+      - path: ShellCore/Tests/ShellCoreTests
+    dependencies:
+      - target: Shell
+      - package: ShellCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.example.shell.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Shell:
+    shared: true
+    build:
+      targets:
+        Shell: all
+        ShellTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets: [ShellTests]
+    archive:
+      config: Release

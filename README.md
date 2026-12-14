@@ -129,3 +129,7 @@ pending the §12.1 labeled seed queries, see DECISIONS.md M6.1 — the §6.4
 recommendation matrix with web-search/training/AIO branches, and the
 Citations screen + AIO share tiles). **That completes the specced milestone
 plan (M0–M6).** Decisions of record live in `DECISIONS.md`.
+
+## Shell (watch)
+
+`shell/` holds Shell, a separate project: an Apple Watch app plus a small Mac service for talking to the Dojo. It shares no code with EverPresent. Start with `shell/README.md`.

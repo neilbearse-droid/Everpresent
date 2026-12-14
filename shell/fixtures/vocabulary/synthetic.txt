@@ -1,0 +1,17 @@
+# Workspace vocabulary hints. One term per line. Hints only: nothing is ever
+# substituted in the transcript afterwards.
+TWOSIX.TWO
+Botnia
+Renoun
+SportsHeadz
+Smith
+Queen's
+EMBA Americas
+MMA
+MMAI
+CIB
+Klaviyo
+Pardot
+Dataslayer
+GA4
+Patagonia Burlington
