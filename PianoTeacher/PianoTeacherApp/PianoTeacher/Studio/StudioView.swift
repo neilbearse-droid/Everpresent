@@ -270,6 +270,7 @@ struct StudioView: View {
             Button("Song Book", systemImage: "book.fill") { path.append(.songBook) }.glassButton()
             Button("Arcade", systemImage: "gamecontroller.fill") { path.append(.arcade) }.glassButton()
             Button("Bug Hunt", systemImage: "ladybug.fill") { path.append(.bugs) }.glassButton()
+            Button("Then & Now", systemImage: "waveform.circle.fill") { path.append(.thenAndNow) }.glassButton()
             Button("Recital Prep", systemImage: "star.fill") { path.append(.recital) }.glassButton()
             Button("My Pieces", systemImage: "doc.richtext.fill") { path.append(.myPieces) }.glassButton()
         }

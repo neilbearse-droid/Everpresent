@@ -84,6 +84,11 @@ final class EarSession {
         }
     }
 
+    /// Stops a `record(seconds:)` early; it returns what it has.
+    func stopRecording() {
+        mic.pipeline.finishRecording()
+    }
+
     func apply(_ calibration: Calibration?) {
         self.calibration = calibration
         mic.pipeline.apply(calibration)

@@ -113,6 +113,15 @@ final class ListeningPipeline: @unchecked Sendable {
         }
     }
 
+    /// Ends a recording early, handing over what was captured so far.
+    func finishRecording() {
+        queue.async {
+            guard let done = self.recordingDone else { return }
+            self.recordingDone = nil
+            done(self.recording)
+        }
+    }
+
     // MARK: Analysis queue
 
     private func pump() {

@@ -22,6 +22,6 @@ struct PianoTeacherApp: App {
                 .environment(voice)
                 .environment(player)
         }
-        .modelContainer(for: [PianoSetup.self, LessonResult.self, Profile.self, PracticeLog.self, SongChart.self])
+        .modelContainer(for: [PianoSetup.self, LessonResult.self, Profile.self, PracticeLog.self, SongChart.self, Take.self])
     }
 }

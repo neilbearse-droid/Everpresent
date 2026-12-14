@@ -24,6 +24,8 @@ enum Route: Hashable {
     case partners
     /// Ear Detective (play by ear).
     case detective
+    /// Then & Now recordings.
+    case thenAndNow
 }
 
 struct HomeView: View {
@@ -147,6 +149,7 @@ struct HomeView: View {
                 case .breathe: BreatheView()
                 case .bugs: BugsView(path: $path)
                 case .detective: DetectiveView(path: $path)
+                case .thenAndNow: ThenAndNowView(path: $path)
                 case .partners: PartnersView(path: $path)
                 case .fixIt(let id):
                     if let mission = FixIt.missionLesson(id) {
@@ -310,6 +313,16 @@ extension HomeView {
                                           profileID: player.currentID))
             try? modelContext.save()
         }
+        if spec == "thenAndNow" {
+            modelContext.insert(LessonResult(lessonID: "06-ode-to-joy", playedAt: Date(), stars: 3, accuracy: 1, wrongAttempts: 0,
+                                             seconds: 60, profileID: player.currentID))
+            for days in [21.0, 0.0] {
+                let t = Take(profileID: player.currentID, pieceID: "06-ode-to-joy", title: "Ode to Joy", seconds: 34)
+                t.recordedAt = Date().addingTimeInterval(-86_400 * days)
+                modelContext.insert(t)
+            }
+            try? modelContext.save()
+        }
         if spec == "duet" { player.partner = DuetPartner(profileID: nil, name: "Alex", tint: .orange) }
         let parts = spec.split(separator: ":").map(String.init)
         let route: Route? = switch parts.first {
@@ -322,6 +335,7 @@ extension HomeView {
         case "bugs": .bugs
         case "partners": .partners
         case "detective": .detective
+        case "thenAndNow": .thenAndNow
         case "duet": .learn(Duets.prefix + "06-ode-to-joy")
         case "fixit" where parts.count > 1: .fixIt(parts.dropFirst().joined(separator: ":"))
         case "perform" where parts.count > 1: .perform(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)
