@@ -137,6 +137,7 @@ struct PipSaysView: View {
                 Label("Start", systemImage: "play.fill").font(.title.bold()).frame(minWidth: 220)
             }
             .glassButton(prominent: true, tint: .teal)
+            .voiceButton("Start") { begin() }
         }
         .padding(40)
         .glassPanel(cornerRadius: 40)

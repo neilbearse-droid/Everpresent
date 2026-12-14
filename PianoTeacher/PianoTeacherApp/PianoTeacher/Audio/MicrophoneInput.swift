@@ -167,6 +167,8 @@ final class MicrophoneInput: NoteInputSource, @unchecked Sendable {
     let noteEvents: AsyncStream<NoteEvent>
     let pipeline: ListeningPipeline
     private let engine = AVAudioEngine()
+    /// Speech recognition for voice buttons reads the same microphone.
+    let voiceTap = VoiceTap()
     private let player = AVAudioPlayerNode()
     private(set) var sampleRate: Double = 48000
     private(set) var isRunning = false
@@ -200,7 +202,7 @@ final class MicrophoneInput: NoteInputSource, @unchecked Sendable {
 
         input.removeTap(onBus: 0)
         input.installTap(onBus: 0, bufferSize: 256, format: format,
-                         block: Self.makeTap(ring: pipeline.ring, clock: pipeline.clock))
+                         block: Self.makeTap(ring: pipeline.ring, clock: pipeline.clock, voice: voiceTap))
         // The teacher's voice.
         if player.engine == nil { engine.attach(player) }
         let playFormat = AVAudioFormat(standardFormatWithSampleRate: sampleRate, channels: 1)
@@ -253,11 +255,12 @@ final class MicrophoneInput: NoteInputSource, @unchecked Sendable {
 
     /// Built outside any actor so the block is not tied to the main actor
     /// (it runs on the audio thread). It only copies samples.
-    private static func makeTap(ring: SampleRingBuffer, clock: HostClock) -> AVAudioNodeTapBlock {
+    private static func makeTap(ring: SampleRingBuffer, clock: HostClock, voice: VoiceTap) -> AVAudioNodeTapBlock {
         return { buffer, time in
             guard let channels = buffer.floatChannelData else { return }
             clock.noteBuffer(hostTime: time.hostTime)
             ring.write(channels[0], count: Int(buffer.frameLength))
+            voice.append(buffer)       // voice buttons, when listening
         }
     }
 }

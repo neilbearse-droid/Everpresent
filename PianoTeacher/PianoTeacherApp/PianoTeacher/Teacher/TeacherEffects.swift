@@ -54,6 +54,7 @@ struct LessonIntro: View {
                     }
                     .glassButton(prominent: true, tint: .green)
                     .controlSize(.extraLarge)
+                    .voiceButton("Let's go!", action: go)
                     .padding(.top, 12)
                 }
                 .offset(x: appeared ? 0 : 60)

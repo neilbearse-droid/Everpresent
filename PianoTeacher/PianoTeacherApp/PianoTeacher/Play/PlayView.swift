@@ -97,6 +97,7 @@ struct PlayView: View {
                 .glassButton(prominent: true, tint: player.tint)
                 .controlSize(.extraLarge)
                 .disabled(ear.status != .running)
+                .voiceButton("Start", enabled: ear.status == .running) { start() }
                 .transition(.scale.combined(with: .opacity))
             }
             if showFinish {
@@ -335,7 +336,9 @@ private struct PlayFinishOverlay: View {
                 }
                 HStack(spacing: 16) {
                     Button("Play again", systemImage: "arrow.counterclockwise", action: playAgain).glassButton()
+                        .voiceButton("Play again", action: playAgain)
                     Button("Done", systemImage: "checkmark", action: done).glassButton(prominent: true, tint: .green)
+                        .voiceButton("Done", action: done)
                 }
                 .controlSize(.extraLarge)
                 .font(.title3.bold())

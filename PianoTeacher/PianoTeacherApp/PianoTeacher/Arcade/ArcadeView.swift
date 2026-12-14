@@ -130,6 +130,8 @@ private struct GameCard: View {
     let detail: String
     let play: () -> Void
 
+    private var playLabel: String { "Play \(game.title.buddied(player.buddy))" }
+
     var body: some View {
         let mine = board.best(game, for: me)
         let medal = game.medal(for: mine)
@@ -178,9 +180,10 @@ private struct GameCard: View {
             }
             Text(detail).font(.footnote.weight(.semibold)).foregroundStyle(.secondary)
             Button(action: play) {
-                Label("Play", systemImage: "play.fill").font(.title2.bold()).frame(maxWidth: .infinity)
+                Label(playLabel, systemImage: "play.fill").font(.title2.bold()).frame(maxWidth: .infinity)
             }
             .glassButton(prominent: true, tint: game == .noteRush ? .orange : .teal)
+            .voiceButton(playLabel, action: play)
         }
         .padding(24)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -273,8 +276,10 @@ struct ArcadeFinishView: View {
             HStack(spacing: 16) {
                 Button(action: done) { Label("Done", systemImage: "checkmark").frame(minWidth: 140) }
                     .glassButton()
+                    .voiceButton("Done", action: done)
                 Button(action: again) { Label("Play again", systemImage: "arrow.clockwise").frame(minWidth: 180) }
                     .glassButton(prominent: true, tint: .orange)
+                    .voiceButton("Play again", action: again)
             }
             .font(.title3.bold())
         }

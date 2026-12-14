@@ -220,12 +220,15 @@ private struct FinishOverlay: View {
                 HStack(spacing: 16) {
                     Button("Play again", systemImage: "arrow.counterclockwise", action: playAgain)
                         .glassButton()
+                        .voiceButton("Play again", action: playAgain)
                     if hasNext {
                         Button("Next lesson", systemImage: "arrow.right", action: next)
                             .glassButton(prominent: true, tint: .green)
+                            .voiceButton("Next lesson", action: next)
                     } else {
                         Button("Done", systemImage: "checkmark", action: done)
                             .glassButton(prominent: true, tint: .green)
+                            .voiceButton("Done", action: done)
                     }
                 }
                 .controlSize(.extraLarge)

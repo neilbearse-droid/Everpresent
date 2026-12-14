@@ -182,6 +182,7 @@ struct NoteRushView: View {
                 Label("Start", systemImage: "play.fill").font(.title.bold()).frame(minWidth: 220)
             }
             .glassButton(prominent: true, tint: .orange)
+            .voiceButton("Start") { phase = .countdown }
         }
         .padding(40)
         .glassPanel(cornerRadius: 40)

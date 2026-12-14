@@ -6,6 +6,7 @@ import SwiftUI
 /// For grown-ups: each kid's practice over the last four weeks, their
 /// lesson progress, and the switches (unlock all, helpers, players).
 struct ParentView: View {
+    @Environment(VoiceCommands.self) private var voice
     @Query(sort: \Profile.createdAt) private var profiles: [Profile]
     @Query private var logs: [PracticeLog]
     @Query(sort: \LessonResult.playedAt, order: .reverse) private var results: [LessonResult]
@@ -36,6 +37,7 @@ struct ParentView: View {
                         Toggle("Unlock all lessons", isOn: $unlockAll)
                         Toggle("Show note names and keyboard (helpers)", isOn: $showHelpers)
                         Toggle("Victory chimes", isOn: $chimes)
+                        Toggle("Voice buttons (say \u{201C}Let\u{2019}s go\u{201D} to press)", isOn: Bindable(voice).enabled)
                         Stepper("Daily goal: \(dailyGoal) XP", value: $dailyGoal, in: 20...150, step: 10)
                         LabeledContent("Play-mode timing offset", value: "\(Int((latency * 1000).rounded())) ms")
                         Text("Run Timing Check from the home screen to measure it on this piano.")

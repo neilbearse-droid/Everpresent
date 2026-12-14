@@ -93,6 +93,7 @@ struct StoryCardView: View {
                     }
                     .glassButton(prominent: true, tint: .green)
                     .controlSize(.extraLarge)
+                    .voiceButton("Let's play it", action: done)
                 }
             }
         }

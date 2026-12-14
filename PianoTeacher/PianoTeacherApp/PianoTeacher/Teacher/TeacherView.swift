@@ -371,6 +371,7 @@ struct TeacherView: View {
                 .glassButton(prominent: true, tint: .green)
                 .controlSize(.extraLarge)
                 .disabled(phase != .choosing)
+                .voiceButton("Got it", enabled: phase == .choosing) { succeed(c) }
             }
         }
         .frame(maxHeight: .infinity)
@@ -430,6 +431,7 @@ struct TeacherView: View {
                 Button("Play it again", systemImage: "arrow.counterclockwise", action: replay)
                     .glassButton()
                     .font(.title3.bold())
+                    .voiceButton("Play it again", action: replay)
             }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -507,9 +509,11 @@ struct TeacherView: View {
                     if c.demonstratesFirst {
                         Button("Hear it again", systemImage: "speaker.wave.2.fill", action: replay)
                             .glassButton()
+                            .voiceButton("Hear it again", action: replay)
                     }
                     Button("Show me", systemImage: "lightbulb.fill", action: showMe)
                         .glassButton(tint: .yellow)
+                        .voiceButton("Show me", action: showMe)
                     Spacer()
                     Toggle(isOn: $showHelpers) { Text("Note names") }
                         .fixedSize()
@@ -1153,12 +1157,15 @@ private struct TeacherFinishView: View {
                     HStack(spacing: 16) {
                         Button("Again", systemImage: "arrow.counterclockwise", action: again)
                             .glassButton()
+                            .voiceButton("Again", action: again)
                         if hasNext {
                             Button("Next lesson", systemImage: "arrow.right", action: next)
                                 .glassButton(prominent: true, tint: .green)
+                                .voiceButton("Next lesson", action: next)
                         }
                         Button("Back to path", systemImage: "map.fill", action: done)
                             .glassButton(prominent: !hasNext, tint: hasNext ? nil : .green)
+                            .voiceButton("Back to path", action: done)
                     }
                     .controlSize(.extraLarge)
                     .font(.title3.bold())

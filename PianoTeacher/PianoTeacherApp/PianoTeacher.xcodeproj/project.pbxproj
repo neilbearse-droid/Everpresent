@@ -192,6 +192,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Piano Teacher";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Piano Teacher listens to the piano so it can tell you when you play the right notes. Nothing is recorded or sent anywhere.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Say a button's words, like \"Let's go\", to press it while your hands are on the keys. Speech is understood on this iPad and never sent anywhere.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -225,6 +226,7 @@
 				INFOPLIST_KEY_CFBundleDisplayName = "Piano Teacher";
 				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
 				INFOPLIST_KEY_NSMicrophoneUsageDescription = "Piano Teacher listens to the piano so it can tell you when you play the right notes. Nothing is recorded or sent anywhere.";
+				INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = "Say a button's words, like \"Let's go\", to press it while your hands are on the keys. Speech is understood on this iPad and never sent anywhere.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;

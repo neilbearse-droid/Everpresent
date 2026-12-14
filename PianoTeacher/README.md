@@ -410,3 +410,17 @@ the Practice Room.
   release build once kept a stale copy of a struct layout, which showed up as a
   nonsense noise floor and a crash.
 - Tune only through `EarConfig`, and paste the harness table into the commit.
+
+
+## Voice buttons
+
+With both hands on the keys, reaching for the screen is a pain. So the main
+buttons in lessons, Play mode and the Arcade ("Let's go!", "Got it", "Next
+lesson", "Show me", "Hear it again", "Play again", "Done", "Start") can be
+pressed by saying their words. A small green microphone on a button means it
+is listening. Speech recognition runs on the iPad only
+(`requiresOnDeviceRecognition`), reads the same microphone tap as the ear,
+and only runs while such a button is on screen. Matching (`VoiceMatch` in
+`PianoLessons`) looks for a button's words among the last few words heard,
+longest button first, so chatter does not press anything. A grown-up can
+turn it off in Grown-ups → Settings.

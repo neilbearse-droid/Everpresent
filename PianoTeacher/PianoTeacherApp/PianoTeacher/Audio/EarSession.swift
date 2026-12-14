@@ -38,6 +38,8 @@ final class EarSession {
     }
 
     var sampleRate: Double { mic.sampleRate }
+    /// Where voice buttons get their audio (see `VoiceCommands`).
+    var voiceTap: VoiceTap { mic.voiceTap }
     var droppedSamples: Int { mic.pipeline.ring.droppedSamples }
     var config: EarConfig { mic.pipeline.config }
 
