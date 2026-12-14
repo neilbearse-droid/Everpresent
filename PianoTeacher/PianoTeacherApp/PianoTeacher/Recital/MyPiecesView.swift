@@ -24,14 +24,18 @@ struct MyPiecesView: View {
         HStack(alignment: .top, spacing: 28) {
             VStack(spacing: 18) {
                 Pip(mood: .talking, size: 130)
-                SpeechBubble(text: "Got music from your teacher? Bring it here and I'll turn it into lessons, and help you get it ready to perform.")
+                SpeechBubble(text: "Got music from your teacher? Take a photo of it and I'll turn it into lessons, and help you get it ready to perform.")
                     .font(.title3)
-                Button { importing = true } label: {
-                    Label("Import a piece", systemImage: "doc.badge.plus").font(.title2.bold()).frame(maxWidth: .infinity)
+                Button { path.append(.scanMusic) } label: {
+                    Label("Scan sheet music", systemImage: "camera.viewfinder").font(.title2.bold()).frame(maxWidth: .infinity)
                 }
                 .glassButton(prominent: true, tint: player.tint)
                 .controlSize(.extraLarge)
-                .voiceButton("Import a piece") { importing = true }
+                .voiceButton("Scan sheet music") { path.append(.scanMusic) }
+                Button { importing = true } label: {
+                    Label("Import a MusicXML file", systemImage: "doc.badge.plus").font(.title3.bold()).frame(maxWidth: .infinity)
+                }
+                .glassButton(tint: player.tint)
                 Button { path.append(.melodyMaker) } label: {
                     Label("Make up my own song", systemImage: "music.quarternote.3").font(.title3.bold()).frame(maxWidth: .infinity)
                 }
@@ -46,7 +50,7 @@ struct MyPiecesView: View {
                 VStack(alignment: .leading, spacing: 16) {
                     Text("My Pieces").font(.display(34))
                     if pieces.isEmpty {
-                        Text("No pieces yet. Import one to get started.")
+                        Text("No pieces yet. Scan one to get started.")
                             .font(.title3).foregroundStyle(.secondary)
                             .padding(30).frame(maxWidth: .infinity).glassPanel(cornerRadius: 28)
                     }
@@ -110,10 +114,10 @@ struct MyPiecesView: View {
             .buttonStyle(.plain)
             if showHow {
                 VStack(alignment: .leading, spacing: 8) {
-                    step(1, "Use a sheet-music scanning app to photograph the pages.")
-                    step(2, "Check the scan. Fix any wrong notes in the app.")
-                    step(3, "Export or share it as MusicXML (.musicxml or .mxl) to Files.")
-                    step(4, "Tap Import a piece and choose the file.")
+                    step(1, "Tap Scan sheet music and photograph each page, flat and in good light.")
+                    step(2, "Check what I read next to the photo. Tap any wrong note to fix it.")
+                    step(3, "Page too hard? Tap Ask Claude to read it (needs internet and a grown-up's key).")
+                    step(4, "Or import a MusicXML file from a scanning or notation app.")
                     Text("Notation apps like MuseScore can export MusicXML too. Your pieces stay on this iPad.")
                         .font(.footnote).foregroundStyle(.secondary)
                 }

@@ -142,3 +142,13 @@ Kids record themselves playing a piece. The buddy suggests a "Day 1" take of a p
 ## Melody Maker (compose)
 
 Pick a speed, 3 or 4 beats, 4 or 8 bars. After a one-bar visual count-in the kid plays anything along with the beat dots. The app snaps notes to half beats, makes chords of notes played together, sends notes below middle C to the left hand, and writes it out as sheet music. Name it, hear it, and save it to My Pieces, where the whole family can learn it with Learn, Play and Recital Prep. Badge: Composer. Rules: `PianoLessons/Composer.swift`; screen: `Compose/MelodyMakerView.swift` (Studio, or My Pieces → Make up my own song).
+
+## Scan sheet music (photo to lesson)
+
+A kid brings home a page from their teacher. A grown-up taps **My Pieces → Scan sheet music**:
+
+1. **Photograph.** The system document camera finds the page edges and flattens it. Photos already in the library work too; Vision finds the page and corrects the angle.
+2. **Read on the iPad.** `PhotoReader` (in `PianoLessons`, no third-party code) finds staves, straightens them, removes staff lines and reads note heads, stems, beams, dots, accidentals, rests, key and time signatures. On engraved test pages of all 108 lessons it gets about 85% of notes exactly right, and 100% on simple beginner pages. Phone photos are harder (about 55%).
+3. **Fix-up.** The photo sits beside the music it read. Tap a note, then Higher / Lower / Octave / Shorter / Longer / Dot / Rest / Delete, add or remove chord notes, add or delete bars, and hear the bar. Bars whose beats don't add up are flagged.
+4. **Ask Claude to read it.** For hard pages, one tap sends the photos to Claude (`claude-opus-5-5`, structured JSON output). This is the only feature that uses the internet. It needs the grown-up's own Anthropic API key, saved in Grown-ups and kept in the Keychain, and costs a few cents a page. Server-side fallbacks are switched on, so a declined request is retried on a fallback model automatically.
+5. **Save.** The piece becomes a lesson in My Pieces: Learn, Play, Recital Prep. It stays on the iPad.

@@ -16,6 +16,8 @@ struct ParentView: View {
     @AppStorage("dailyXPGoal") private var dailyGoal = XP.dailyGoal
     @AppStorage("latencyOffset") private var latency = 0.03
     @State private var editing: ProfileEditor.Target?
+    @State private var claudeKey = ""
+    @State private var hasClaudeKey = APIKeyStore.hasKey
 
     var body: some View {
         ScrollView {
@@ -42,6 +44,19 @@ struct ParentView: View {
                         LabeledContent("Play-mode timing offset", value: "\(Int((latency * 1000).rounded())) ms")
                         Text("Run Timing Check from the home screen to measure it on this piano.")
                             .font(.footnote).foregroundStyle(.secondary)
+                        Divider()
+                        Text("Reading sheet music with Claude").font(.headline)
+                        Text("Scan music reads printed pages on this iPad. For hard pages, \u{201C}Ask Claude to read it\u{201D} sends the photos to Anthropic over the internet. It uses your own API key from console.anthropic.com and costs a few cents a page. Nothing else in the app goes online.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        HStack {
+                            SecureField(hasClaudeKey ? "Key saved (paste a new one to replace it)" : "Paste an API key (sk-ant-…)", text: $claudeKey)
+                                .textFieldStyle(.roundedBorder)
+                            Button("Save") { APIKeyStore.save(claudeKey); claudeKey = ""; hasClaudeKey = APIKeyStore.hasKey }
+                                .disabled(claudeKey.trimmingCharacters(in: .whitespaces).count < 20)
+                            if hasClaudeKey {
+                                Button("Remove", role: .destructive) { APIKeyStore.save(""); hasClaudeKey = false }
+                            }
+                        }
                     }
                     .padding(.top, 6)
                 }

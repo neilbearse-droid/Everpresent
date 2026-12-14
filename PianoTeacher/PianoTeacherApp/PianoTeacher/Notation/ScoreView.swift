@@ -38,6 +38,9 @@ struct ScoreView: View {
     /// Play mode: the beat under the hit line. The music then glides
     /// continuously (no easing) and a hit line is drawn.
     var playheadBeat: Double?
+    /// Tap on the music (the fix-up editor): the tap's position along the
+    /// music in staff spaces, and whether it was on the treble staff.
+    var onTap: ((_ x: Double, _ treble: Bool) -> Void)?
 
     var body: some View {
         GeometryReader { geo in
@@ -94,6 +97,13 @@ struct ScoreView: View {
             }
             .frame(width: geo.size.width, height: geo.size.height, alignment: .topLeading)
             .clipped()
+            .contentShape(Rectangle())
+            .onTapGesture { location in
+                guard let onTap else { return }
+                let g = Geometry(space: space, above: layout.spaceAbove)
+                let middle = (g.y(Double(ScoreLayout.bottomStep(.treble)), .treble) + g.y(Double(ScoreLayout.bottomStep(.bass) + 8), .bass)) / 2
+                onTap(Double(location.x / space) + scroll, location.y < middle)
+            }
         }
         .accessibilityElement()
         .accessibilityLabel("Music score")

@@ -28,6 +28,8 @@ enum Route: Hashable {
     case thenAndNow
     /// Melody Maker (compose).
     case melodyMaker
+    /// Scan sheet music from photos.
+    case scanMusic
 }
 
 struct HomeView: View {
@@ -99,7 +101,7 @@ struct HomeView: View {
                             HomeCard(title: "Song Book", subtitle: "Type the chords of any song. Play it!", symbol: "book.fill", color: .teal) {
                                 path.append(.songBook)
                             }
-                            HomeCard(title: "My Pieces", subtitle: "Music from your teacher, imported", symbol: "doc.richtext.fill", color: .indigo) {
+                            HomeCard(title: "My Pieces", subtitle: "Snap your teacher\u{2019}s music. Learn it!", symbol: "doc.richtext.fill", color: .indigo) {
                                 path.append(.myPieces)
                             }
                             HomeCard(title: "Bug Hunt", subtitle: "Squash the bars that trip you up", symbol: "ladybug.fill", color: .red) {
@@ -153,6 +155,7 @@ struct HomeView: View {
                 case .detective: DetectiveView(path: $path)
                 case .thenAndNow: ThenAndNowView(path: $path)
                 case .melodyMaker: MelodyMakerView(path: $path)
+                case .scanMusic: ScanMusicView(path: $path)
                 case .partners: PartnersView(path: $path)
                 case .fixIt(let id):
                     if let mission = FixIt.missionLesson(id) {
@@ -277,6 +280,7 @@ extension HomeView {
             }
             try? modelContext.save()
         }
+        if spec == "scanFix" { ScanMusicView.smokeSample = true }
         if spec == "recital" || spec == "myPieces" {
             // A sample imported piece (a course song under another name) and a plan.
             if var sample = LessonLibrary.lesson("12-ode-to-joy-together") {
@@ -340,6 +344,8 @@ extension HomeView {
         case "detective": .detective
         case "thenAndNow": .thenAndNow
         case "melodyMaker": .melodyMaker
+        case "scanMusic": .scanMusic
+        case "scanFix": .scanMusic
         case "duet": .learn(Duets.prefix + "06-ode-to-joy")
         case "fixit" where parts.count > 1: .fixIt(parts.dropFirst().joined(separator: ":"))
         case "perform" where parts.count > 1: .perform(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)
