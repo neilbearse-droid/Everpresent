@@ -272,10 +272,14 @@ struct PlayView: View {
 
     private func save() {
         let seconds = songStart.map { hostNow - $0 } ?? session.duration
-        modelContext.insert(LessonResult(lessonID: lesson.id, playedAt: Date(), stars: session.stars,
-                                         accuracy: session.score, wrongAttempts: session.wrongNotes, seconds: seconds,
-                                         profileID: player.currentID, mode: performance ? "recital" : "play",
-                                         tempoPercent: tempoPercent))
+        let result = LessonResult(lessonID: lesson.id, playedAt: Date(), stars: session.stars,
+                                  accuracy: session.score, wrongAttempts: session.wrongNotes, seconds: seconds,
+                                  profileID: player.currentID, mode: performance ? "recital" : "play",
+                                  tempoPercent: tempoPercent)
+        // Missed notes, for Fix-it missions.
+        let missed = session.steps.indices.filter { session.judgements[$0] == .missed }
+        result.slips = FixIt.encode(missed.compactMap { FixIt.locate(lesson, beat: session.steps[$0].beat) })
+        modelContext.insert(result)
         try? modelContext.save()
     }
 }

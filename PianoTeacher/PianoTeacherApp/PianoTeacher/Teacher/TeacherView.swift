@@ -53,6 +53,8 @@ struct TeacherView: View {
     @State private var repeatsDone = 0
     /// Steps that went wrong in this challenge (for spot practice).
     @State private var trouble = TroubleSpots()
+    /// Where notes went wrong in this lesson (for Fix-it missions).
+    @State private var slips: [FixIt.Spot] = []
     // Game stats for quests and badges.
     @State private var earFirstTry = 0
     @State private var greatRhythms = 0
@@ -827,6 +829,8 @@ struct TeacherView: View {
         case .tryAgain(let heard):
             heardWrong = heard
             trouble.miss(at: stepBefore)
+            if c.usesWaitMode, let w = wait, w.steps.indices.contains(stepBefore),
+               let spot = FixIt.locate(c.phrase, beat: w.steps[stepBefore].beat) { slips.append(spot) }
             mistakesHere += 1
             run.noteMistake()
             mood = .oops
@@ -1077,7 +1081,7 @@ struct TeacherView: View {
         unlockedItems = []
         chestUnit = nil
         run = custom.map { TeacherRun(lesson: lesson, challenges: $0) } ?? TeacherRun(lesson: lesson)
-        earFirstTry = 0; greatRhythms = 0; duets = 0; spotDrills = 0
+        earFirstTry = 0; greatRhythms = 0; duets = 0; spotDrills = 0; slips = []
         startedAt = Date()
         begin()
     }
@@ -1092,6 +1096,7 @@ struct TeacherView: View {
         result.greatRhythms = greatRhythms
         result.duets = duets
         result.spotDrills = spotDrills
+        result.slips = FixIt.encode(slips)
         modelContext.insert(result)
         try? modelContext.save()
     }

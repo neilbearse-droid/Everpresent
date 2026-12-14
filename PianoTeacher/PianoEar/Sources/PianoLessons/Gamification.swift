@@ -27,11 +27,15 @@ public struct PlayRecord: Sendable, Equatable {
     public var score: Int
     /// Play mode: the speed it was played at (50, 75 or 100).
     public var tempoPercent: Int?
+    /// Bars where notes were missed (for Fix-it Missions).
+    public var slips: [FixIt.Spot] = []
 
     public init(lessonID: String, date: Date, stars: Int = 0, accuracy: Double = 0, xp: Int = 0,
                 mode: String? = nil, bestCombo: Int = 0, earFirstTry: Int = 0, greatRhythms: Int = 0,
-                duets: Int = 0, spotDrills: Int = 0, seconds: Double = 0, score: Int = 0, tempoPercent: Int? = nil) {
+                duets: Int = 0, spotDrills: Int = 0, seconds: Double = 0, score: Int = 0, tempoPercent: Int? = nil,
+                slips: [FixIt.Spot] = []) {
         self.tempoPercent = tempoPercent
+        self.slips = slips
         self.lessonID = lessonID; self.date = date; self.stars = stars; self.accuracy = accuracy
         self.xp = xp; self.mode = mode; self.bestCombo = bestCombo; self.earFirstTry = earFirstTry
         self.greatRhythms = greatRhythms; self.duets = duets; self.spotDrills = spotDrills; self.seconds = seconds
@@ -248,9 +252,14 @@ public struct AchievementFacts: Sendable {
     public var totalXP: Int { records.reduce(0) { $0 + $1.xp } }
     var lessons: [PlayRecord] { records.filter(\.isLesson) }
     var games: [PlayRecord] { records.filter(\.isArcade) }
-    var finished: Set<String> { Set(lessons.filter { $0.stars > 0 }.map(\.lessonID)) }
+    /// Course lessons only (not sections, missions, drills or imported pieces).
+    var courseLessons: [PlayRecord] { lessons.filter { Self.courseIDs.contains($0.lessonID) } }
+    static let courseIDs = Set(LessonLibrary.all.map(\.id))
+    var finished: Set<String> { Set(courseLessons.filter { $0.stars > 0 }.map(\.lessonID)) }
+    /// Different trouble spots squashed in Fix-it missions.
+    var bugsSquashed: Int { Set(records.filter { $0.mode == "fixit" && $0.stars >= 3 }.map(\.lessonID)).count }
     var starsByLesson: [String: Int] {
-        lessons.reduce(into: [:]) { $0[$1.lessonID] = max($0[$1.lessonID] ?? 0, $1.stars) }
+        courseLessons.reduce(into: [:]) { $0[$1.lessonID] = max($0[$1.lessonID] ?? 0, $1.stars) }
     }
 
     public init(records: [PlayRecord], streak: Int) {
@@ -277,6 +286,10 @@ public enum Achievements {
                     symbol: "music.quarternote.3", tier: 2) { $0.lessons.reduce(0) { $0 + $1.duets } >= 5 },
         Achievement(id: "spot-5", title: "Problem Solver", detail: "Beat 5 tricky bits",
                     symbol: "scope", tier: 2) { $0.lessons.reduce(0) { $0 + $1.spotDrills } >= 5 },
+        Achievement(id: "bug-1", title: "Bug Squasher", detail: "Squash your first bug in a Fix-it mission",
+                    symbol: "ladybug.fill", tier: 1) { $0.bugsSquashed >= 1 },
+        Achievement(id: "bug-10", title: "Exterminator", detail: "Squash 10 bugs",
+                    symbol: "ant.fill", tier: 3) { $0.bugsSquashed >= 10 },
         Achievement(id: "streak-3", title: "Habit Forming", detail: "Practise 3 days in a row",
                     symbol: "calendar", tier: 1) { $0.streak >= 3 },
         Achievement(id: "streak-7", title: "Week Warrior", detail: "Practise 7 days in a row",

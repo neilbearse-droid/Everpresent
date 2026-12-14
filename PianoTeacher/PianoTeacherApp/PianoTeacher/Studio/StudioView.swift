@@ -49,6 +49,7 @@ extension Studio.PracticeItem.Action {
         case .drill(let id): .drill(id)
         case .perform(let id, let tempo): .perform(id, tempo)
         case .breathe: .breathe
+        case .fixIt(let id): .fixIt(id)
         case .songBook: .songBook
         case .arcade: .arcade
         }
@@ -268,6 +269,7 @@ struct StudioView: View {
             Button("All lessons (path)", systemImage: "map.fill") { path.append(.path) }.glassButton()
             Button("Song Book", systemImage: "book.fill") { path.append(.songBook) }.glassButton()
             Button("Arcade", systemImage: "gamecontroller.fill") { path.append(.arcade) }.glassButton()
+            Button("Bug Hunt", systemImage: "ladybug.fill") { path.append(.bugs) }.glassButton()
             Button("Recital Prep", systemImage: "star.fill") { path.append(.recital) }.glassButton()
             Button("My Pieces", systemImage: "doc.richtext.fill") { path.append(.myPieces) }.glassButton()
         }

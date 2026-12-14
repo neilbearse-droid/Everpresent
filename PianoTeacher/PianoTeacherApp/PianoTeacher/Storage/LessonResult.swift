@@ -31,6 +31,8 @@ final class LessonResult {
     var spotDrills: Int = 0
     /// Arcade score (points or notes). 0 for lessons.
     var score: Int = 0
+    /// Bars where notes went wrong, for Fix-it missions ("piece|bar;…").
+    var slips: String = ""
 
     var isPlay: Bool { mode == "play" }
 
@@ -38,7 +40,8 @@ final class LessonResult {
     var record: PlayRecord {
         PlayRecord(lessonID: lessonID, date: playedAt, stars: stars, accuracy: accuracy, xp: xp, mode: mode,
                    bestCombo: bestCombo, earFirstTry: earFirstTry, greatRhythms: greatRhythms,
-                   duets: duets, spotDrills: spotDrills, seconds: seconds, score: score, tempoPercent: tempoPercent)
+                   duets: duets, spotDrills: spotDrills, seconds: seconds, score: score, tempoPercent: tempoPercent,
+                   slips: slips.isEmpty ? [] : FixIt.decode(slips))
     }
 
     init(lessonID: String, playedAt: Date, stars: Int, accuracy: Double, wrongAttempts: Int, seconds: Double,

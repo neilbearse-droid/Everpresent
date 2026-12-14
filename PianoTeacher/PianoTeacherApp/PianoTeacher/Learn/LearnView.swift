@@ -19,6 +19,8 @@ struct LearnView: View {
     @State private var session: WaitModeSession
     @State private var heardWrong: Set<Int> = []
     @State private var showFinish = false
+    /// Where notes went wrong (for Fix-it missions).
+    @State private var slips: [FixIt.Spot] = []
     private let layout: ScoreLayout
     private let nextLessonID: String?
 
@@ -176,6 +178,7 @@ struct LearnView: View {
             }
         case .tryAgain(let heard):
             heardWrong = heard
+            if let step = session.currentStep, let spot = FixIt.locate(lesson, beat: step.beat) { slips.append(spot) }
             ear.expect(session.expected)       // fresh start for this step
         case .ignored:
             break
@@ -186,15 +189,18 @@ struct LearnView: View {
         showFinish = false
         heardWrong = []
         session.restart()
+        slips = []
         ear.expect(session.expected)
     }
 
     private func save() {
         let end = session.finishedAt ?? Date()
-        modelContext.insert(LessonResult(lessonID: lesson.id, playedAt: end, stars: session.stars,
-                                         accuracy: session.accuracy, wrongAttempts: session.wrongAttempts,
-                                         seconds: end.timeIntervalSince(session.startedAt),
-                                         profileID: player.currentID))
+        let result = LessonResult(lessonID: lesson.id, playedAt: end, stars: session.stars,
+                                  accuracy: session.accuracy, wrongAttempts: session.wrongAttempts,
+                                  seconds: end.timeIntervalSince(session.startedAt),
+                                  profileID: player.currentID)
+        result.slips = FixIt.encode(slips)
+        modelContext.insert(result)
         try? modelContext.save()
     }
 }

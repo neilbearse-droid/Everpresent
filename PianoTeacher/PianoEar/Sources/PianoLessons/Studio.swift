@@ -577,7 +577,7 @@ public enum Studio {
 
     public struct PracticeItem: Sendable, Equatable, Identifiable {
         public enum Kind: String, Sendable {
-            case technique, newLesson, polish, review, sightReading, earAndTheory, fun
+            case technique, fixIt, newLesson, polish, review, sightReading, earAndTheory, fun
         }
         public enum Action: Sendable, Hashable {
             /// With the buddy (TeacherView).
@@ -592,6 +592,8 @@ public enum Studio {
             case perform(String, Int)
             /// A minute of calm breathing (recital day).
             case breathe
+            /// A Fix-it mission (its id).
+            case fixIt(String)
             case songBook, arcade
         }
         public var id: String { "\(kind.rawValue)-\(target)" }
@@ -613,6 +615,7 @@ public enum Studio {
             case .play(let id, let t): "\(id)@\(t)"
             case .perform(let id, let t): "\(id)!\(t)"
             case .breathe: "breathe"
+            case .fixIt(let id): id
             case .songBook: "songbook"
             case .arcade: "arcade"
             }
@@ -621,6 +624,7 @@ public enum Studio {
         public var symbol: String {
             switch kind {
             case .technique: "hand.raised.fingers.spread.fill"
+            case .fixIt: "ladybug.fill"
             case .newLesson: "sparkles"
             case .polish: "wand.and.stars"
             case .review: "arrow.triangle.2.circlepath"
@@ -650,6 +654,7 @@ public enum Studio {
             case .drill(let id): return todays.contains { $0.lessonID == id }
             case .perform(let id, let t): return todays.contains { $0.lessonID == id && $0.mode == "recital" && ($0.tempoPercent ?? 100) >= t }
             case .breathe: return todays.contains { $0.lessonID == "breathe" }
+            case .fixIt(let id): return todays.contains { $0.lessonID == id && $0.mode == "fixit" && $0.stars >= 3 }
             case .songBook: return todays.contains { $0.isSongBook }
             case .arcade: return todays.contains { $0.isArcade }
             }
@@ -667,6 +672,15 @@ public enum Studio {
             add(.technique, item.title, "Warm-up. \(item.goal).", 2, .play(item.lessonID, item.tempoPercent ?? 75))
         } else if let d = drills.randomElement(using: &rng) {
             add(.technique, d.title, "Warm-up. Keep it even and relaxed.", 2, .play(d.id, 100))
+        }
+
+        // 1b. A Fix-it mission on the worst trouble spot (if there is one).
+        // Today's pick is made from slips before today, so it stays put.
+        let before = records.filter { calendar.startOfDay(for: $0.date) < today }
+        let squashedToday = todays.first { $0.mode == "fixit" && $0.stars >= 3 }?.lessonID
+        if let id = squashedToday ?? FixIt.board(before, now: today, calendar: calendar).open.first.map({ FixIt.missionID($0.spot) }),
+           let mission = FixIt.missionLesson(id) {
+            add(.fixIt, "Fix-it mission: \(mission.title)", "Three perfect times in a row squashes this bug.", 2, .fixIt(id))
         }
 
         // 2. Something new from this week's homework (one a day is plenty).
@@ -857,6 +871,7 @@ extension LessonLibrary {
         if id.hasPrefix("drill-") { return StudioDrill.make(id: id)?.lesson }
         if id.hasPrefix(MyPieces.idPrefix) { return MyPieces.shared.lesson(id) }
         if id.hasPrefix("sec:") { return Recital.sectionLesson(id) }
+        if id.hasPrefix("fix:") { return FixIt.missionLesson(id) }
         return nil
     }
 }

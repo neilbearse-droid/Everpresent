@@ -106,3 +106,12 @@ Kids bring the piece they're performing and the date; the buddy builds the rehea
 ## My Pieces: music from a real teacher
 
 A photo of sheet music can't be read reliably on the iPad without a big third-party model, so the app takes **MusicXML**, which sheet-music scanning apps and notation software export. Import from Files (`.musicxml`, `.xml` or compressed `.mxl`). The importer (`MusicXMLImport.swift`) keeps the piano part, merges each hand's voices into one line, strikes tied notes once, rounds timing to sixteenths, leaves out notes outside C2–C7, plays repeats once, and says what it simplified. The preview shows the score before saving. Imported pieces work everywhere a lesson does (Learn, Play, sections, Recital Prep), stay on the iPad, and are never committed to the repository (a teacher's pieces are often under copyright).
+
+## Fix-it Missions (deliberate practice)
+
+The app remembers where each kid slips, across everything they play (rules in `FixIt.swift`, tested in `FixItTests`).
+
+- **Slips are recorded per bar of the piece**: wrong notes in Learn mode and lessons with the buddy, missed notes in Play mode and mock recitals. Teacher phrases and recital sections map back to the bar of the whole piece.
+- **A bug** is a bar with three slips, or slips on two different days, in the last three weeks. The worst (recent slips count double) comes first.
+- **The mission**: that bar (plus the bar before when it's short, since the trouble is often the move into it). The buddy can play it slowly; the kid plays it in wait mode until it goes right **three times in a row**. A slip resets the count, gently. Squashing gives 15 XP and moves it to the trophy case. Slips before the squash no longer count; new ones can reopen it.
+- **Where it shows**: the top bug is in the Studio's daily plan right after the warm-up; **Bug Hunt** lists them all; badges Bug Squasher (1) and Exterminator (10).

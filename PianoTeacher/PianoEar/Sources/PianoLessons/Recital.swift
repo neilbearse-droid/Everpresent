@@ -301,7 +301,7 @@ public enum Recital {
             case .play(let id, let t): todays.contains { $0.lessonID == id && $0.mode == "play" && ($0.tempoPercent ?? 100) >= t }
             case .perform(let id, let t): todays.contains { $0.lessonID == id && $0.mode == "recital" && ($0.tempoPercent ?? 100) >= t }
             case .breathe: todays.contains { $0.lessonID == "breathe" }
-            case .drill(let id): todays.contains { $0.lessonID == id }
+            case .drill(let id), .fixIt(let id): todays.contains { $0.lessonID == id }
             case .songBook, .arcade: false
             }
         }

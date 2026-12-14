@@ -17,6 +17,9 @@ enum Route: Hashable {
     /// pieces imported from a teacher.
     case recital, myPieces, breathe
     case perform(String, Int)
+    /// Fix-it Missions: the bug list, and one mission (its id).
+    case bugs
+    case fixIt(String)
 }
 
 struct HomeView: View {
@@ -132,6 +135,13 @@ struct HomeView: View {
                 case .recital: RecitalView(path: $path)
                 case .myPieces: MyPiecesView(path: $path)
                 case .breathe: BreatheView()
+                case .bugs: BugsView(path: $path)
+                case .fixIt(let id):
+                    if let mission = FixIt.missionLesson(id) {
+                        FixItView(mission: mission, path: $path).id(id)
+                    } else {
+                        ContentUnavailableView("Mission not found", systemImage: "ladybug")
+                    }
                 case .perform(let id, let tempo):
                     if let lesson = LessonLibrary.lesson(id) {
                         PlayView(lesson: lesson, tempoPercent: tempo, performance: true).id("perform-\(id)-\(tempo)")
@@ -268,6 +278,21 @@ extension HomeView {
                 }
             }
         }
+        if spec == "bugs" {
+            // A few slips on two pieces, over two days, and one squashed bug.
+            for (piece, bars) in [("06-ode-to-joy", [5, 5, 2]), ("29-minuet-in-g", [3, 3, 3])] {
+                for day in [2.0, 1.0] {
+                    let r = LessonResult(lessonID: piece, playedAt: Date().addingTimeInterval(-86_400 * day), stars: 2, accuracy: 0.8,
+                                         wrongAttempts: bars.count, seconds: 90, profileID: player.currentID)
+                    r.slips = FixIt.encode(bars.map { FixIt.Spot(lessonID: piece, bar: $0) })
+                    modelContext.insert(r)
+                }
+            }
+            modelContext.insert(LessonResult(lessonID: FixIt.missionID(FixIt.Spot(lessonID: "01-middle-c", bar: 1)), playedAt: Date(),
+                                             stars: 3, accuracy: 1, wrongAttempts: 0, seconds: 60, profileID: player.currentID,
+                                             mode: "fixit", xp: FixIt.xp))
+            try? modelContext.save()
+        }
         if spec == "songBook" {
             modelContext.insert(SongChart(title: "Our favourite song", chords: "G D Em C\nG D C C", tempo: 100,
                                           profileID: player.currentID))
@@ -281,6 +306,8 @@ extension HomeView {
         case "recital": .recital
         case "myPieces": .myPieces
         case "breathe": .breathe
+        case "bugs": .bugs
+        case "fixit" where parts.count > 1: .fixIt(parts.dropFirst().joined(separator: ":"))
         case "perform" where parts.count > 1: .perform(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)
         case "drill" where parts.count > 1: .drill(parts[1])
         case "teach" where parts.count > 1: .teach(parts[1])

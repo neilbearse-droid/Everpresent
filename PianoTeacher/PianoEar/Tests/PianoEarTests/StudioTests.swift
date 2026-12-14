@@ -131,7 +131,7 @@ struct StudioTests {
             case .drill(let id): records.append(PlayRecord(lessonID: id, date: Self.day(0), stars: 3, accuracy: 1, mode: "teach"))
             case .songBook: records.append(PlayRecord(lessonID: "songbook:x", date: Self.day(0), stars: 3, mode: "songbook"))
             case .arcade: records.append(PlayRecord(lessonID: "arcade-rush", date: Self.day(0), mode: "arcade"))
-            case .perform, .breathe: break
+            case .perform, .breathe, .fixIt: break
             }
         }
         let after = Studio.dailyPlan(records: records, homework: hw, favouriteSong: "Our song", now: Self.day(0, hour: 19), calendar: Self.cal)
