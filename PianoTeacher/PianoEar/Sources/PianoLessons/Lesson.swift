@@ -94,7 +94,7 @@ public struct Lesson: Codable, Sendable, Identifiable, Equatable {
 
 public extension Lesson {
     /// Durations the renderer can draw.
-    static let drawableDurations: Set<Double> = [4, 3, 2, 1.5, 1, 0.75, 0.5]
+    static let drawableDurations: Set<Double> = [4, 3, 2, 1.5, 1, 0.75, 0.5, 0.375, 0.25]
 
     /// Everything wrong with this lesson, in words. Empty means it is fine.
     func problems(range: ClosedRange<Int> = 36...96) -> [String] {

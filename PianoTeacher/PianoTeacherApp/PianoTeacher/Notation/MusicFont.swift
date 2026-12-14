@@ -22,8 +22,11 @@ enum MusicFont {
         case restHalf = 0xE4E4
         case restQuarter = 0xE4E5
         case rest8th = 0xE4E6
+        case rest16th = 0xE4E7
         case flag8thUp = 0xE240
         case flag8thDown = 0xE241
+        case flag16thUp = 0xE242
+        case flag16thDown = 0xE243
         case augmentationDot = 0xE1E7
         case timeSig0 = 0xE080, timeSig1, timeSig2, timeSig3, timeSig4,
              timeSig5, timeSig6, timeSig7, timeSig8, timeSig9

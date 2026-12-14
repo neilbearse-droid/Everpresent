@@ -90,3 +90,19 @@ The home screen's main card opens the buddy's **Studio**. It works the way a rea
 - **Mock exams**, marked like RCM on notes and rhythm: pieces 56, technique 24, ear 10, sight reading 10. 60 passes, 70 honours, 80 first-class honours, 90 with distinction. First attempts count. Passing moves the student up a level and the homework follows.
 
 What it can't do: hear loud and soft, touch, phrasing or pedalling. A real RCM exam marks those, so a human teacher (even occasionally) is still worth having before sitting the real thing.
+
+## Recital Prep
+
+Kids bring the piece they're performing and the date; the buddy builds the rehearsal plan (rules in `PianoEar/Sources/PianoLessons/Recital.swift`, tested in `RecitalTests`).
+
+- **Sections.** The piece is cut into sections of four bars (two for short pieces), named A, B, C… Each can be practised on its own, hands separately or together.
+- **Stages, driven by real progress:** learn the notes (two sections a day, right hand, left hand, then together, plus a review of yesterday's), slow and steady (half speed), build the speed (75%), full speed, then performance practice. The tricky section (fewest stars at the working speed) gets 🔥 and extra work every day.
+- **Performance practice.** Mock recitals start with the stage routine (stand, bow, sit, breathe), hide the helpers, don't stop for slips, and end with applause. "Start anywhere" drills begin from a different section each day, so a slip on stage never means starting over. Ready = full speed plus three good mock recitals on different days.
+- **The countdown.** Days to go, a readiness ring, milestones with due dates ("Steady at half speed by Tue 9 Mar"), and an on-track / a-little-behind chip. In the last four days a mock recital is always in, at a speed the kid can control.
+- **Taper.** The day before: one easy run at 75% and the breathing. On the day: one minute of calm breathing (in for 4, out for 6) and a gentle warm-up.
+- **The buddy's pep talk** changes with the stage and the days left ("Slow practice is secret practice", "You're going to be great", "If you slip, keep going"). Afterwards the kid says how it went and the buddy answers (praising courage, not perfection).
+- Shows on the home card ("12 days to Spring recital") and at the top of the Studio.
+
+## My Pieces: music from a real teacher
+
+A photo of sheet music can't be read reliably on the iPad without a big third-party model, so the app takes **MusicXML**, which sheet-music scanning apps and notation software export. Import from Files (`.musicxml`, `.xml` or compressed `.mxl`). The importer (`MusicXMLImport.swift`) keeps the piano part, merges each hand's voices into one line, strikes tied notes once, rounds timing to sixteenths, leaves out notes outside C2–C7, plays repeats once, and says what it simplified. The preview shows the score before saving. Imported pieces work everywhere a lesson does (Learn, Play, sections, Recital Prep), stay on the iPad, and are never committed to the repository (a teacher's pieces are often under copyright).

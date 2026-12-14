@@ -12,6 +12,7 @@ struct PianoTeacherApp: App {
         _ear = State(initialValue: ear)
         _voice = State(initialValue: VoiceCommands(ear: ear))
         MusicFont.register()
+        PieceStore.loadAll()
     }
 
     var body: some Scene {

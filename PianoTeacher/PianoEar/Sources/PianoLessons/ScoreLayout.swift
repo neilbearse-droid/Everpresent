@@ -18,7 +18,7 @@ public struct ScoreLayout: Sendable {
 
     public enum HeadKind: Sendable { case whole, half, filled }
 
-    public enum RestKind: Sendable { case whole, half, quarter, eighth }
+    public enum RestKind: Sendable { case whole, half, quarter, eighth, sixteenth }
 
     public struct Head: Sendable {
         public var midi: Int
@@ -229,7 +229,8 @@ public struct ScoreLayout: Sendable {
                     case 4: kind = .whole
                     case 2: kind = .half
                     case 1: kind = .quarter
-                    default: kind = .eighth
+                    case 0.5: kind = .eighth
+                    default: kind = .sixteenth
                     }
                 }
                 let mid = Self.middleStep(staff)
@@ -267,7 +268,7 @@ public struct ScoreLayout: Sendable {
             if headKind != .whole, let lo = steps.min(), let hi = steps.max() {
                 let up = chordUp
                 let length = 7.0
-                let flags = base == 0.5 ? 1 : 0
+                let flags = base == 0.5 ? 1 : (base == 0.25 ? 2 : 0)
                 if up {
                     // Stem reaches at least the middle line.
                     let top = max(Double(hi) + length, Double(mid))
@@ -363,7 +364,7 @@ public struct ScoreLayout: Sendable {
 
     /// Undotted value and whether it is dotted: 3 -> (2, true).
     public static func baseDuration(_ d: Double) -> (Double, Bool) {
-        for base in [4.0, 2, 1, 0.5] {
+        for base in [4.0, 2, 1, 0.5, 0.25] {
             if abs(d - base) < 1e-9 { return (base, false) }
             if abs(d - base * 1.5) < 1e-9 { return (base, true) }
         }

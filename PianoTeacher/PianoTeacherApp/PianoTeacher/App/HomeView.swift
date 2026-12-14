@@ -13,6 +13,10 @@ enum Route: Hashable {
     /// The teacher's studio, and its ear-and-theory drills.
     case studio
     case drill(String)
+    /// Recital Prep, a mock recital (lesson id, tempo), calm breathing, and
+    /// pieces imported from a teacher.
+    case recital, myPieces, breathe
+    case perform(String, Int)
 }
 
 struct HomeView: View {
@@ -64,6 +68,9 @@ struct HomeView: View {
                             HomeCard(title: "Practice Room", subtitle: "Any lesson, at your own pace or in time", symbol: "music.note.list", color: .green) {
                                 path.append(.lessons)
                             }
+                            HomeCard(title: "Recital Prep", subtitle: recitalSubtitle, symbol: "star.fill", color: .yellow) {
+                                path.append(.recital)
+                            }
                             HomeCard(title: "Arcade", subtitle: "Note Rush and \(player.buddy.name) Says. Beat your best!", symbol: "gamecontroller.fill", color: .pink) {
                                 path.append(.arcade)
                             }
@@ -77,6 +84,9 @@ struct HomeView: View {
                             }
                             HomeCard(title: "Song Book", subtitle: "Type the chords of any song. Play it!", symbol: "book.fill", color: .teal) {
                                 path.append(.songBook)
+                            }
+                            HomeCard(title: "My Pieces", subtitle: "Music from your teacher, imported", symbol: "doc.richtext.fill", color: .indigo) {
+                                path.append(.myPieces)
                             }
                             GrownUpsCard { path.append(.parent) }
                         }
@@ -119,6 +129,15 @@ struct HomeView: View {
                     }
                 case .path: PathView(path: $path)
                 case .studio: StudioView(path: $path)
+                case .recital: RecitalView(path: $path)
+                case .myPieces: MyPiecesView(path: $path)
+                case .breathe: BreatheView()
+                case .perform(let id, let tempo):
+                    if let lesson = LessonLibrary.lesson(id) {
+                        PlayView(lesson: lesson, tempoPercent: tempo, performance: true).id("perform-\(id)-\(tempo)")
+                    } else {
+                        ContentUnavailableView("Piece not found", systemImage: "questionmark.folder")
+                    }
                 case .drill(let id):
                     if let d = StudioDrill.make(id: id) {
                         TeacherView(lesson: d.lesson, challenges: d.challenges).id(id)
@@ -161,6 +180,17 @@ struct HomeView: View {
 }
 
 extension HomeView {
+    /// The Recital Prep card: the countdown, if there's a recital coming.
+    fileprivate var recitalSubtitle: String {
+        guard let plan = RecitalStore.load(player.currentID) else { return "A performance coming up? Let's get you ready" }
+        switch Recital.daysLeft(plan, now: Date()) {
+        case ..<0: return "How did it go? Tell \(player.buddy.name)!"
+        case 0: return "Today's the day! ⭐️"
+        case 1: return "Tomorrow! One easy run today"
+        case let d: return "\(d) days to \(plan.event)"
+        }
+    }
+
     fileprivate var greeting: String {
         if let name = player.name { return "Hi, \(name)! Ready to play?" }
         return "Your piano, your pace."
@@ -219,6 +249,25 @@ extension HomeView {
             }
             try? modelContext.save()
         }
+        if spec == "recital" || spec == "myPieces" {
+            // A sample imported piece (a course song under another name) and a plan.
+            if var sample = LessonLibrary.lesson("12-ode-to-joy-together") {
+                sample.id = MyPieces.idPrefix + "sample"
+                sample.title = "Sonatina (from my teacher)"
+                try? PieceStore.save(sample)
+                if spec == "recital" {
+                    let cal = Calendar.current
+                    RecitalStore.save(RecitalPlan(pieceID: sample.id, event: "Spring recital",
+                                                  date: cal.date(byAdding: .day, value: 12, to: Date())!,
+                                                  started: cal.date(byAdding: .day, value: -9, to: Date())!), for: player.currentID)
+                    for s in Recital.sections(of: sample).prefix(3) {
+                        modelContext.insert(LessonResult(lessonID: Recital.sectionID(sample.id, s, hand: .both), playedAt: Date().addingTimeInterval(-86_400 * 3),
+                                                         stars: 3, accuracy: 0.9, wrongAttempts: 0, seconds: 60, profileID: player.currentID))
+                    }
+                    try? modelContext.save()
+                }
+            }
+        }
         if spec == "songBook" {
             modelContext.insert(SongChart(title: "Our favourite song", chords: "G D Em C\nG D C C", tempo: 100,
                                           profileID: player.currentID))
@@ -229,6 +278,10 @@ extension HomeView {
         case "lessons": .lessons
         case "path": .path
         case "studio": .studio
+        case "recital": .recital
+        case "myPieces": .myPieces
+        case "breathe": .breathe
+        case "perform" where parts.count > 1: .perform(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)
         case "drill" where parts.count > 1: .drill(parts[1])
         case "teach" where parts.count > 1: .teach(parts[1])
         case "learn" where parts.count > 1: .learn(parts[1])

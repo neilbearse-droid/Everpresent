@@ -13,6 +13,8 @@ import SwiftUI
 struct PlayView: View {
     let lesson: Lesson
     let tempoPercent: Int
+    /// A mock recital: starts with a bow, hides the helpers, ends with applause.
+    var performance = false
 
     @Environment(EarSession.self) private var ear
     @Environment(PlayerState.self) private var player
@@ -36,9 +38,10 @@ struct PlayView: View {
     /// Kept short so a skipped note frees the ear for the next one in time.
     private let decisionGrace = 0.12
 
-    init(lesson: Lesson, tempoPercent: Int) {
+    init(lesson: Lesson, tempoPercent: Int, performance: Bool = false) {
         self.lesson = lesson
         self.tempoPercent = tempoPercent
+        self.performance = performance
         _session = State(initialValue: PlayModeSession(lesson: lesson, tempoScale: Double(tempoPercent) / 100))
         layout = ScoreLayout(lesson: lesson)
     }
@@ -70,7 +73,7 @@ struct PlayView: View {
             .animation(.spring(duration: 0.3, bounce: 0.4), value: feedback.serial)
             .frame(height: 64)
 
-            if showHelpers {
+            if showHelpers && !performance {
                 PianoKeyboardView(range: keyboardRange, expected: session.expected, correct: [], wrong: heardWrong, showNames: true)
                     .frame(height: 112)
                     .keyboardTray()
@@ -79,7 +82,7 @@ struct PlayView: View {
         .padding(.horizontal, 24)
         .padding(.bottom, 16)
         .screenBackground(player.tint)
-        .navigationTitle("\(lesson.title) · \(tempoPercent)%")
+        .navigationTitle(performance ? "Mock recital: \(lesson.title)" : "\(lesson.title) · \(tempoPercent)%")
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
@@ -88,7 +91,10 @@ struct PlayView: View {
             }
         }
         .overlay {
-            if songStart == nil && !showFinish {
+            if songStart == nil && !showFinish && performance {
+                StageIntro(tempoPercent: tempoPercent, ready: ear.status == .running) { start() }
+                    .transition(.scale.combined(with: .opacity))
+            } else if songStart == nil && !showFinish {
                 Button { start() } label: {
                     Label("Start", systemImage: "play.fill")
                         .font(.display(36))
@@ -101,7 +107,8 @@ struct PlayView: View {
                 .transition(.scale.combined(with: .opacity))
             }
             if showFinish {
-                PlayFinishOverlay(session: session, tempoPercent: tempoPercent, playAgain: restart, done: { dismiss() })
+                PlayFinishOverlay(session: session, tempoPercent: tempoPercent, performance: performance,
+                                  playAgain: restart, done: { dismiss() })
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
             }
         }
@@ -267,7 +274,8 @@ struct PlayView: View {
         let seconds = songStart.map { hostNow - $0 } ?? session.duration
         modelContext.insert(LessonResult(lessonID: lesson.id, playedAt: Date(), stars: session.stars,
                                          accuracy: session.score, wrongAttempts: session.wrongNotes, seconds: seconds,
-                                         profileID: player.currentID, mode: "play", tempoPercent: tempoPercent))
+                                         profileID: player.currentID, mode: performance ? "recital" : "play",
+                                         tempoPercent: tempoPercent))
         try? modelContext.save()
     }
 }
@@ -310,6 +318,7 @@ struct MetronomeView: View {
 private struct PlayFinishOverlay: View {
     let session: PlayModeSession
     let tempoPercent: Int
+    var performance = false
     let playAgain: () -> Void
     let done: () -> Void
 
@@ -317,6 +326,9 @@ private struct PlayFinishOverlay: View {
         ZStack {
             Color.black.opacity(0.18).ignoresSafeArea()
             VStack(spacing: 22) {
+                if performance {
+                    Text("👏 👏 👏").font(.system(size: 54))
+                }
                 Text(title).font(.display(48))
                 StarsView(count: session.stars, size: 58, animated: true)
                 Text("Score \(Int((session.score * 100).rounded()))% at \(tempoPercent)% speed")
@@ -345,12 +357,16 @@ private struct PlayFinishOverlay: View {
             }
             .padding(48)
             .glassPanel(cornerRadius: 44)
-            ConfettiBurst(trigger: session.stars == 3 ? 1 : 0)
+            ConfettiBurst(trigger: session.stars == 3 || performance ? 1 : 0)
         }
     }
 
     /// One timing tip, the most useful first.
     private var tip: String? {
+        if performance {
+            return session.stars >= 2 ? "Take a bow! That counts as a good mock recital."
+                : "You kept going to the end, and that's what performers do. Try once more tomorrow."
+        }
         switch session.overallDrift {
         case .rushing: return "You knew every note, you just sped up. Let the blue line lead, and play when a note touches it."
         case .dragging: return "You were a little behind the line. Try 75% speed until it feels easy."
@@ -360,6 +376,7 @@ private struct PlayFinishOverlay: View {
     }
 
     private var title: String {
+        if performance { return session.stars >= 2 ? "Bravo!" : "You did it!" }
         switch session.stars {
         case 3: "Perfect timing!"
         case 2: "Great playing!"
@@ -375,5 +392,57 @@ private struct PlayFinishOverlay: View {
         }
         .frame(width: 96).padding(.vertical, 12)
         .glassPanel(cornerRadius: 22, tint: colour.opacity(0.25))
+    }
+}
+
+/// Before a mock recital: walk on, bow, sit, breathe, then begin. Practising
+/// the whole routine makes the real stage feel familiar.
+private struct StageIntro: View {
+    let tempoPercent: Int
+    let ready: Bool
+    let begin: () -> Void
+    @Environment(PlayerState.self) private var player
+    @State private var step = 0
+
+    private let steps: [(String, String)] = [
+        ("figure.stand", "Stand beside the piano and smile at your audience."),
+        ("hands.and.sparkles.fill", "Take a bow. 🙇"),
+        ("chair.fill", "Sit down, check your hand position."),
+        ("wind", "One slow breath in… and out."),
+    ]
+
+    var body: some View {
+        VStack(spacing: 22) {
+            Text("Mock recital").font(.display(44))
+            Text("Play all the way through. If you slip, keep going!\(tempoPercent < 100 ? " (\(tempoPercent)% speed)" : "")")
+                .font(.title3).foregroundStyle(.secondary).multilineTextAlignment(.center)
+            HStack(spacing: 18) {
+                Pip(mood: .cheering, size: 110)
+                VStack(alignment: .leading, spacing: 12) {
+                    ForEach(steps.indices, id: \.self) { i in
+                        Label(steps[i].1, systemImage: steps[i].0)
+                            .font(.title3.weight(i == step ? .bold : .regular))
+                            .opacity(i <= step ? 1 : 0.35)
+                    }
+                }
+            }
+            if step < steps.count - 1 {
+                Button("Next", systemImage: "arrow.right") { withAnimation(.snappy) { step += 1 } }
+                    .glassButton().controlSize(.extraLarge).font(.title3.bold())
+                    .voiceButton("Next") { withAnimation(.snappy) { step += 1 } }
+            } else {
+                Button { begin() } label: {
+                    Label("I'm ready", systemImage: "play.fill").font(.display(30))
+                        .padding(.horizontal, 24).padding(.vertical, 8)
+                }
+                .glassButton(prominent: true, tint: player.tint)
+                .controlSize(.extraLarge)
+                .disabled(!ready)
+                .voiceButton("I'm ready", enabled: ready) { begin() }
+            }
+        }
+        .padding(44)
+        .glassPanel(cornerRadius: 44)
+        .padding(40)
     }
 }

@@ -175,6 +175,7 @@ struct ScoreView: View {
             case .half: .restHalf
             case .quarter: .restQuarter
             case .eighth: .rest8th
+            case .sixteenth: .rest16th
             }
             let y = g.y(rest.step, rest.staff)
             if let p = MusicFont.path(glyph, staffSpace: s) {
@@ -245,7 +246,8 @@ struct ScoreView: View {
             p.move(to: CGPoint(x: x, y: from))
             p.addLine(to: CGPoint(x: x, y: to))
             context.stroke(p, with: shading, lineWidth: max(1, s * 0.12))
-            if stem.flags > 0, let flag = MusicFont.path(stem.up ? .flag8thUp : .flag8thDown, staffSpace: s) {
+            if stem.flags > 0, let flag = MusicFont.path(stem.flags > 1 ? (stem.up ? .flag16thUp : .flag16thDown)
+                                                         : (stem.up ? .flag8thUp : .flag8thDown), staffSpace: s) {
                 context.fill(flag.path.offsetBy(dx: x - s * 0.06, dy: to), with: shading)
             }
         }

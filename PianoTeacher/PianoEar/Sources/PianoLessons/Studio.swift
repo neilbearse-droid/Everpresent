@@ -588,6 +588,10 @@ public enum Studio {
             case play(String, Int)
             /// A custom drill run with the buddy.
             case drill(String)
+            /// A mock recital: Play mode at a speed, performed from a bow.
+            case perform(String, Int)
+            /// A minute of calm breathing (recital day).
+            case breathe
             case songBook, arcade
         }
         public var id: String { "\(kind.rawValue)-\(target)" }
@@ -607,6 +611,8 @@ public enum Studio {
             switch action {
             case .teach(let id), .learn(let id), .drill(let id): id
             case .play(let id, let t): "\(id)@\(t)"
+            case .perform(let id, let t): "\(id)!\(t)"
+            case .breathe: "breathe"
             case .songBook: "songbook"
             case .arcade: "arcade"
             }
@@ -642,6 +648,8 @@ public enum Studio {
             case .learn(let id): return todays.contains { $0.lessonID == id && $0.mode == nil }
             case .play(let id, let t): return todays.contains { $0.lessonID == id && $0.mode == "play" && ($0.tempoPercent ?? 100) >= t }
             case .drill(let id): return todays.contains { $0.lessonID == id }
+            case .perform(let id, let t): return todays.contains { $0.lessonID == id && $0.mode == "recital" && ($0.tempoPercent ?? 100) >= t }
+            case .breathe: return todays.contains { $0.lessonID == "breathe" }
             case .songBook: return todays.contains { $0.isSongBook }
             case .arcade: return todays.contains { $0.isArcade }
             }
@@ -847,6 +855,8 @@ extension LessonLibrary {
         if id.hasPrefix("tech-") { return Technique.lesson(id: id) }
         if id.hasPrefix("sight-") { return SightReading.lesson(id: id) }
         if id.hasPrefix("drill-") { return StudioDrill.make(id: id)?.lesson }
+        if id.hasPrefix(MyPieces.idPrefix) { return MyPieces.shared.lesson(id) }
+        if id.hasPrefix("sec:") { return Recital.sectionLesson(id) }
         return nil
     }
 }

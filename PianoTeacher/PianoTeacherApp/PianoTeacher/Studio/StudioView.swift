@@ -47,6 +47,8 @@ extension Studio.PracticeItem.Action {
         case .learn(let id): .learn(id)
         case .play(let id, let tempo): .play(id, tempo)
         case .drill(let id): .drill(id)
+        case .perform(let id, let tempo): .perform(id, tempo)
+        case .breathe: .breathe
         case .songBook: .songBook
         case .arcade: .arcade
         }
@@ -79,6 +81,9 @@ struct StudioView: View {
                 VStack(alignment: .leading, spacing: 26) {
                     if let examStart {
                         examCard(snap, since: examStart)
+                    }
+                    if let recital = RecitalStore.load(player.currentID), Recital.daysLeft(recital, now: Date()) >= 0 {
+                        recitalBanner(recital, records: snap.records)
                     }
                     todayCard(snap)
                     homeworkCard(snap)
@@ -230,11 +235,41 @@ struct StudioView: View {
         }
     }
 
+    /// A recital coming up: the countdown and today's rehearsal, first.
+    private func recitalBanner(_ plan: RecitalPlan, records: [PlayRecord]) -> some View {
+        let left = Recital.daysLeft(plan, now: Date())
+        let tasks = Recital.today(plan, records: records, now: Date())
+        let done = tasks.filter(\.done).count
+        return Button { path.append(.recital) } label: {
+            HStack(spacing: 18) {
+                VStack(spacing: 0) {
+                    Text(left == 0 ? "⭐️" : "\(left)").font(.display(44))
+                    Text(left == 0 ? "TODAY" : (left == 1 ? "DAY" : "DAYS")).font(.caption.weight(.heavy))
+                }
+                .frame(width: 80)
+                VStack(alignment: .leading, spacing: 4) {
+                    Text(plan.event).font(.display(26))
+                    Text(LessonLibrary.lesson(plan.pieceID)?.title ?? "").font(.headline).foregroundStyle(.secondary)
+                }
+                Spacer()
+                Text(done == tasks.count ? "Rehearsal done 🎉" : "Rehearsal: \(done) of \(tasks.count)")
+                    .font(.headline)
+                Image(systemName: "chevron.right").font(.title3.bold()).foregroundStyle(.secondary)
+            }
+            .padding(20)
+            .frame(maxWidth: .infinity)
+            .glassPanel(cornerRadius: 28, tint: .yellow)
+        }
+        .buttonStyle(.plain)
+    }
+
     private var exploreRow: some View {
         HStack(spacing: 14) {
             Button("All lessons (path)", systemImage: "map.fill") { path.append(.path) }.glassButton()
             Button("Song Book", systemImage: "book.fill") { path.append(.songBook) }.glassButton()
             Button("Arcade", systemImage: "gamecontroller.fill") { path.append(.arcade) }.glassButton()
+            Button("Recital Prep", systemImage: "star.fill") { path.append(.recital) }.glassButton()
+            Button("My Pieces", systemImage: "doc.richtext.fill") { path.append(.myPieces) }.glassButton()
         }
         .font(.headline)
     }
