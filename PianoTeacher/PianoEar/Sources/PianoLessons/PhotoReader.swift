@@ -185,8 +185,11 @@ struct Page {
     /// Shears the ink so staff lines run straight across (small angles only).
     mutating func straighten() {
         var best = 0.0, bestScore = -1.0
-        for step in -15...15 {
-            let slope = Double(step) * 0.0035        // about ±3°
+        // A coarse search over about ±3°, then a finer one around the best.
+        let coarse = (-15...15).map { Double($0) * 0.0035 }
+        for pass in 0..<2 {
+          let slopes = pass == 0 ? coarse : (-6...6).map { best + Double($0) * 0.0006 }
+          for slope in slopes {
             var rows = [Int](repeating: 0, count: h + 400)
             for y in stride(from: 0, to: h, by: 1) {
                 for x in stride(from: 0, to: w, by: 3) where ink[y * w + x] != 0 {
@@ -196,6 +199,7 @@ struct Page {
             }
             let score = rows.reduce(0.0) { $0 + Double($1) * Double($1) }
             if score > bestScore { bestScore = score; best = slope }
+          }
         }
         guard best != 0 else { return }
         var out = [UInt8](repeating: 0, count: w * h)
@@ -266,12 +270,13 @@ struct Page {
         }
         guard !staves.isEmpty else { return false }
         space = staves.flatMap { s in zip(s.lines.dropFirst(), s.lines).map { $0 - $1 } }.reduce(0, +) / Double(staves.count * 4)
-        // Where each staff starts and ends: the longest stretch of ink on its middle line.
+        // Where each staff starts and ends: the longest stretch where at
+        // least three of its lines have ink (a slight tilt is allowed for).
         for k in staves.indices {
-            let yc = Int(staves[k].lines[2].rounded())
+            let ys = staves[k].lines.map { Int($0.rounded()) }
             var bestStart = 0, bestLength = 0, start = -1, gap = 0
             for x in 0..<w {
-                let on = (-1...1).contains { at(ink, x, yc + $0) }
+                let on = ys.filter { yc in (-2...2).contains { at(ink, x, yc + $0) } }.count >= 3
                 if on {
                     if start < 0 { start = x }
                     gap = 0
@@ -319,13 +324,18 @@ struct Page {
 
     /// A lone staff: a treble clef reaches well above the top line.
     func clefOfSingle(_ s: Staff) -> Clef {
-        let xa = s.x0 + Int(space * 0.3), xb = s.x0 + Int(space * 3.2)
-        var above = 0, below = 0
-        for x in xa...xb {
-            for y in Int(s.top - space * 2.2)..<Int(s.top - space * 0.4) where at(ink, x, y) { above += 1 }
-            for y in Int(s.bottom + space * 0.4)..<Int(s.bottom + space * 1.6) where at(ink, x, y) { below += 1 }
+        // A treble clef reaches well above the top line and below the
+        // bottom line; a bass clef stays inside the staff. Count the rows
+        // with ink (not the amount of ink, which blur changes).
+        let xa = max(0, s.x0), xb = min(w - 1, s.x0 + Int(space * 3.5))
+        func rows(_ from: Double, _ to: Double) -> Int {
+            var n = 0
+            for y in max(0, Int(from))..<min(h, Int(to)) where (xa...xb).contains(where: { at(ink, $0, y) }) { n += 1 }
+            return n
         }
-        return Double(above + below) > space * space * 0.6 ? .treble : .bass
+        let above = rows(s.top - space * 2.2, s.top - space * 0.4)
+        let below = rows(s.bottom + space * 0.4, s.bottom + space * 1.6)
+        return Double(above + below) > space * 1.2 ? .treble : .bass
     }
 
     // MARK: 5. Remove staff lines

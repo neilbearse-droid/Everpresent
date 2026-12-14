@@ -46,7 +46,7 @@ enum SheetImage {
     }
 
     /// A grey copy about `width` pixels wide, for the on-iPad reader.
-    static func gray(_ image: UIImage, width: Int = 1600) -> GrayImage? {
+    static func gray(_ image: UIImage, width: Int = 2000) -> GrayImage? {
         guard let cg = upright(image).cgImage else { return nil }
         let scale = min(1, Double(width) / Double(cg.width))
         let w = max(1, Int(Double(cg.width) * scale)), h = max(1, Int(Double(cg.height) * scale))
