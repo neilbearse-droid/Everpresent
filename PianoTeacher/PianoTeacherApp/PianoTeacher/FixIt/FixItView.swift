@@ -1,3 +1,4 @@
+import PianoEar
 import PianoLessons
 import SwiftData
 import SwiftUI
