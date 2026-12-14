@@ -25,10 +25,13 @@ public struct PlayRecord: Sendable, Equatable {
     public var seconds: Double
     /// Arcade score (points or notes); 0 for lessons.
     public var score: Int
+    /// Play mode: the speed it was played at (50, 75 or 100).
+    public var tempoPercent: Int?
 
     public init(lessonID: String, date: Date, stars: Int = 0, accuracy: Double = 0, xp: Int = 0,
                 mode: String? = nil, bestCombo: Int = 0, earFirstTry: Int = 0, greatRhythms: Int = 0,
-                duets: Int = 0, spotDrills: Int = 0, seconds: Double = 0, score: Int = 0) {
+                duets: Int = 0, spotDrills: Int = 0, seconds: Double = 0, score: Int = 0, tempoPercent: Int? = nil) {
+        self.tempoPercent = tempoPercent
         self.lessonID = lessonID; self.date = date; self.stars = stars; self.accuracy = accuracy
         self.xp = xp; self.mode = mode; self.bestCombo = bestCombo; self.earFirstTry = earFirstTry
         self.greatRhythms = greatRhythms; self.duets = duets; self.spotDrills = spotDrills; self.seconds = seconds

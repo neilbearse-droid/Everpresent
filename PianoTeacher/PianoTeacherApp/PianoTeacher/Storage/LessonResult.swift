@@ -38,7 +38,7 @@ final class LessonResult {
     var record: PlayRecord {
         PlayRecord(lessonID: lessonID, date: playedAt, stars: stars, accuracy: accuracy, xp: xp, mode: mode,
                    bestCombo: bestCombo, earFirstTry: earFirstTry, greatRhythms: greatRhythms,
-                   duets: duets, spotDrills: spotDrills, seconds: seconds, score: score)
+                   duets: duets, spotDrills: spotDrills, seconds: seconds, score: score, tempoPercent: tempoPercent)
     }
 
     init(lessonID: String, playedAt: Date, stars: Int, accuracy: Double, wrongAttempts: Int, seconds: Double,

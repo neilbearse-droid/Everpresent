@@ -66,13 +66,16 @@ struct TeacherView: View {
     enum Phase: Equatable { case intro, demonstrating, listening, choosing, correct }
 
     private let nextLessonID: String?
+    /// The Studio's own drills bring their challenges; lessons make theirs.
+    private let custom: [Challenge]?
 
-    init(lesson: Lesson, onNext: ((String) -> Void)? = nil) {
+    init(lesson: Lesson, challenges: [Challenge]? = nil, onNext: ((String) -> Void)? = nil) {
         self.lesson = lesson
         self.onNext = onNext
-        _run = State(initialValue: TeacherRun(lesson: lesson))
+        self.custom = challenges
+        _run = State(initialValue: challenges.map { TeacherRun(lesson: lesson, challenges: $0) } ?? TeacherRun(lesson: lesson))
         let all = LessonLibrary.all
-        if let i = all.firstIndex(where: { $0.id == lesson.id }), i + 1 < all.count {
+        if challenges == nil, let i = all.firstIndex(where: { $0.id == lesson.id }), i + 1 < all.count {
             nextLessonID = all[i + 1].id
         } else {
             nextLessonID = nil
@@ -1073,7 +1076,7 @@ struct TeacherView: View {
         showFinish = false
         unlockedItems = []
         chestUnit = nil
-        run = TeacherRun(lesson: lesson)
+        run = custom.map { TeacherRun(lesson: lesson, challenges: $0) } ?? TeacherRun(lesson: lesson)
         earFirstTry = 0; greatRhythms = 0; duets = 0; spotDrills = 0
         startedAt = Date()
         begin()

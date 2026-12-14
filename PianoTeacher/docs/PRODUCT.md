@@ -78,3 +78,15 @@ When a kid makes their profile, they pick a teacher. All three teach the same co
 - **Clyde**, the yeti: from the snowy mountains, huge hands, gentle touch.
 
 The chosen buddy appears in every lesson, on the home card and path, in the closet (outfits fit all three) and in the arcade ("Roo Says"). Each has a hello line and a catchphrase that turns up among the usual praise. A kid can switch teacher any time by editing their profile. Profiles made before this keep Pip.
+
+## The Studio: a teacher, not just a course
+
+The home screen's main card opens the buddy's **Studio**. It works the way a real piano teacher does (rules in `PianoEar/Sources/PianoLessons/Studio.swift`, tested in `StudioTests`):
+
+- **Weekly homework.** Each week: new lessons (up to three, or one if two pieces still need polishing), pieces to polish (2 stars in Play mode at 75%, then at full speed), two technique drills and a listening story. It is worked out from what was done *before* the week began, so it stays put during the week.
+- **A daily practice plan** of about 15–20 minutes, in a teacher's order: technique warm-up, one new thing, polish this week's piece, review an old piece (spaced repetition: 1, 2, 4, 8… days), sight reading (a new piece made for the level every day), ear and theory (clap-back, playback, pitch, two theory questions), and a fun finish (their own Song Book song, or the Arcade). Items tick off as they're done.
+- **The teacher's note**: a short message from the buddy about the week (practice days, homework done), in their voice.
+- **Exam levels** shaped like the RCM Certificate Program: Preparatory A and B, Levels 1–3. Each has repertoire (the course's pieces at that level), technique (five-finger patterns, triads, scales and arpeggios with standard fingerings, at set speeds, judged in Play mode), ear tests and sight reading. A checklist shows readiness, and the typical months per level, so expectations are honest.
+- **Mock exams**, marked like RCM on notes and rhythm: pieces 56, technique 24, ear 10, sight reading 10. 60 passes, 70 honours, 80 first-class honours, 90 with distinction. First attempts count. Passing moves the student up a level and the homework follows.
+
+What it can't do: hear loud and soft, touch, phrasing or pedalling. A real RCM exam marks those, so a human teacher (even occasionally) is still worth having before sitting the real thing.

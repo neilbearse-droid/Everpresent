@@ -10,6 +10,9 @@ enum Route: Hashable {
     case findTheNote, freePlay, calibration, timingCheck, parent, earLab, fixtureRecorder, path
     case arcade, noteRush, pipSays, songBook
     case chartPractice(ChartSpec), jam(ChartSpec)
+    /// The teacher's studio, and its ear-and-theory drills.
+    case studio
+    case drill(String)
 }
 
 struct HomeView: View {
@@ -88,7 +91,7 @@ struct HomeView: View {
                 switch route {
                 case .lessons: LessonListView(path: $path)
                 case .learn(let id):
-                    if let lesson = LessonLibrary.all.first(where: { $0.id == id }) {
+                    if let lesson = LessonLibrary.lesson(id) {
                         LearnView(lesson: lesson) { nextID in
                             // Swap this lesson for the next one in the stack.
                             path.removeLast()
@@ -99,13 +102,13 @@ struct HomeView: View {
                         ContentUnavailableView("Lesson not found", systemImage: "questionmark.folder")
                     }
                 case .play(let id, let tempo):
-                    if let lesson = LessonLibrary.all.first(where: { $0.id == id }) {
+                    if let lesson = LessonLibrary.lesson(id) {
                         PlayView(lesson: lesson, tempoPercent: tempo).id("\(id)-\(tempo)")
                     } else {
                         ContentUnavailableView("Lesson not found", systemImage: "questionmark.folder")
                     }
                 case .teach(let id):
-                    if let lesson = LessonLibrary.all.first(where: { $0.id == id }) {
+                    if let lesson = LessonLibrary.lesson(id) {
                         TeacherView(lesson: lesson) { nextID in
                             path.removeLast()
                             path.append(.teach(nextID))
@@ -115,6 +118,13 @@ struct HomeView: View {
                         ContentUnavailableView("Lesson not found", systemImage: "questionmark.folder")
                     }
                 case .path: PathView(path: $path)
+                case .studio: StudioView(path: $path)
+                case .drill(let id):
+                    if let d = StudioDrill.make(id: id) {
+                        TeacherView(lesson: d.lesson, challenges: d.challenges).id(id)
+                    } else {
+                        ContentUnavailableView("Drill not found", systemImage: "questionmark.folder")
+                    }
                 case .findTheNote: FindTheNoteView()
                 case .freePlay: FreePlayView()
                 case .calibration: CalibrationView()
@@ -218,6 +228,8 @@ extension HomeView {
         let route: Route? = switch parts.first {
         case "lessons": .lessons
         case "path": .path
+        case "studio": .studio
+        case "drill" where parts.count > 1: .drill(parts[1])
         case "teach" where parts.count > 1: .teach(parts[1])
         case "learn" where parts.count > 1: .learn(parts[1])
         case "play" where parts.count > 1: .play(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)
@@ -395,36 +407,34 @@ private struct ContinueHero: View {
     let results: [LessonResult]
     let open: (Route) -> Void
     @Environment(PlayerState.self) private var player
-    @AppStorage("dailyXPGoal") private var goal = XP.dailyGoal
+    @Query(sort: \SongChart.createdAt, order: .reverse) private var charts: [SongChart]
 
     var body: some View {
-        let mine = results.filter { player.owns($0.profileID) }
-        let progress = LessonProgress.byLesson(mine)
-        let next = LessonLibrary.all.first { (progress[$0.id]?.bestStars ?? 0) == 0 } ?? LessonLibrary.all.last
-        let unit = next.flatMap { Course.unit(containing: $0.id) }
-        let xp = DailyXP.today(mine, owner: player.owns)
+        let favourite = charts.first { $0.profileID == player.currentID || $0.profileID == nil }?.title
+        let snap = StudioSnapshot.make(results: results, profileID: player.currentID, owns: player.owns,
+                                       favouriteSong: favourite)
+        let allDone = snap.doneToday == snap.plan.count
+        let next = snap.plan.first { !$0.done }
         Button {
-            open(.path)
+            open(.studio)
         } label: {
             HStack(spacing: 28) {
-                Pip(mood: xp >= goal ? .cheering : .idle, size: 120)
+                Pip(mood: allDone ? .cheering : .idle, size: 120)
                 VStack(alignment: .leading, spacing: 6) {
-                    if let unit {
-                        Text("UNIT \(unit.id) · \(unit.title.uppercased())")
-                            .font(.caption.weight(.heavy))
-                            .foregroundStyle(unit.color)
-                    }
-                    Text(mine.isEmpty ? "Start learning with \(player.buddy.name)" : "Continue with \(player.buddy.name)")
+                    Text("WEEK \(snap.week + 1) · \(snap.level.name.uppercased())")
+                        .font(.caption.weight(.heavy))
+                        .foregroundStyle(player.tint)
+                    Text(snap.records.isEmpty ? "Your first lesson with \(player.buddy.name)" : "Today's practice with \(player.buddy.name)")
                         .font(.display(38))
-                    if let next {
-                        Text("Next up: \(next.title)").font(.title3.weight(.semibold)).foregroundStyle(.secondary)
-                    }
+                    Text(allDone ? "All done today. See you tomorrow!" : "Next: \(next?.title ?? "")")
+                        .font(.title3.weight(.semibold)).foregroundStyle(.secondary)
                 }
                 Spacer()
                 VStack(alignment: .trailing, spacing: 8) {
-                    Label("\(xp) / \(goal) XP today", systemImage: "bolt.fill")
+                    Label(allDone ? "Done! 🎉" : "\(snap.doneToday) of \(snap.plan.count) · \(snap.minutesLeft) min",
+                          systemImage: "checklist")
                         .font(.headline.monospacedDigit())
-                        .foregroundStyle(.yellow)
+                        .foregroundStyle(allDone ? .green : .primary)
                     Image(systemName: "arrow.right.circle.fill")
                         .font(.system(size: 54))
                         .foregroundStyle(.green.gradient)
@@ -432,9 +442,9 @@ private struct ContinueHero: View {
             }
             .padding(.horizontal, 30).padding(.vertical, 14)
             .frame(maxWidth: .infinity)
-            .glassPanel(cornerRadius: 34, tint: unit?.color.opacity(0.35), interactive: true)
+            .glassPanel(cornerRadius: 34, tint: player.tint.opacity(0.3), interactive: true)
         }
         .buttonStyle(PressScale())
-        .accessibilityLabel("Continue with \(player.buddy.name)")
+        .accessibilityLabel("Today's practice with \(player.buddy.name)")
     }
 }

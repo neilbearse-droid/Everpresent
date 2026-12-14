@@ -744,6 +744,12 @@ public struct TeacherRun: Sendable {
         self.challenges = Teacher.challenges(for: lesson)
     }
 
+    /// A custom run (the Studio's ear and theory drills).
+    public init(lesson: Lesson, challenges: [Challenge]) {
+        self.lesson = lesson
+        self.challenges = challenges
+    }
+
     /// Adds a challenge right after the current one (spot practice). Call
     /// it after `complete()` to make it the next thing to do.
     public mutating func insertNext(_ challenge: Challenge) {
