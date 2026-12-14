@@ -20,6 +20,8 @@ enum Route: Hashable {
     /// Fix-it Missions: the bug list, and one mission (its id).
     case bugs
     case fixIt(String)
+    /// Piano Partners (duets).
+    case partners
 }
 
 struct HomeView: View {
@@ -77,7 +79,10 @@ struct HomeView: View {
                             HomeCard(title: "Arcade", subtitle: "Note Rush and \(player.buddy.name) Says. Beat your best!", symbol: "gamecontroller.fill", color: .pink) {
                                 path.append(.arcade)
                             }
-                            HomeCard(title: "Free Play", subtitle: "Play anything. I'll name the notes", symbol: "sparkles", color: .orange) {
+                            HomeCard(title: "Piano Partners", subtitle: "Duets for two. Play together!", symbol: "person.2.fill", color: .orange) {
+                                path.append(.partners)
+                            }
+                            HomeCard(title: "Free Play", subtitle: "Play anything. I'll name the notes", symbol: "sparkles", color: .mint) {
                                 path.append(.freePlay)
                             }
                         }
@@ -90,6 +95,9 @@ struct HomeView: View {
                             }
                             HomeCard(title: "My Pieces", subtitle: "Music from your teacher, imported", symbol: "doc.richtext.fill", color: .indigo) {
                                 path.append(.myPieces)
+                            }
+                            HomeCard(title: "Bug Hunt", subtitle: "Squash the bars that trip you up", symbol: "ladybug.fill", color: .red) {
+                                path.append(.bugs)
                             }
                             GrownUpsCard { path.append(.parent) }
                         }
@@ -136,6 +144,7 @@ struct HomeView: View {
                 case .myPieces: MyPiecesView(path: $path)
                 case .breathe: BreatheView()
                 case .bugs: BugsView(path: $path)
+                case .partners: PartnersView(path: $path)
                 case .fixIt(let id):
                     if let mission = FixIt.missionLesson(id) {
                         FixItView(mission: mission, path: $path).id(id)
@@ -246,7 +255,7 @@ extension HomeView {
             editing = .new
             return
         }
-        if spec == "arcade" && profiles.count < 2 {
+        if (spec == "arcade" || spec == "partners") && profiles.count < 2 {
             // A sibling with scores, so the leaderboard shows.
             let p = Profile(name: "Alex", color: .orange)
             modelContext.insert(p)
@@ -298,6 +307,7 @@ extension HomeView {
                                           profileID: player.currentID))
             try? modelContext.save()
         }
+        if spec == "duet" { player.partner = DuetPartner(profileID: nil, name: "Alex", tint: .orange) }
         let parts = spec.split(separator: ":").map(String.init)
         let route: Route? = switch parts.first {
         case "lessons": .lessons
@@ -307,6 +317,8 @@ extension HomeView {
         case "myPieces": .myPieces
         case "breathe": .breathe
         case "bugs": .bugs
+        case "partners": .partners
+        case "duet": .learn(Duets.prefix + "06-ode-to-joy")
         case "fixit" where parts.count > 1: .fixIt(parts.dropFirst().joined(separator: ":"))
         case "perform" where parts.count > 1: .perform(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)
         case "drill" where parts.count > 1: .drill(parts[1])

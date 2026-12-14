@@ -135,6 +135,13 @@ struct PlayView: View {
     // MARK: - Pieces
 
     private var header: some View {
+        VStack(spacing: 10) {
+            if lesson.id.hasPrefix(Duets.prefix), let partner = player.partner { DuetLegend(partner: partner) }
+            playHeader
+        }
+    }
+
+    private var playHeader: some View {
         HStack(spacing: 14) {
             GlassProgress(value: Double(session.next) / Double(max(1, session.steps.count)), tint: player.tint)
             GlassGroup(spacing: 10) {
@@ -279,6 +286,9 @@ struct PlayView: View {
         // Missed notes, for Fix-it missions.
         let missed = session.steps.indices.filter { session.judgements[$0] == .missed }
         result.slips = FixIt.encode(missed.compactMap { FixIt.locate(lesson, beat: session.steps[$0].beat) })
+        if lesson.id.hasPrefix(Duets.prefix), let partner = player.partner {
+            DuetResults.save(result, partner: partner, me: player.name, in: modelContext)
+        }
         modelContext.insert(result)
         try? modelContext.save()
     }

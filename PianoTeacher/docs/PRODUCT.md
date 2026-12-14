@@ -115,3 +115,12 @@ The app remembers where each kid slips, across everything they play (rules in `F
 - **A bug** is a bar with three slips, or slips on two different days, in the last three weeks. The worst (recent slips count double) comes first.
 - **The mission**: that bar (plus the bar before when it's short, since the trouble is often the move into it). The buddy can play it slowly; the kid plays it in wait mode until it goes right **three times in a row**. A slip resets the count, gently. Squashing gives 15 XP and moves it to the trophy case. Slips before the squash no longer count; new ones can reopen it.
 - **Where it shows**: the top bug is in the Studio's daily plan right after the warm-up; **Bug Hunt** lists them all; badges Bug Squasher (1) and Exterminator (10).
+
+## Piano Partners (duets)
+
+Two players at one piano (rules in `Duets.swift`, tested in `DuetTests`). The top part is the lesson's "right hand", the bottom part its "left hand", so the ear checks both together.
+
+- **Every hands-together song** becomes a duet: one hand each.
+- **One-hand tunes in major keys** get a bottom part written by the app: I, IV or V chosen per bar to fit the tune, root on beat 1 and fifth on beat 3, kept in F2–E3. A bass note is skipped when a tune note an octave or a twelfth above it starts while it sounds (the ear's weak spot). 6/8 and minor tunes are left alone.
+- **Partners**: the other kid or "a grown-up". Tap to swap who plays the top part. Step by step (wait mode) or in time (Play mode at 75%). A legend over the music shows who plays what.
+- **Both players get the result** (mode "duet", 20 XP each), with the partner's name, so the screen shows duets played together and the pair's best stars. Badges Better Together (1) and Dynamic Duo (10).

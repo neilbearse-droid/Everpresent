@@ -33,6 +33,8 @@ final class LessonResult {
     var score: Int = 0
     /// Bars where notes went wrong, for Fix-it missions ("piece|bar;…").
     var slips: String = ""
+    /// Piano Partners: the other player's name.
+    var partner: String = ""
 
     var isPlay: Bool { mode == "play" }
 

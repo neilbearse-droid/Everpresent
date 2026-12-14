@@ -29,7 +29,7 @@ public enum FixIt {
     public static func locate(_ lesson: Lesson, beat: Double) -> Spot? {
         let bpb = lesson.beatsPerBar
         let id = lesson.id
-        if id.hasPrefix("fix:") || id.hasPrefix("tech-") || id.hasPrefix("sight-") || id.hasPrefix("drill-") { return nil }
+        if id.hasPrefix("fix:") || id.hasPrefix(Duets.prefix) || id.hasPrefix("tech-") || id.hasPrefix("sight-") || id.hasPrefix("drill-") { return nil }
         if id.contains("!") || id.contains("?") || id.contains("#") { return nil }   // spot drills, duets, single notes
         if id.hasPrefix("sec:") {
             let parts = id.dropFirst(4).split(separator: "~").map(String.init)

@@ -872,6 +872,7 @@ extension LessonLibrary {
         if id.hasPrefix(MyPieces.idPrefix) { return MyPieces.shared.lesson(id) }
         if id.hasPrefix("sec:") { return Recital.sectionLesson(id) }
         if id.hasPrefix("fix:") { return FixIt.missionLesson(id) }
+        if id.hasPrefix(Duets.prefix) { return Duets.lesson(id) }
         return nil
     }
 }

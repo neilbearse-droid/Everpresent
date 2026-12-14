@@ -256,6 +256,8 @@ public struct AchievementFacts: Sendable {
     var courseLessons: [PlayRecord] { lessons.filter { Self.courseIDs.contains($0.lessonID) } }
     static let courseIDs = Set(LessonLibrary.all.map(\.id))
     var finished: Set<String> { Set(courseLessons.filter { $0.stars > 0 }.map(\.lessonID)) }
+    /// Duets finished with a partner.
+    var partnerDuets: Int { records.filter { $0.mode == "duet" && $0.stars > 0 }.count }
     /// Different trouble spots squashed in Fix-it missions.
     var bugsSquashed: Int { Set(records.filter { $0.mode == "fixit" && $0.stars >= 3 }.map(\.lessonID)).count }
     var starsByLesson: [String: Int] {
@@ -286,6 +288,10 @@ public enum Achievements {
                     symbol: "music.quarternote.3", tier: 2) { $0.lessons.reduce(0) { $0 + $1.duets } >= 5 },
         Achievement(id: "spot-5", title: "Problem Solver", detail: "Beat 5 tricky bits",
                     symbol: "scope", tier: 2) { $0.lessons.reduce(0) { $0 + $1.spotDrills } >= 5 },
+        Achievement(id: "partners-1", title: "Better Together", detail: "Play a duet with a partner",
+                    symbol: "person.2.fill", tier: 1) { $0.partnerDuets >= 1 },
+        Achievement(id: "partners-10", title: "Dynamic Duo", detail: "Play 10 duets with a partner",
+                    symbol: "music.note.house.fill", tier: 2) { $0.partnerDuets >= 10 },
         Achievement(id: "bug-1", title: "Bug Squasher", detail: "Squash your first bug in a Fix-it mission",
                     symbol: "ladybug.fill", tier: 1) { $0.bugsSquashed >= 1 },
         Achievement(id: "bug-10", title: "Exterminator", detail: "Squash 10 bugs",

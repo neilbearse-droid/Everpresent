@@ -87,6 +87,8 @@ final class PlayerState {
     var name: String?
     /// The current player's teacher.
     var buddy: Buddy = .pip
+    /// Piano Partners: who's playing the duet with the current player.
+    var partner: DuetPartner?
 
     init() {
         currentID = UserDefaults.standard.string(forKey: "currentProfileID").flatMap(UUID.init(uuidString:))
@@ -129,4 +131,13 @@ struct CountsAsPractice: ViewModifier {
 
 extension View {
     func countsAsPractice(_ activity: String) -> some View { modifier(CountsAsPractice(activity: activity)) }
+}
+
+/// The other player in a duet: another profile, or a grown-up.
+struct DuetPartner: Equatable {
+    var profileID: UUID?
+    var name: String
+    var tint: Color
+    /// Whether the current player takes the top part.
+    var meOnTop = true
 }

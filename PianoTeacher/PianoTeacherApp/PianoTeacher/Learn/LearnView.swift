@@ -100,12 +100,18 @@ struct LearnView: View {
     // MARK: - Pieces
 
     private var header: some View {
-        HStack(spacing: 14) {
-            EarIndicator()
-            headerProgress
+        VStack(spacing: 10) {
+            HStack(spacing: 14) {
+                EarIndicator()
+                headerProgress
+            }
+            if let duetPartner { DuetLegend(partner: duetPartner) }
         }
         .padding(.top, 8)
     }
+
+    /// Piano Partners: the partner, when this is a duet.
+    private var duetPartner: DuetPartner? { lesson.id.hasPrefix(Duets.prefix) ? player.partner : nil }
 
     private var headerProgress: some View {
         GlassProgress(value: Double(session.isFinished ? session.steps.count : session.current) / Double(max(1, session.steps.count)),
@@ -200,6 +206,7 @@ struct LearnView: View {
                                   seconds: end.timeIntervalSince(session.startedAt),
                                   profileID: player.currentID)
         result.slips = FixIt.encode(slips)
+        if let partner = duetPartner { DuetResults.save(result, partner: partner, me: player.name, in: modelContext) }
         modelContext.insert(result)
         try? modelContext.save()
     }
