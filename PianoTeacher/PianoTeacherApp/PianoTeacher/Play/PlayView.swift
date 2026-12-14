@@ -377,7 +377,7 @@ private struct PlayFinishOverlay: View {
 
     private var title: String {
         if performance { return session.stars >= 2 ? "Bravo!" : "You did it!" }
-        switch session.stars {
+        return switch session.stars {
         case 3: "Perfect timing!"
         case 2: "Great playing!"
         case 1: "Good effort!"
