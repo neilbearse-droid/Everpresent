@@ -296,6 +296,8 @@ public enum Achievements {
                     symbol: "music.quarternote.3", tier: 2) { $0.lessons.reduce(0) { $0 + $1.duets } >= 5 },
         Achievement(id: "spot-5", title: "Problem Solver", detail: "Beat 5 tricky bits",
                     symbol: "scope", tier: 2) { $0.lessons.reduce(0) { $0 + $1.spotDrills } >= 5 },
+        Achievement(id: "compose-1", title: "Composer", detail: "Make up a song in Melody Maker",
+                    symbol: "music.quarternote.3", tier: 1) { f in f.records.contains { $0.mode == "compose" } },
         Achievement(id: "take-1", title: "Time Capsule", detail: "Record yourself playing a piece",
                     symbol: "waveform.circle.fill", tier: 1) { !$0.takes.isEmpty },
         Achievement(id: "take-story", title: "Look How Far", detail: "Record the same piece two weeks apart",

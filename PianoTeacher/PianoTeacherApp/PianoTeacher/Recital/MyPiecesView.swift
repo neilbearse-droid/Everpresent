@@ -32,6 +32,11 @@ struct MyPiecesView: View {
                 .glassButton(prominent: true, tint: player.tint)
                 .controlSize(.extraLarge)
                 .voiceButton("Import a piece") { importing = true }
+                Button { path.append(.melodyMaker) } label: {
+                    Label("Make up my own song", systemImage: "music.quarternote.3").font(.title3.bold()).frame(maxWidth: .infinity)
+                }
+                .glassButton(tint: .purple)
+                .voiceButton("Make up my own song") { path.append(.melodyMaker) }
                 howCard
                 Spacer(minLength: 0)
             }

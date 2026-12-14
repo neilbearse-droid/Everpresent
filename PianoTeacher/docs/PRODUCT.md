@@ -134,3 +134,11 @@ The buddy plays the opening of a tune the kid already knows. No music and no lit
 - Stars from wrong notes and hints; XP per note. Badges: Case Closed (1), Super Sleuth (10).
 - Why: playing by ear is the skill most lessons skip, and it is what lets a kid pick out any song they love.
 - Rules: `PianoLessons/EarDetective.swift`. Screen: `Detective/DetectiveView.swift`, opened from the Arcade.
+
+## Then & Now (recordings)
+
+Kids record themselves playing a piece. The buddy suggests a "Day 1" take of a piece they've just started, and asks for a "now" take two weeks later. **Then vs Now** plays the first take and the latest one back to back, then the buddy says how many days of practice that was. Audio is AAC in Documents/Takes and never leaves the iPad. Badges: Time Capsule, Look How Far. Rules: `PianoLessons/ThenAndNow.swift`; screen: `ThenAndNow/ThenAndNowView.swift` (Studio → Then & Now).
+
+## Melody Maker (compose)
+
+Pick a speed, 3 or 4 beats, 4 or 8 bars. After a one-bar visual count-in the kid plays anything along with the beat dots. The app snaps notes to half beats, makes chords of notes played together, sends notes below middle C to the left hand, and writes it out as sheet music. Name it, hear it, and save it to My Pieces, where the whole family can learn it with Learn, Play and Recital Prep. Badge: Composer. Rules: `PianoLessons/Composer.swift`; screen: `Compose/MelodyMakerView.swift` (Studio, or My Pieces → Make up my own song).
