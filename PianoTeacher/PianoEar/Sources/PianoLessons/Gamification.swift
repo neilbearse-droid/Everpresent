@@ -256,6 +256,8 @@ public struct AchievementFacts: Sendable {
     var courseLessons: [PlayRecord] { lessons.filter { Self.courseIDs.contains($0.lessonID) } }
     static let courseIDs = Set(LessonLibrary.all.map(\.id))
     var finished: Set<String> { Set(courseLessons.filter { $0.stars > 0 }.map(\.lessonID)) }
+    /// Mystery tunes worked out by ear.
+    var casesSolved: Int { Set(records.filter { $0.mode == "detective" && $0.stars > 0 }.map(\.lessonID)).count }
     /// Duets finished with a partner.
     var partnerDuets: Int { records.filter { $0.mode == "duet" && $0.stars > 0 }.count }
     /// Different trouble spots squashed in Fix-it missions.
@@ -288,6 +290,10 @@ public enum Achievements {
                     symbol: "music.quarternote.3", tier: 2) { $0.lessons.reduce(0) { $0 + $1.duets } >= 5 },
         Achievement(id: "spot-5", title: "Problem Solver", detail: "Beat 5 tricky bits",
                     symbol: "scope", tier: 2) { $0.lessons.reduce(0) { $0 + $1.spotDrills } >= 5 },
+        Achievement(id: "detective-1", title: "Case Closed", detail: "Work out a tune by ear",
+                    symbol: "magnifyingglass", tier: 1) { $0.casesSolved >= 1 },
+        Achievement(id: "detective-10", title: "Super Sleuth", detail: "Work out 10 different tunes by ear",
+                    symbol: "ear.and.waveform", tier: 3) { $0.casesSolved >= 10 },
         Achievement(id: "partners-1", title: "Better Together", detail: "Play a duet with a partner",
                     symbol: "person.2.fill", tier: 1) { $0.partnerDuets >= 1 },
         Achievement(id: "partners-10", title: "Dynamic Duo", detail: "Play 10 duets with a partner",

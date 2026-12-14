@@ -124,3 +124,13 @@ Two players at one piano (rules in `Duets.swift`, tested in `DuetTests`). The to
 - **One-hand tunes in major keys** get a bottom part written by the app: I, IV or V chosen per bar to fit the tune, root on beat 1 and fifth on beat 3, kept in F2–E3. A bass note is skipped when a tune note an octave or a twelfth above it starts while it sounds (the ear's weak spot). 6/8 and minor tunes are left alone.
 - **Partners**: the other kid or "a grown-up". Tap to swap who plays the top part. Step by step (wait mode) or in time (Play mode at 75%). A legend over the music shows who plays what.
 - **Both players get the result** (mode "duet", 20 XP each), with the partner's name, so the screen shows duets played together and the pair's best stars. Badges Better Together (1) and Dynamic Duo (10).
+
+## Ear Detective (play by ear)
+
+The buddy plays the opening of a tune the kid already knows. No music and no lit keys (just the first note, to start them off). The kid finds the notes on the piano one at a time. A wrong note gets a clue: "So close, a little higher", "Warm", "Cold", or "Right note name, wrong octave".
+
+- Ranks: Rookie (3 notes, early songs), Detective (5 notes), Inspector (8 notes, sometimes moved to a new key, so they can't play it from memory of the keys).
+- Help: Hear it again, Hint (plays and lights the next note; costs a little), Show me (reveals the answer).
+- Stars from wrong notes and hints; XP per note. Badges: Case Closed (1), Super Sleuth (10).
+- Why: playing by ear is the skill most lessons skip, and it is what lets a kid pick out any song they love.
+- Rules: `PianoLessons/EarDetective.swift`. Screen: `Detective/DetectiveView.swift`, opened from the Arcade.

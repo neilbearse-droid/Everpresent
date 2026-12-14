@@ -22,6 +22,8 @@ enum Route: Hashable {
     case fixIt(String)
     /// Piano Partners (duets).
     case partners
+    /// Ear Detective (play by ear).
+    case detective
 }
 
 struct HomeView: View {
@@ -144,6 +146,7 @@ struct HomeView: View {
                 case .myPieces: MyPiecesView(path: $path)
                 case .breathe: BreatheView()
                 case .bugs: BugsView(path: $path)
+                case .detective: DetectiveView(path: $path)
                 case .partners: PartnersView(path: $path)
                 case .fixIt(let id):
                     if let mission = FixIt.missionLesson(id) {
@@ -318,6 +321,7 @@ extension HomeView {
         case "breathe": .breathe
         case "bugs": .bugs
         case "partners": .partners
+        case "detective": .detective
         case "duet": .learn(Duets.prefix + "06-ode-to-joy")
         case "fixit" where parts.count > 1: .fixIt(parts.dropFirst().joined(separator: ":"))
         case "perform" where parts.count > 1: .perform(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)

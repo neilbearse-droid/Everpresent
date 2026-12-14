@@ -103,6 +103,22 @@ struct ArcadeView: View {
                     }
                 }
             }
+            Button { path.append(.detective) } label: {
+                HStack(spacing: 18) {
+                    Text("🕵️").font(.system(size: 50))
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text("Ear Detective").font(.display(30))
+                        Text("\(player.buddy.name) plays a mystery tune. Work it out on the piano by ear!")
+                            .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    }
+                    Spacer()
+                    Image(systemName: "chevron.right").font(.title2.bold())
+                }
+                .padding(20)
+            }
+            .buttonStyle(.plain)
+            .glassPanel(cornerRadius: 28, tint: .indigo)
+            .voiceButton("Ear Detective") { path.append(.detective) }
             HStack(spacing: 16) {
                 Text("New notes join the games as you learn them on the path.")
                     .font(.subheadline).foregroundStyle(.secondary)
