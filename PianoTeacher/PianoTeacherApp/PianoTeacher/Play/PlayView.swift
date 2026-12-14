@@ -5,7 +5,9 @@ import SwiftData
 import SwiftUI
 
 /// Play mode (timed): the notes scroll towards a hit line at a set tempo,
-/// and each one is judged on time, early, late or missed (within 150 ms).
+/// and each one is judged on time, early, late or missed. Right notes count
+/// for most of the gap to their neighbours (see `PlayTiming`), and the kid
+/// is told when they are rushing or dragging.
 /// One bar of count-in first. Visual metronome only: the iPad stays silent
 /// so its speaker cannot leak into the microphone.
 struct PlayView: View {
@@ -31,7 +33,8 @@ struct PlayView: View {
 
     /// How long after a note's window closes to wait for the ear's verdict
     /// before calling it missed. Verdicts land about 50–100 ms after the strike.
-    private let decisionGrace = 0.25
+    /// Kept short so a skipped note frees the ear for the next one in time.
+    private let decisionGrace = 0.12
 
     init(lesson: Lesson, tempoPercent: Int) {
         self.lesson = lesson
@@ -208,7 +211,11 @@ struct PlayView: View {
         switch session.handle(verdict, onset: onset) {
         case .judged(_, let judgement):
             heardWrong = []
-            show(judgement)
+            switch (judgement, session.drift) {
+            case (.early, .rushing): show(text: "Slow down, follow the blue line 🐢", colour: .yellow)
+            case (.late, .dragging): show(text: "Catch up with the line! 🏃", colour: .orange)
+            default: show(judgement)
+            }
             ear.expect(session.expected)
             if session.isFinished { finish() }
         case .tooEarly:
@@ -321,9 +328,10 @@ private struct PlayFinishOverlay: View {
                         stat("Missed", session.count(.missed), .red)
                     }
                 }
-                if session.stars < 3 && tempoPercent > 50 {
-                    Label("Try it slower first, then speed up.", systemImage: "tortoise.fill")
+                if let tip {
+                    Label(tip, systemImage: "lightbulb.fill")
                         .font(.headline).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center)
                 }
                 HStack(spacing: 16) {
                     Button("Play again", systemImage: "arrow.counterclockwise", action: playAgain).glassButton()
@@ -335,6 +343,16 @@ private struct PlayFinishOverlay: View {
             .padding(48)
             .glassPanel(cornerRadius: 44)
             ConfettiBurst(trigger: session.stars == 3 ? 1 : 0)
+        }
+    }
+
+    /// One timing tip, the most useful first.
+    private var tip: String? {
+        switch session.overallDrift {
+        case .rushing: return "You knew every note, you just sped up. Let the blue line lead, and play when a note touches it."
+        case .dragging: return "You were a little behind the line. Try 75% speed until it feels easy."
+        case .steady:
+            return session.stars < 3 && tempoPercent > 50 ? "Try it slower first, then speed up." : nil
         }
     }
 

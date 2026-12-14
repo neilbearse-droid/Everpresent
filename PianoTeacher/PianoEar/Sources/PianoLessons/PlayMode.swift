@@ -2,11 +2,29 @@ import Foundation
 import PianoEar
 
 /// Timing rules for Play mode. All in seconds.
+///
+/// Tuned on a real recording of a beginner (Dec 2026): kids rush, drifting
+/// up to half a second ahead within a few bars. The old fixed ±150 ms window
+/// threw those right notes away ("Wait for it…", then Missed), which felt
+/// like the ear had stopped working. Now a right note counts (early or
+/// late) for most of the gap to its neighbours, and "on time" grows with
+/// slower tempos.
 public struct PlayTiming: Sendable, Equatable {
-    /// A note counts if it lands within this much of its beat, either side.
+    /// The smallest counting window either side of a beat.
     public var window: Double = 0.15
-    /// Inside this, it is "on time"; between this and `window`, early or late.
-    public var onTime: Double = 0.075
+    /// "On time" is within this many seconds of the beat…
+    public var onTime: Double = 0.1
+    /// …or this share of a beat, whichever is wider (so 50% speed is kinder).
+    public var onTimeBeats: Double = 0.15
+    /// A right note this share of the gap to the previous note early still
+    /// counts (as early). Further ahead than that: "Wait for it".
+    public var earlyShare: Double = 0.75
+    /// A note counts (as late) until this share of the gap to the next note
+    /// has passed. After that it is missed and the next note is listened for.
+    public var lateShare: Double = 0.5
+    /// Average offset over the last few notes beyond which Pip says "you're
+    /// rushing" or "catch up".
+    public var driftWarning: Double = 0.12
     /// Bars of count-in before the first note.
     public var countInBars: Int = 1
 
@@ -61,6 +79,11 @@ public struct PlayModeSession: Sendable {
     /// The first step not yet judged.
     public private(set) var next = 0
     public private(set) var wrongNotes = 0
+    /// Seconds each judged step landed from its beat (negative = early).
+    public private(set) var offsets: [Double?]
+
+    /// Whether the kid is drifting ahead of or behind the beat.
+    public enum Drift: Sendable, Equatable { case steady, rushing, dragging }
 
     public init(lesson: Lesson, tempoScale: Double = 1, timing: PlayTiming = .default) {
         self.lesson = lesson
@@ -70,6 +93,44 @@ public struct PlayModeSession: Sendable {
         self.secondsPerBeat = 60 / (lesson.tempo * tempoScale)
         self.leadIn = Double(timing.countInBars) * lesson.beatsPerBar * secondsPerBeat
         self.judgements = Array(repeating: nil, count: steps.count)
+        self.offsets = Array(repeating: nil, count: steps.count)
+    }
+
+    // MARK: Windows
+
+    /// Seconds from the step before (or one beat for the first step).
+    private func gapBefore(_ step: Int) -> Double {
+        step == 0 ? secondsPerBeat : time(ofStep: step) - time(ofStep: step - 1)
+    }
+    /// Seconds to the step after (or one beat for the last step).
+    private func gapAfter(_ step: Int) -> Double {
+        step + 1 >= steps.count ? secondsPerBeat : time(ofStep: step + 1) - time(ofStep: step)
+    }
+    /// How early a right note can be and still count.
+    public func earlyLimit(_ step: Int) -> Double { max(timing.window, timing.earlyShare * gapBefore(step)) }
+    /// How late a right note can be and still count.
+    public func lateLimit(_ step: Int) -> Double { max(timing.window, timing.lateShare * gapAfter(step)) }
+    /// Within this of the beat is "on time".
+    public var onTimeLimit: Double { max(timing.onTime, timing.onTimeBeats * secondsPerBeat) }
+
+    /// Rushing or dragging, from the last three judged notes.
+    public var drift: Drift {
+        let recent = offsets.prefix(next).compactMap { $0 }.suffix(3)
+        guard recent.count == 3 else { return .steady }
+        let mean = recent.reduce(0, +) / 3
+        if mean < -timing.driftWarning { return .rushing }
+        if mean > timing.driftWarning { return .dragging }
+        return .steady
+    }
+
+    /// Over the whole run: did the kid mostly rush or drag?
+    public var overallDrift: Drift {
+        let all = offsets.compactMap { $0 }
+        guard all.count >= 3 else { return .steady }
+        let mean = all.reduce(0, +) / Double(all.count)
+        if mean < -timing.driftWarning { return .rushing }
+        if mean > timing.driftWarning { return .dragging }
+        return .steady
     }
 
     // MARK: Clock
@@ -97,12 +158,13 @@ public struct PlayModeSession: Sendable {
             return .wrong(heard: verdict.wrong)
         }
         let dt = onset - time(ofStep: next)
-        if dt < -timing.window { return .tooEarly(step: next) }
+        if dt < -earlyLimit(next) { return .tooEarly(step: next) }
         let judgement: Judgement
-        if dt > timing.window { judgement = .missed }
-        else if abs(dt) <= timing.onTime { judgement = .onTime }
+        if dt > lateLimit(next) { judgement = .missed }
+        else if abs(dt) <= onTimeLimit { judgement = .onTime }
         else { judgement = dt < 0 ? .early : .late }
         judgements[next] = judgement
+        if judgement != .missed { offsets[next] = dt }
         next += 1
         return .judged(step: next - 1, judgement)
     }
@@ -111,7 +173,7 @@ public struct PlayModeSession: Sendable {
     /// missed. Returns the steps it marked; if any, listen for the next.
     public mutating func tick(_ now: Double) -> [Int] {
         var missed: [Int] = []
-        while !isFinished && now > time(ofStep: next) + timing.window {
+        while !isFinished && now > time(ofStep: next) + lateLimit(next) {
             judgements[next] = .missed
             missed.append(next)
             next += 1

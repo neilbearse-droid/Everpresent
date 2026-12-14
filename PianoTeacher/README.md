@@ -267,9 +267,16 @@ On the Mac you can also run the engine tests directly:
 
 **Play mode** (Lessons → Play): after one bar of count-in, the music
 scrolls past a blue hit line at 50, 75 or 100% of the lesson's tempo. Each
-step is judged when it is played: *on time* within 75 ms of its beat,
-*early* or *late* within 150 ms, otherwise *missed*. A note played more
-than 150 ms early isn't counted, so the kid can play it again on the beat.
+step is judged when it is played: *on time* within 100 ms of its beat (or
+15% of a beat at slow speeds). A right note still counts as *early* up to
+75% of the gap to the note before, and as *late* up to half the gap to the
+note after; past that it is *missed*. A note played even earlier isn't
+counted ("Wait for it…"), so the kid can play it again on the beat. These
+windows were widened after a real recording showed a beginner playing every
+note right but rushing up to half a second ahead, which the old ±150 ms
+rule scored as misses. When the last three notes average more than 120 ms
+early or late, Pip says "Slow down" or "Catch up", and the finish screen
+gives a timing tip.
 Wrong notes are flagged on the keyboard but never stop the music. The score
 gives 1 point for on time and 0.7 for early or late. Stars: 50% earns one,
 75% two, 90% three. The metronome is visual only (beat dots), so the iPad
@@ -336,7 +343,7 @@ The harness numbers are unchanged.
 ## Phase 4 acceptance
 
 - [x] Play mode: scrolling, hit line, judging (on time, early, late,
-      missed, within 150 ms), 50/75/100% speed, visual metronome only
+      missed, with kid-friendly windows), 50/75/100% speed, visual metronome only
 - [x] Timing check (tap-along latency)
 - [x] Profiles, stars per player, unlocking, parent override
 - [x] Daily streak and minutes per day; parent screen with 4 weeks

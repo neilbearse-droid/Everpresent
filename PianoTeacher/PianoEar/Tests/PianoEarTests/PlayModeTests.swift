@@ -22,17 +22,18 @@ struct PlayModeTests {
 
         // C4 is due at 3.0: 20 ms late is on time.
         #expect(s.handle(Self.verdict([60]), onset: 3.02) == .judged(step: 0, .onTime))
-        // D4 due at 3.75. Half a second early: not counted, keep listening.
-        #expect(s.handle(Self.verdict([62]), onset: 3.25) == .tooEarly(step: 1))
+        // D4 due at 3.75. Most of a beat early: not counted, keep listening.
+        #expect(s.handle(Self.verdict([62]), onset: 3.1) == .tooEarly(step: 1))
         // A wrong note is noted but does not move on.
         #expect(s.handle(Self.verdict([62], ok: false, wrong: [65]), onset: 3.7) == .wrong(heard: [65]))
         #expect(s.wrongNotes == 1)
-        #expect(s.handle(Self.verdict([62]), onset: 3.65) == .judged(step: 1, .early))
+        #expect(s.handle(Self.verdict([62]), onset: 3.6) == .judged(step: 1, .early))
         // A stale verdict for D4 is ignored now that E4 is next.
         #expect(s.handle(Self.verdict([62]), onset: 3.9) == .ignored)
-        // E4 (beat 2.5, due at 4.875) never comes.
-        #expect(s.tick(4.9).isEmpty)
-        #expect(s.tick(5.1) == [2])
+        // E4 (beat 2.5, due at 4.875) never comes. It stays open for half a
+        // beat (the last note has no neighbour after it).
+        #expect(s.tick(5.1).isEmpty)
+        #expect(s.tick(5.3) == [2])
         #expect(s.isFinished)
         #expect(s.count(.onTime) == 1 && s.count(.early) == 1 && s.count(.missed) == 1)
         #expect(abs(s.score - 1.7 / 3) < 1e-9)
@@ -191,15 +192,16 @@ struct PlayModeTests {
     @Test func lateAndSkippedNotesAreJudged() throws {
         let latency = try #require(Self.measuredLatency())
         let lesson = LessonPlaythroughTests.lesson("03-five-finger-walk")
-        // Dragging 110 ms behind the beat: late, not missed. (The ear's delay
+        // Dragging 170 ms behind the beat: late, not missed. (The ear's delay
         // varies by a few tens of ms from note to note, so allow a couple of
         // borderline "on time" calls.)
-        let late = Self.listen(Self.perform(lesson, offset: 0.11, jitter: 0.01).audio,
+        let late = Self.listen(Self.perform(lesson, offset: 0.17, jitter: 0.01).audio,
                                session: PlayModeSession(lesson: lesson), latency: latency)
         let lateCount = late.session.count(.late), lateSteps = late.session.steps.count
         #expect(lateCount >= lateSteps - 2, "\(late.log.joined(separator: "\n"))")
         #expect(late.session.count(.missed) == 0)
         #expect(late.session.stars < 3)
+        #expect(late.session.overallDrift == .dragging)
 
         // Leaving out three notes: exactly those are missed, the rest count.
         let skip: Set<Int> = [2, 5, 6]
@@ -208,6 +210,35 @@ struct PlayModeTests {
         let missed = Set(gappy.session.judgements.indices.filter { gappy.session.judgements[$0] == .missed })
         #expect(missed == skip, "\(gappy.log.joined(separator: "\n"))")
         #expect(gappy.session.wrongNotes == 0)
+    }
+
+    /// The real recording that prompted the wider windows: a kid playing
+    /// "C, D, E" right but rushing, ending half a second ahead. Every note
+    /// must count, and Pip must notice the rushing.
+    @Test func rushingKidStillGetsCredit() throws {
+        var s = PlayModeSession(lesson: LessonPlaythroughTests.lesson("02-c-d-e"))
+        let ahead = [0, -0.095, -0.095, -0.07, -0.16, -0.31, -0.245, -0.34, -0.46, -0.53, -0.275]
+        #expect(s.steps.count == ahead.count)
+        for (i, dt) in ahead.enumerated() {
+            let notes = s.expected
+            let event = s.handle(Self.verdict(notes), onset: s.time(ofStep: i) + dt)
+            guard case .judged(step: i, let j) = event else { Issue.record("step \(i): \(event)"); return }
+            #expect(j != .missed, "step \(i)")
+            if i == 6 { #expect(s.drift == .rushing) }
+        }
+        #expect(s.count(.missed) == 0)
+        #expect(s.count(.onTime) >= 4)
+        #expect(s.overallDrift == .rushing)
+    }
+
+    @Test func rushingThroughASongIsEarlyNotMissed() throws {
+        let latency = try #require(Self.measuredLatency())
+        let lesson = LessonPlaythroughTests.lesson("04-hot-cross-buns")
+        let run = Self.listen(Self.perform(lesson, offset: -0.18, jitter: 0.03).audio,
+                              session: PlayModeSession(lesson: lesson), latency: latency)
+        #expect(run.session.isFinished)
+        #expect(run.session.count(.missed) == 0, "\(run.log.joined(separator: "\n"))")
+        #expect(run.session.overallDrift == .rushing)
     }
 
     @Test func halfSpeedWorksToo() throws {
