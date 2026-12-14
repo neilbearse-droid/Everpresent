@@ -252,3 +252,24 @@ struct RecitalTests {
     </score-partwise>
     """
 }
+
+extension LessonPlaythroughTests {
+    /// A synthetic kid plays an imported piece through the real ear, and
+    /// each recital section of it.
+    @Test func importedPieceAndItsSectionsPlayThrough() throws {
+        let lesson = try MusicXMLImport.lesson(from: Data(RecitalTests.sample.utf8), id: "my-play", fallbackTitle: "x").lesson
+        MyPieces.shared.add(lesson)
+        defer { MyPieces.shared.remove(lesson.id) }
+        var pieces = [lesson]
+        for s in Recital.sections(of: lesson) {
+            for h in [Hand.both, .right, .left] {
+                if let l = LessonLibrary.lesson(Recital.sectionID(lesson.id, s, hand: h)) { pieces.append(l) }
+            }
+        }
+        for piece in pieces {
+            let r = Self.play(piece)
+            #expect(r.session.isFinished, "\(piece.id) stuck at \(r.session.current)\n\(r.log.suffix(6).joined(separator: "\n"))")
+            #expect(r.session.wrongAttempts == 0, "\(piece.id)")
+        }
+    }
+}
