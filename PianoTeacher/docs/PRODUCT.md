@@ -68,3 +68,13 @@ course instead of replacing it.
   Memory and Record Breaker.
 - The note pool grows as concepts are learned: middle C position, then the
   treble staff, the bass staff, and sharps and flats.
+
+## Choose your teacher
+
+When a kid makes their profile, they pick a teacher. All three teach the same course; they look and sound different:
+
+- **Pip**, the songbird: hums all day and never misses a high note.
+- **Roo**, the kangaroo: all about rhythm, keeps spare notes in the pouch.
+- **Clyde**, the yeti: from the snowy mountains, huge hands, gentle touch.
+
+The chosen buddy appears in every lesson, on the home card and path, in the closet (outfits fit all three) and in the arcade ("Roo Says"). Each has a hello line and a catchphrase that turns up among the usual praise. A kid can switch teacher any time by editing their profile. Profiles made before this keep Pip.

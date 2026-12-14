@@ -20,14 +20,14 @@ public enum ArcadeGame: String, CaseIterable, Sendable, Identifiable {
     public var title: String {
         switch self {
         case .noteRush: "Note Rush"
-        case .pipSays: "Pip Says"
+        case .pipSays: "{buddy} Says"
         }
     }
 
     public var pitch: String {
         switch self {
         case .noteRush: "60 seconds. Read it, play it, chain a streak."
-        case .pipSays: "Pip plays a tune. Play it back. It grows every round."
+        case .pipSays: "{buddy} plays a tune. Play it back. It grows every round."
         }
     }
 

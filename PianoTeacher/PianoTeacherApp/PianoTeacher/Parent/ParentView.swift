@@ -35,7 +35,7 @@ struct ParentView: View {
                     VStack(alignment: .leading, spacing: 14) {
                         Toggle("Unlock all lessons", isOn: $unlockAll)
                         Toggle("Show note names and keyboard (helpers)", isOn: $showHelpers)
-                        Toggle("Pip's victory chimes", isOn: $chimes)
+                        Toggle("Victory chimes", isOn: $chimes)
                         Stepper("Daily goal: \(dailyGoal) XP", value: $dailyGoal, in: 20...150, step: 10)
                         LabeledContent("Play-mode timing offset", value: "\(Int((latency * 1000).rounded())) ms")
                         Text("Run Timing Check from the home screen to measure it on this piano.")

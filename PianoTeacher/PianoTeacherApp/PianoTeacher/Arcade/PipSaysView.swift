@@ -78,7 +78,7 @@ struct PipSaysView: View {
             }
         }
         .screenBackground(.teal)
-        .navigationTitle("Pip Says")
+        .navigationTitle("\(player.buddy.name) Says")
         .animation(.snappy, value: phase)
         .onAppear {
             ear.acquire()
@@ -121,7 +121,7 @@ struct PipSaysView: View {
         let best = board.best(.pipSays, for: player.currentID)
         return VStack(spacing: 18) {
             Pip(mood: .cheering, size: 120)
-            Text("Pip Says").font(.display(54))
+            Text("\(player.buddy.name) Says").font(.display(54))
             Text("I play a little tune. You play it back.\nEvery round, I add one more note.")
                 .font(.title3.weight(.semibold)).multilineTextAlignment(.center).foregroundStyle(.secondary)
             HStack(spacing: 14) {

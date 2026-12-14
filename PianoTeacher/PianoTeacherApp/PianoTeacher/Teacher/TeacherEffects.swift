@@ -230,7 +230,7 @@ struct NewItemBanner: View {
         HStack(spacing: 18) {
             Pip(mood: .cheering, size: 70, outfit: preview)
             VStack(alignment: .leading, spacing: 2) {
-                Text("New for Pip!").font(.caption.weight(.heavy)).foregroundStyle(.pink)
+                Text("New for \(player.buddy.name)!").font(.caption.weight(.heavy)).foregroundStyle(.pink)
                 Text(item.name).font(.display(26))
             }
             Spacer(minLength: 0)

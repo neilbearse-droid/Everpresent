@@ -279,7 +279,7 @@ struct TeacherView: View {
                 .font(.system(size: 60))
                 .foregroundStyle(.tint)
                 .symbolEffect(.variableColor.iterative, isActive: phase == .demonstrating)
-            Text(phase == .demonstrating ? "Pip's question…" : "Your answer: anything you like, then finish on \(c.answer.map(letter) ?? "home").")
+            Text(phase == .demonstrating ? "\(player.buddy.name)'s question…" : "Your answer: anything you like, then finish on \(c.answer.map(letter) ?? "home").")
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(.secondary)
                 .multilineTextAlignment(.center)
@@ -494,7 +494,7 @@ struct TeacherView: View {
                     .keyboardTray()
                     .overlay(alignment: .topTrailing) {
                         if phase == .demonstrating {
-                            Label("Pip is playing", systemImage: "speaker.wave.2.fill")
+                            Label("\(player.buddy.name) is playing", systemImage: "speaker.wave.2.fill")
                                 .font(.headline)
                                 .padding(.horizontal, 14).padding(.vertical, 8)
                                 .glassCapsule(tint: .yellow)
@@ -889,6 +889,8 @@ struct TeacherView: View {
         default: break
         }
         line = TeacherLines.pick(hadTrouble ? Coach.persistence : TeacherLines.praise, counter)
+        // Every fourth clean answer, the buddy's own catchphrase.
+        if !hadTrouble && counter % 4 == 3 { line = player.buddy.cheer }
         if c.kind == .spotPractice { line = Coach.spotProgress(done: c.repeats, of: c.repeats) }
         if c.kind == .nameNote, let a = c.answer { line = "Yes, that's \(letter(a))! " + line }
         mood = .cheering

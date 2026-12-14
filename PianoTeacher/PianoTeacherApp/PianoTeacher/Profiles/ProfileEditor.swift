@@ -1,7 +1,9 @@
+import PianoLessons
 import SwiftData
 import SwiftUI
 
-/// Add or edit a player: a name and a colour.
+/// Add or edit a player: a name, a colour, and the teacher they want:
+/// Pip the songbird, Roo the kangaroo or Clyde the yeti.
 struct ProfileEditor: View {
     enum Target: Identifiable {
         case new
@@ -20,11 +22,18 @@ struct ProfileEditor: View {
     @Environment(PlayerState.self) private var player
     @State private var name = ""
     @State private var color: ProfileColor = .blue
+    @State private var buddy: Buddy = .pip
     @State private var confirmDelete = false
 
     var body: some View {
         NavigationStack {
             Form {
+                Section {
+                    BuddyPicker(selection: $buddy)
+                        .listRowInsets(EdgeInsets(top: 12, leading: 8, bottom: 12, trailing: 8))
+                } header: {
+                    Text("Choose your teacher").font(.headline)
+                }
                 Section("Name") {
                     TextField("Name", text: $name)
                         .font(.title2)
@@ -68,6 +77,7 @@ struct ProfileEditor: View {
             if case .edit(let p) = target {
                 name = p.name
                 color = ProfileColor(rawValue: p.colorName) ?? .blue
+                buddy = p.buddy
             } else {
                 color = ProfileColor.allCases.randomElement() ?? .blue
             }
@@ -80,12 +90,13 @@ struct ProfileEditor: View {
         let trimmed = name.trimmingCharacters(in: .whitespaces)
         switch target {
         case .new:
-            let p = Profile(name: trimmed, color: color)
+            let p = Profile(name: trimmed, color: color, buddy: buddy)
             modelContext.insert(p)
             player.currentID = p.profileID
         case .edit(let p):
             p.name = trimmed
             p.colorName = color.rawValue
+            p.buddyID = buddy.rawValue
         }
         try? modelContext.save()
         dismiss()
@@ -97,5 +108,52 @@ struct ProfileEditor: View {
             try? modelContext.save()
         }
         dismiss()
+    }
+}
+
+/// Three big cards, one per buddy. The chosen one cheers and says hello.
+struct BuddyPicker: View {
+    @Binding var selection: Buddy
+
+    var body: some View {
+        VStack(spacing: 14) {
+            HStack(spacing: 14) {
+                ForEach(Buddy.allCases) { b in card(b) }
+            }
+            SpeechBubble(text: selection.hello)
+                .id(selection)
+                .transition(.scale(scale: 0.9).combined(with: .opacity))
+        }
+        .animation(.spring(duration: 0.4, bounce: 0.35), value: selection)
+    }
+
+    private func card(_ b: Buddy) -> some View {
+        let chosen = b == selection
+        return Button {
+            selection = b
+        } label: {
+            VStack(spacing: 6) {
+                Pip(mood: chosen ? .cheering : .idle, size: 110, outfit: PipOutfit(), buddy: b)
+                    .padding(.top, 8)
+                Text(b.name).font(.display(28))
+                Text(b.species.uppercased())
+                    .font(.caption.weight(.heavy))
+                    .foregroundStyle(.secondary)
+                Text(b.pitch)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity)
+            }
+            .padding(14)
+            .frame(maxWidth: .infinity, minHeight: 250, alignment: .top)
+            .background(RoundedRectangle(cornerRadius: 24).fill(Color.accentColor.opacity(chosen ? 0.14 : 0.04)))
+            .overlay(RoundedRectangle(cornerRadius: 24).stroke(chosen ? Color.accentColor : .clear, lineWidth: 3))
+            .scaleEffect(chosen ? 1.03 : 1)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(b.name) the \(b.species)")
+        .accessibilityAddTraits(chosen ? [.isSelected] : [])
     }
 }

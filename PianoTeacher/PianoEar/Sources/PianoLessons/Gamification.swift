@@ -108,13 +108,13 @@ public struct Quest: Sendable, Equatable, Identifiable {
         case .threeStars: target == 1 ? "Get 3 stars on a lesson" : "Get 3 stars on \(target) lessons"
         case .earTraining: "Ace \(target) ear-training notes first try"
         case .rhythm: target == 1 ? "Nail a rhythm echo" : "Nail \(target) rhythm echoes"
-        case .duet: "Play a duet with Pip"
+        case .duet: "Play a duet with {buddy}"
         case .minutes: "Practise for \(target) minutes"
         case .newLesson: "Unlock a new lesson"
         case .spotDrill: "Beat a tricky bit"
         case .arcade: "Play an Arcade game"
         case .rushScore: "Score \(target) in Note Rush"
-        case .pipSaysScore: "Remember \(target) notes in Pip Says"
+        case .pipSaysScore: "Remember \(target) notes in {buddy} Says"
         case .songBook: "Play a song from your Song Book"
         }
     }
@@ -270,7 +270,7 @@ public enum Achievements {
                     symbol: "ear.fill", tier: 2) { $0.lessons.reduce(0) { $0 + $1.earFirstTry } >= 10 },
         Achievement(id: "rhythm-10", title: "Human Metronome", detail: "Nail 10 rhythm echoes",
                     symbol: "metronome.fill", tier: 2) { $0.lessons.reduce(0) { $0 + $1.greatRhythms } >= 10 },
-        Achievement(id: "duet-5", title: "Composer", detail: "Play 5 duets with Pip",
+        Achievement(id: "duet-5", title: "Composer", detail: "Play 5 duets with {buddy}",
                     symbol: "music.quarternote.3", tier: 2) { $0.lessons.reduce(0) { $0 + $1.duets } >= 5 },
         Achievement(id: "spot-5", title: "Problem Solver", detail: "Beat 5 tricky bits",
                     symbol: "scope", tier: 2) { $0.lessons.reduce(0) { $0 + $1.spotDrills } >= 5 },
@@ -315,7 +315,7 @@ public enum Achievements {
                     symbol: "bolt.circle.fill", tier: 3) { f in
             ArcadeGame.noteRush.medal(for: ArcadeRecords.best(.noteRush, in: f.games)) >= 3
         },
-        Achievement(id: "pip-says-gold", title: "Elephant Memory", detail: "Win gold in Pip Says",
+        Achievement(id: "pip-says-gold", title: "Elephant Memory", detail: "Win gold in {buddy} Says",
                     symbol: "brain.head.profile", tier: 3) { f in
             ArcadeGame.pipSays.medal(for: ArcadeRecords.best(.pipSays, in: f.games)) >= 3
         },

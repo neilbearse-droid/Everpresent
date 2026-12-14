@@ -165,7 +165,7 @@ struct PathView: View {
             Button {
                 showCloset = true
             } label: {
-                Label("Dress up Pip", systemImage: "tshirt.fill").frame(maxWidth: .infinity)
+                Label("Dress up \(player.buddy.name)", systemImage: "tshirt.fill").frame(maxWidth: .infinity)
             }
             .glassButton(tint: .pink)
             .font(.headline)
@@ -447,6 +447,7 @@ private struct PathNode: View {
 }
 
 private struct LessonPopover: View {
+    @Environment(PlayerState.self) private var player
     let lesson: Lesson
     let unit: CourseUnit
     let stars: Int
@@ -462,7 +463,7 @@ private struct LessonPopover: View {
             Text(lesson.summary).font(.title3).foregroundStyle(.secondary)
             if stars > 0 { StarsView(count: stars, size: 24) }
             Button(action: start) {
-                Label(stars > 0 ? "Play with Pip again" : "Start with Pip", systemImage: "play.fill")
+                Label(stars > 0 ? "Play with \(player.buddy.name) again" : "Start with \(player.buddy.name)", systemImage: "play.fill")
                     .frame(maxWidth: .infinity)
             }
             .glassButton(prominent: true, tint: unit.color)

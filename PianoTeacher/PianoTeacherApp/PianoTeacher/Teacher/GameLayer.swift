@@ -97,6 +97,7 @@ struct LevelCard: View {
 // MARK: - Quests
 
 struct QuestsCard: View {
+    @Environment(PlayerState.self) private var player
     let records: [PlayRecord]
     let claimed: Set<String>
     let claim: (Quest) -> Void
@@ -142,7 +143,7 @@ struct QuestsCard: View {
                 .frame(width: 34)
                 .foregroundStyle(done ? Color.green : Color.secondary)
             VStack(alignment: .leading, spacing: 4) {
-                Text(q.title).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.8)
+                Text(q.title.buddied(player.buddy)).font(.subheadline.bold()).lineLimit(1).minimumScaleFactor(0.8)
                 GlassProgress(value: Double(progress) / Double(q.target), tint: done ? .green : .orange)
             }
             if isClaimed {
@@ -205,6 +206,7 @@ struct FamilyCupCard: View {
 // MARK: - Trophy room
 
 struct TrophyRoomView: View {
+    @Environment(PlayerState.self) private var player
     let earned: Set<String>
     @Environment(\.dismiss) private var dismiss
 
@@ -224,7 +226,7 @@ struct TrophyRoomView: View {
                             .frame(width: 96, height: 96)
                             .overlay(Circle().stroke(got ? a.tierColor : Color.clear, lineWidth: 3))
                             Text(a.title).font(.headline)
-                            Text(a.detail).font(.caption).foregroundStyle(.secondary)
+                            Text(a.detail.buddied(player.buddy)).font(.caption).foregroundStyle(.secondary)
                                 .multilineTextAlignment(.center)
                         }
                         .padding(16)

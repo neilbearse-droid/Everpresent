@@ -10,15 +10,19 @@ final class Profile {
     var name: String
     var colorName: String
     var createdAt: Date
+    /// Which teacher they chose (`Buddy` raw value). Older profiles: Pip.
+    var buddyID: String = "pip"
 
-    init(name: String, color: ProfileColor) {
+    init(name: String, color: ProfileColor, buddy: Buddy = .pip) {
         self.profileID = UUID()
         self.name = name
         self.colorName = color.rawValue
         self.createdAt = Date()
+        self.buddyID = buddy.rawValue
     }
 
     var color: Color { (ProfileColor(rawValue: colorName) ?? .blue).color }
+    var buddy: Buddy { Buddy(stored: buddyID) }
 }
 
 enum ProfileColor: String, CaseIterable, Identifiable {
@@ -81,6 +85,8 @@ final class PlayerState {
     /// The current player's colour; every screen's background is tinted with it.
     var tint: Color = .blue
     var name: String?
+    /// The current player's teacher.
+    var buddy: Buddy = .pip
 
     init() {
         currentID = UserDefaults.standard.string(forKey: "currentProfileID").flatMap(UUID.init(uuidString:))

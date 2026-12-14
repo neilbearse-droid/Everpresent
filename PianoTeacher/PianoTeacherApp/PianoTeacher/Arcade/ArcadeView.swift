@@ -123,6 +123,7 @@ struct ArcadeView: View {
 }
 
 private struct GameCard: View {
+    @Environment(PlayerState.self) private var player
     let game: ArcadeGame
     let board: ArcadeBoard
     let me: UUID?
@@ -141,8 +142,8 @@ private struct GameCard: View {
                     .frame(width: 64, height: 64)
                     .glassPanel(cornerRadius: 20, tint: game == .noteRush ? .orange : .teal)
                 VStack(alignment: .leading, spacing: 2) {
-                    Text(game.title).font(.display(32))
-                    Text(game.pitch).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+                    Text(game.title.buddied(player.buddy)).font(.display(32))
+                    Text(game.pitch.buddied(player.buddy)).font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
                 }
             }
             HStack(spacing: 12) {

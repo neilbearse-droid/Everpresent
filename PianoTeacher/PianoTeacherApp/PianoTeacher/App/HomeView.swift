@@ -61,7 +61,7 @@ struct HomeView: View {
                             HomeCard(title: "Practice Room", subtitle: "Any lesson, at your own pace or in time", symbol: "music.note.list", color: .green) {
                                 path.append(.lessons)
                             }
-                            HomeCard(title: "Arcade", subtitle: "Note Rush and Pip Says. Beat your best!", symbol: "gamecontroller.fill", color: .pink) {
+                            HomeCard(title: "Arcade", subtitle: "Note Rush and \(player.buddy.name) Says. Beat your best!", symbol: "gamecontroller.fill", color: .pink) {
                                 path.append(.arcade)
                             }
                             HomeCard(title: "Free Play", subtitle: "Play anything. I'll name the notes", symbol: "sparkles", color: .orange) {
@@ -130,7 +130,7 @@ struct HomeView: View {
                 case .jam(let spec): JamView(spec: spec).id(spec)
                 }
             }
-            .sheet(item: $editing) { target in ProfileEditor(target: target) }
+            .sheet(item: $editing) { target in ProfileEditor(target: target).presentationSizing(.page) }
         }
         .task {
             if ear.calibration == nil { ear.apply(PianoSetup.latest(in: modelContext)) }
@@ -145,6 +145,7 @@ struct HomeView: View {
         }
         .onChange(of: player.currentID) { syncPlayer() }
         .onChange(of: profiles.map(\.colorName)) { syncPlayer() }
+        .onChange(of: profiles.map(\.buddyID)) { syncPlayer() }
         .animation(.smooth(duration: 0.6), value: player.currentID)
     }
 }
@@ -159,6 +160,7 @@ extension HomeView {
         let current = profiles.first { $0.profileID == player.currentID }
         player.tint = current?.color ?? .blue
         player.name = current?.name
+        player.buddy = current?.buddy ?? .pip
     }
 }
 
@@ -168,14 +170,31 @@ extension HomeView {
     /// read through UserDefaults) opens that screen straight away, with a
     /// sample player, so a simulator run can check it draws without crashing.
     fileprivate func openSmokeRoute() {
-        guard let spec = UserDefaults.standard.string(forKey: "smokeRoute") else { return }
+        guard var spec = UserDefaults.standard.string(forKey: "smokeRoute") else { return }
+        // "teach:01-middle-c@roo" draws that screen with Roo as the teacher.
+        var buddy: Buddy?
+        if let at = spec.firstIndex(of: "@") {
+            buddy = Buddy(rawValue: String(spec[spec.index(after: at)...]))
+            spec = String(spec[..<at])
+        }
+        var me = profiles.first { $0.profileID == player.currentID } ?? profiles.first
         if profiles.isEmpty {
             let p = Profile(name: "Sam", color: .teal)
+            me = p
             modelContext.insert(p)
             modelContext.insert(PracticeLog(profileID: p.profileID, date: Date().addingTimeInterval(-86_400), seconds: 600, activity: "learn"))
             modelContext.insert(PracticeLog(profileID: p.profileID, date: Date(), seconds: 300, activity: "play"))
             try? modelContext.save()
             player.currentID = p.profileID
+        }
+        if let buddy, let me {
+            me.buddyID = buddy.rawValue
+            try? modelContext.save()
+            player.buddy = buddy
+        }
+        if spec == "newPlayer" {
+            editing = .new
+            return
         }
         if spec == "arcade" && profiles.count < 2 {
             // A sibling with scores, so the leaderboard shows.
@@ -395,7 +414,7 @@ private struct ContinueHero: View {
                             .font(.caption.weight(.heavy))
                             .foregroundStyle(unit.color)
                     }
-                    Text(mine.isEmpty ? "Start learning with Pip" : "Continue with Pip")
+                    Text(mine.isEmpty ? "Start learning with \(player.buddy.name)" : "Continue with \(player.buddy.name)")
                         .font(.display(38))
                     if let next {
                         Text("Next up: \(next.title)").font(.title3.weight(.semibold)).foregroundStyle(.secondary)
@@ -416,6 +435,6 @@ private struct ContinueHero: View {
             .glassPanel(cornerRadius: 34, tint: unit?.color.opacity(0.35), interactive: true)
         }
         .buttonStyle(PressScale())
-        .accessibilityLabel("Continue with Pip")
+        .accessibilityLabel("Continue with \(player.buddy.name)")
     }
 }

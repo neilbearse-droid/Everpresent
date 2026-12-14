@@ -23,7 +23,7 @@ struct ClosetView: View {
                     }
                     .frame(width: 300)
                 } else {
-                    Text("Pip has everything! 👑").font(.headline)
+                    Text("\(player.buddy.name) has everything! 👑").font(.headline)
                 }
                 Button("Take everything off", systemImage: "arrow.uturn.backward") {
                     withAnimation(.bouncy) { player.outfit = PipOutfit() }
@@ -35,7 +35,7 @@ struct ClosetView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: 22) {
                     HStack {
-                        Text("Pip's Closet").font(.display(40))
+                        Text("\(player.buddy.name)'s Closet").font(.display(40))
                         Spacer()
                         Button("Done") { dismiss() }.glassButton(prominent: true, tint: .green)
                     }

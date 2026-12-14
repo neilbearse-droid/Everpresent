@@ -1,10 +1,11 @@
 import PianoLessons
 import SwiftUI
 
-/// Pip, the teacher: a small round songbird drawn entirely in SwiftUI
-/// shapes (no artwork to license). Pip bobs and blinks while idle, opens
-/// its beak while talking, tilts its head to listen, and bounces with its
-/// wings up when the kids get it right.
+/// The teacher, drawn entirely in SwiftUI shapes (no artwork to license).
+/// Each kid picks one of three buddies (see `Buddy`): Pip the songbird, Roo
+/// the kangaroo or Clyde the yeti. All three bob and blink while idle, talk,
+/// tilt their head to listen, and bounce with their arms up when the kids
+/// get it right. The view is still called `Pip` because Pip came first.
 struct Pip: View {
     enum Mood: Equatable {
         case idle, talking, listening, cheering, oops, thinking
@@ -16,8 +17,12 @@ struct Pip: View {
     var size: CGFloat = 160
     /// What to wear. nil: the current player's outfit.
     var outfit: PipOutfit? = nil
+    /// Who to draw. nil: the current player's buddy.
+    var buddy: Buddy? = nil
 
     @Environment(PlayerState.self) private var player: PlayerState?
+
+    private var who: Buddy { buddy ?? player?.buddy ?? .pip }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -29,7 +34,7 @@ struct Pip: View {
         }
         .frame(width: size, height: size * 1.05)
         .accessibilityElement()
-        .accessibilityLabel("Pip the teacher")
+        .accessibilityLabel("\(who.name) the teacher")
     }
 
     private func bird(t: CGFloat) -> some View {
@@ -65,6 +70,7 @@ struct Pip: View {
         default: sin(t * 2.2) * 3
         }
 
+        let pose = Pose(s: s, eyeOpen: eyeOpen, mouthOpen: beakOpen, armLift: wingLift)
         return ZStack {
             // Shadow on the ground.
             Ellipse()
@@ -74,6 +80,45 @@ struct Pip: View {
                 .blur(radius: 3)
 
             ZStack {
+                switch who {
+                case .pip: songbird(pose)
+                case .roo: kangaroo(pose, t: t)
+                case .clyde: yeti(pose)
+                }
+
+                PipOutfitView(outfit: outfit ?? player?.outfit ?? PipOutfit(), s: s)
+
+                // A tiny music note while thinking or talking.
+                if mood == .thinking || mood == .listening {
+                    Image(systemName: mood == .listening ? "ear.fill" : "music.note")
+                        .font(.system(size: s * 0.16, weight: .bold))
+                        .foregroundStyle(who == .pip ? Pip.orange : (who == .roo ? Roo.fur : Clyde.face))
+                        .offset(x: s * 0.46, y: -s * 0.42 + sin(t * 3) * s * 0.03)
+                        .opacity(0.85)
+                }
+            }
+            .rotationEffect(.degrees(Double(tilt)))
+            .offset(y: s * bob)
+
+            if mood == .cheering || mood == .dancing {
+                sparkles(s, t: t)
+            }
+        }
+        .animation(.spring(duration: 0.3), value: mood)
+    }
+
+    /// Sizes and live motion shared by all three characters.
+    struct Pose {
+        let s: CGFloat
+        let eyeOpen: CGFloat
+        let mouthOpen: CGFloat
+        let armLift: CGFloat
+    }
+
+    // MARK: Pip, the songbird
+
+    @ViewBuilder private func songbird(_ p: Pose) -> some View {
+        let s = p.s
                 // Feet.
                 HStack(spacing: s * 0.14) {
                     foot(s); foot(s)
@@ -101,9 +146,9 @@ struct Pip: View {
                     .offset(y: s * 0.2)
 
                 // Wings.
-                wing(s).rotationEffect(.degrees(Double(-wingLift)), anchor: .topTrailing)
+                wing(s).rotationEffect(.degrees(Double(-p.armLift)), anchor: .topTrailing)
                     .offset(x: -s * 0.38, y: s * 0.06)
-                wing(s).scaleEffect(x: -1).rotationEffect(.degrees(Double(wingLift)), anchor: .topLeading)
+                wing(s).scaleEffect(x: -1).rotationEffect(.degrees(Double(p.armLift)), anchor: .topLeading)
                     .offset(x: s * 0.38, y: s * 0.06)
 
                 // Head tuft: three little feathers.
@@ -118,8 +163,8 @@ struct Pip: View {
                 // Face.
                 ZStack {
                     HStack(spacing: s * 0.13) {
-                        eye(s, open: eyeOpen)
-                        eye(s, open: eyeOpen)
+                        eye(s, open: p.eyeOpen)
+                        eye(s, open: p.eyeOpen)
                     }
                     .offset(y: -s * 0.1)
                     // Cheeks.
@@ -128,28 +173,149 @@ struct Pip: View {
                         Circle().fill(Color.pink.opacity(0.35)).frame(width: s * 0.1)
                     }
                     .offset(y: s * 0.02)
-                    beak(s, open: beakOpen).offset(y: s * 0.02)
+                    beak(s, open: p.mouthOpen).offset(y: s * 0.02)
                 }
 
-                PipOutfitView(outfit: outfit ?? player?.outfit ?? PipOutfit(), s: s)
+    }
 
-                // A tiny music note while thinking or talking.
-                if mood == .thinking || mood == .listening {
-                    Image(systemName: mood == .listening ? "ear.fill" : "music.note")
-                        .font(.system(size: s * 0.16, weight: .bold))
-                        .foregroundStyle(Pip.orange)
-                        .offset(x: s * 0.46, y: -s * 0.42 + sin(t * 3) * s * 0.03)
-                        .opacity(0.85)
-                }
-            }
-            .rotationEffect(.degrees(Double(tilt)))
-            .offset(y: s * bob)
+    // MARK: Roo, the kangaroo
 
-            if mood == .cheering || mood == .dancing {
-                sparkles(s, t: t)
-            }
+    @ViewBuilder private func kangaroo(_ p: Pose, t: CGFloat) -> some View {
+        let s = p.s
+        // Big feet.
+        HStack(spacing: s * 0.06) {
+            Capsule().fill(Roo.dark).frame(width: s * 0.26, height: s * 0.08)
+            Capsule().fill(Roo.dark).frame(width: s * 0.26, height: s * 0.08)
         }
-        .animation(.spring(duration: 0.3), value: mood)
+        .offset(y: s * 0.43)
+        // Thick tail, curling to the ground behind.
+        Capsule()
+            .fill(LinearGradient(colors: [Roo.fur, Roo.dark], startPoint: .top, endPoint: .bottom))
+            .frame(width: s * 0.13, height: s * 0.5)
+            .rotationEffect(.degrees(-62))
+            .offset(x: -s * 0.42, y: s * 0.3)
+        // Ears: long, with pink insides, twitching now and then.
+        let twitch: CGFloat = max(0, sin(t * 1.7)) > 0.97 ? 8 : 0
+        ForEach(0..<2) { i in
+            let side: CGFloat = i == 0 ? -1 : 1
+            ZStack {
+                Ellipse().fill(Roo.fur).frame(width: s * 0.15, height: s * 0.36)
+                Ellipse().fill(Roo.ear).frame(width: s * 0.07, height: s * 0.24).offset(y: s * 0.02)
+            }
+            .rotationEffect(.degrees(Double(side * (18 + twitch))), anchor: .bottom)
+            .offset(x: side * s * 0.17, y: -s * 0.5)
+        }
+        // Body: a tall pear.
+        Ellipse()
+            .fill(RadialGradient(colors: [Roo.light, Roo.fur, Roo.dark],
+                                 center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: s * 0.6))
+            .frame(width: s * 0.78, height: s * 0.9)
+            .shadow(color: Roo.dark.opacity(0.35), radius: 10, y: 6)
+        // Belly and pouch, with a note peeking out.
+        Ellipse().fill(Roo.belly).frame(width: s * 0.46, height: s * 0.42).offset(y: s * 0.2)
+        Image(systemName: "music.note")
+            .font(.system(size: s * 0.11, weight: .black))
+            .foregroundStyle(Pip.orange)
+            .offset(x: s * 0.05, y: s * 0.2 + sin(t * 2.4) * s * 0.015)
+        Capsule()
+            .fill(Roo.fur.opacity(0.9))
+            .frame(width: s * 0.38, height: s * 0.05)
+            .offset(y: s * 0.26)
+        // Little arms.
+        Capsule().fill(Roo.fur).frame(width: s * 0.09, height: s * 0.24)
+            .rotationEffect(.degrees(Double(25 - p.armLift)), anchor: .top)
+            .offset(x: -s * 0.3, y: s * 0.06)
+        Capsule().fill(Roo.fur).frame(width: s * 0.09, height: s * 0.24)
+            .rotationEffect(.degrees(Double(-25 + p.armLift)), anchor: .top)
+            .offset(x: s * 0.3, y: s * 0.06)
+        // Face: eyes, a long snout, a dark nose and a mouth.
+        ZStack {
+            HStack(spacing: s * 0.12) {
+                eye(s, open: p.eyeOpen); eye(s, open: p.eyeOpen)
+            }
+            .offset(y: -s * 0.15)
+            Ellipse().fill(Roo.belly).frame(width: s * 0.26, height: s * 0.17).offset(y: s * 0.0)
+            Ellipse().fill(Color(white: 0.15)).frame(width: s * 0.09, height: s * 0.055).offset(y: -s * 0.045)
+            Capsule().fill(Color(white: 0.2))
+                .frame(width: s * 0.09, height: max(s * 0.012, s * 0.07 * p.mouthOpen))
+                .offset(y: s * 0.035)
+            HStack(spacing: s * 0.38) {
+                Circle().fill(Color.pink.opacity(0.3)).frame(width: s * 0.08)
+                Circle().fill(Color.pink.opacity(0.3)).frame(width: s * 0.08)
+            }
+            .offset(y: -s * 0.03)
+        }
+    }
+
+    // MARK: Clyde, the yeti
+
+    @ViewBuilder private func yeti(_ p: Pose) -> some View {
+        let s = p.s
+        // Big furry feet.
+        HStack(spacing: s * 0.12) {
+            Ellipse().fill(Clyde.face).frame(width: s * 0.22, height: s * 0.1)
+            Ellipse().fill(Clyde.face).frame(width: s * 0.22, height: s * 0.1)
+        }
+        .offset(y: s * 0.43)
+        // Small horns.
+        ForEach(0..<2) { i in
+            let side: CGFloat = i == 0 ? -1 : 1
+            Triangle().fill(Clyde.horn)
+                .frame(width: s * 0.1, height: s * 0.15)
+                .rotationEffect(.degrees(Double(side * 22)))
+                .offset(x: side * s * 0.24, y: -s * 0.42)
+        }
+        // Long shaggy arms.
+        fluffyArm(s).rotationEffect(.degrees(Double(-p.armLift)), anchor: .topTrailing)
+            .offset(x: -s * 0.42, y: s * 0.08)
+        fluffyArm(s).scaleEffect(x: -1).rotationEffect(.degrees(Double(p.armLift)), anchor: .topLeading)
+            .offset(x: s * 0.42, y: s * 0.08)
+        // Shaggy body: a big snowball with tufts round the edge.
+        ZStack {
+            ForEach(0..<14) { i in
+                let a = Double(i) / 14 * 2 * Double.pi
+                Circle().fill(Clyde.shade)
+                    .frame(width: s * 0.2)
+                    .offset(x: CGFloat(cos(a)) * s * 0.41, y: CGFloat(sin(a)) * s * 0.43)
+            }
+            Ellipse()
+                .fill(RadialGradient(colors: [.white, Clyde.fur, Clyde.shade],
+                                     center: UnitPoint(x: 0.35, y: 0.3), startRadius: 0, endRadius: s * 0.6))
+                .frame(width: s * 0.88, height: s * 0.92)
+        }
+        .shadow(color: Clyde.face.opacity(0.35), radius: 10, y: 6)
+        // Face patch, eyes, and a wide friendly mouth with two teeth.
+        ZStack {
+            Ellipse().fill(Clyde.face).frame(width: s * 0.5, height: s * 0.38)
+            HStack(spacing: s * 0.1) {
+                eye(s, open: p.eyeOpen); eye(s, open: p.eyeOpen)
+            }
+            .offset(y: -s * 0.05)
+            ZStack(alignment: .top) {
+                Capsule().fill(Color(red: 0.2, green: 0.15, blue: 0.3))
+                    .frame(width: s * 0.2, height: max(s * 0.03, s * 0.12 * p.mouthOpen))
+                HStack(spacing: s * 0.04) {
+                    Rectangle().fill(.white).frame(width: s * 0.035, height: s * 0.03)
+                    Rectangle().fill(.white).frame(width: s * 0.035, height: s * 0.03)
+                }
+            }
+            .offset(y: s * 0.09)
+            HStack(spacing: s * 0.3) {
+                Circle().fill(Color.pink.opacity(0.35)).frame(width: s * 0.07)
+                Circle().fill(Color.pink.opacity(0.35)).frame(width: s * 0.07)
+            }
+            .offset(y: s * 0.05)
+        }
+        .offset(y: -s * 0.12)
+    }
+
+    private func fluffyArm(_ s: CGFloat) -> some View {
+        ZStack(alignment: .bottom) {
+            Capsule().fill(LinearGradient(colors: [Clyde.fur, Clyde.shade], startPoint: .top, endPoint: .bottom))
+                .frame(width: s * 0.17, height: s * 0.4)
+            Ellipse().fill(Clyde.face).frame(width: s * 0.13, height: s * 0.08).offset(y: -s * 0.01)
+        }
+        .rotationEffect(.degrees(16))
     }
 
     private func eye(_ s: CGFloat, open: CGFloat) -> some View {
@@ -212,7 +378,24 @@ struct Pip: View {
     static let beak = Color(red: 0.95, green: 0.42, blue: 0.2)
 }
 
-/// Pip's clothes, drawn in shapes and symbols at Pip's size `s`.
+/// Roo's colours.
+enum Roo {
+    static let fur = Color(red: 0.80, green: 0.52, blue: 0.30)
+    static let light = Color(red: 0.93, green: 0.72, blue: 0.48)
+    static let dark = Color(red: 0.58, green: 0.35, blue: 0.20)
+    static let belly = Color(red: 0.98, green: 0.88, blue: 0.72)
+    static let ear = Color(red: 0.98, green: 0.70, blue: 0.70)
+}
+
+/// Clyde's colours.
+enum Clyde {
+    static let fur = Color(red: 0.94, green: 0.97, blue: 1.0)
+    static let shade = Color(red: 0.80, green: 0.87, blue: 0.95)
+    static let face = Color(red: 0.55, green: 0.68, blue: 0.88)
+    static let horn = Color(red: 0.98, green: 0.93, blue: 0.80)
+}
+
+/// The buddy's clothes, drawn in shapes and symbols at Pip's size `s`.
 struct PipOutfitView: View {
     let outfit: PipOutfit
     let s: CGFloat
