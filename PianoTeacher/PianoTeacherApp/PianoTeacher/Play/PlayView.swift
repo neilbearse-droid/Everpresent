@@ -21,6 +21,7 @@ struct PlayView: View {
     @Environment(\.modelContext) private var modelContext
     @Environment(\.dismiss) private var dismiss
     @AppStorage("showHelpers") private var showHelpers = true
+    @AppStorage("victoryChimes") private var chimes = true
     /// Measured by the timing check (Grown-ups). Seconds from a key being
     /// struck, as the kid sees the beat, to the onset the ear reports.
     @AppStorage("latencyOffset") private var latency = 0.03
@@ -73,7 +74,10 @@ struct PlayView: View {
             .animation(.spring(duration: 0.3, bounce: 0.4), value: feedback.serial)
             .frame(height: 64)
 
-            if showHelpers && !performance {
+            if performance {
+                AudienceRow(phase: songStart == nil ? .waiting : .listening, excitement: session.count(.onTime), size: 78)
+                    .opacity(showFinish ? 0 : 1)
+            } else if showHelpers {
                 PianoKeyboardView(range: keyboardRange, expected: session.expected, correct: [], wrong: heardWrong, showNames: true)
                     .frame(height: 112)
                     .keyboardTray()
@@ -109,6 +113,10 @@ struct PlayView: View {
             if showFinish {
                 PlayFinishOverlay(session: session, tempoPercent: tempoPercent, performance: performance,
                                   playAgain: restart, done: { dismiss() })
+                    .task {
+                        // The audience claps (unless a grown-up turned sounds off).
+                        if performance && chimes { await ear.applause() }
+                    }
                     .transition(.scale(scale: 0.9).combined(with: .opacity))
             }
         }
@@ -341,7 +349,7 @@ private struct PlayFinishOverlay: View {
             Color.black.opacity(0.18).ignoresSafeArea()
             VStack(spacing: 22) {
                 if performance {
-                    Text("👏 👏 👏").font(.system(size: 54))
+                    AudienceRow(phase: .finale, size: 96)
                 }
                 Text(title).font(.display(48))
                 StarsView(count: session.stars, size: 58, animated: true)
@@ -431,8 +439,8 @@ private struct StageIntro: View {
             Text("Play all the way through. If you slip, keep going!\(tempoPercent < 100 ? " (\(tempoPercent)% speed)" : "")")
                 .font(.title3).foregroundStyle(.secondary).multilineTextAlignment(.center)
             HStack(spacing: 18) {
-                Pip(mood: .cheering, size: 110)
                 VStack(alignment: .leading, spacing: 12) {
+                    Text("Pip, Roo and Clyde have taken their seats. 🎟️").font(.headline).foregroundStyle(.secondary)
                     ForEach(steps.indices, id: \.self) { i in
                         Label(steps[i].1, systemImage: steps[i].0)
                             .font(.title3.weight(i == step ? .bold : .regular))

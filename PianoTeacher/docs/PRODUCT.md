@@ -152,3 +152,7 @@ A kid brings home a page from their teacher. A grown-up taps **My Pieces → Sca
 3. **Fix-up.** The photo sits beside the music it read. Tap a note, then Higher / Lower / Octave / Shorter / Longer / Dot / Rest / Delete, add or remove chord notes, add or delete bars, and hear the bar. Bars whose beats don't add up are flagged.
 4. **Ask Claude to read it.** For hard pages, one tap sends the photos to Claude (`claude-opus-5-5`, structured JSON output). This is the only feature that uses the internet. It needs the grown-up's own Anthropic API key, saved in Grown-ups and kept in the Keychain, and costs a few cents a page. Server-side fallbacks are switched on, so a declined request is retried on a fallback model automatically.
 5. **Save.** The piece becomes a lesson in My Pieces: Learn, Play, Recital Prep. It stays on the iPad.
+
+## The recital audience
+
+Mock recitals now have a crowd: Pip, Roo and Clyde sit in the front row on red theatre seats, with the kid's own teacher in the middle. They listen quietly while the piece is played (one sways along every few on-time notes), then stand up and cheer ("Bravo!", "Encore!", "WOOO!") with confetti and a burst of applause from the speaker. The ear is deaf during the applause, so clapping never counts as notes. The applause follows the Grown-ups "Victory chimes" switch.

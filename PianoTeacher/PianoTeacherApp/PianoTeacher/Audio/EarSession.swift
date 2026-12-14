@@ -152,6 +152,35 @@ final class EarSession {
         expect(expected)
     }
 
+    /// Plays a burst of applause (the mock-recital audience). The ear is
+    /// deaf meanwhile, like during a demo, so the clapping is never heard as
+    /// notes.
+    func applause() async {
+        demoSerial += 1
+        let serial = demoSerial
+        mic.stopPlaying()
+        mic.pipeline.expect([])
+        lastExpected = []
+        isDemonstrating = true
+        let rate = mic.sampleRate
+        let samples = await Task.detached(priority: .userInitiated) { Applause.render(sampleRate: rate) }.value
+        guard serial == demoSerial else { return }
+        demoStartedAt = Date()
+        let length = Double(samples.count) / rate
+        if mic.isRunning && mic.engineIsRunning {
+            let mic = self.mic
+            await withTaskGroup(of: Void.self) { group in
+                group.addTask { await mic.play(samples) }
+                group.addTask { try? await Task.sleep(for: .seconds(length + 0.6)) }
+                await group.next()
+                group.cancelAll()
+            }
+        }
+        guard serial == demoSerial else { return }
+        isDemonstrating = false
+        demoStartedAt = nil
+    }
+
     /// Stops a demonstration early (leaving the screen, skipping).
     func cancelDemo() {
         demoSerial += 1
