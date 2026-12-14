@@ -51,6 +51,8 @@ def cmd_serve(args) -> None:
     svc.worker.start()
     print(f"Shell service: transcriber={svc.jobs.transcriber.name} llm={svc.jobs.llm.name}")
     print(f"Listening on {'https' if tls else 'http'}://{s.host}:{s.port} (hostname {s.hostname})")
+    if s.public_url:
+        print(f"Watch address: {s.public_url}")
     try:
         uvicorn.run(
             svc.app,
@@ -69,6 +71,8 @@ def cmd_pair(args) -> None:
     s = _settings(args)
     svc = build(s)
     code = auth.create_pairing_code(svc.db, s.pairing_code_ttl_seconds)
+    if s.public_url:
+        print(f"Watch address: {s.public_url}")
     print(f"Pairing code: {code[:4]}-{code[4:]}")
     print(
         f"Enter it on the watch within {s.pairing_code_ttl_seconds // 60} minutes. It works once."

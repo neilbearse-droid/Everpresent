@@ -33,6 +33,10 @@ JOB_ERROR_TEXT: dict[str, tuple[str, bool]] = {
     "provider_rejected": ("Claude couldn't take that request. Edit it, then ask again.", False),
     "provider_refused": ("Claude declined that request. Rephrase it and ask again.", False),
     "provider_malformed": ("The reply came back unreadable. Retry to ask again.", True),
+    "daily_limit": (
+        "The Mac's daily Claude limit is reached. Retry later, or raise it in the config.",
+        True,
+    ),
     "agent_unavailable": ("That agent's profile isn't available on the Mac.", False),
     "expired": ("This expired after 24 hours.", False),
 }

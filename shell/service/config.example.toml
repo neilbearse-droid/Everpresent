@@ -4,16 +4,21 @@
 
 [service]
 data_dir = "var"                 # SQLite, transient audio. Keep it local.
-host = "0.0.0.0"                 # LAN; needs [tls]. Use 127.0.0.1 for simulator-only.
+# Tailscale Funnel (docs/network.md): the service listens only on this Mac and
+# Tailscale provides the trusted HTTPS address the watch uses, at home or away.
+host = "127.0.0.1"
 port = 8443
-hostname = "shell.example.net"   # must match the certificate (see docs/network.md)
+hostname = "your-mac.your-tailnet.ts.net"
+public_url = "https://your-mac.your-tailnet.ts.net"   # printed by `pair`
 default_workspace = "synthetic"
 retention_hours = 24
 ffmpeg = "/opt/homebrew/bin/ffmpeg"
 
-[tls]
-certfile = "/Users/YOU/ShellService/tls/fullchain.pem"
-keyfile = "/Users/YOU/ShellService/tls/privkey.pem"
+# Home Wi-Fi only, without Tailscale: set host = "0.0.0.0", your own hostname,
+# drop public_url, and add your certificate here (docs/network.md, "Without Tailscale").
+# [tls]
+# certfile = "/Users/YOU/ShellService/tls/fullchain.pem"
+# keyfile = "/Users/YOU/ShellService/tls/privkey.pem"
 
 [workspaces.synthetic]
 display_name = "Synthetic demo"
@@ -43,3 +48,4 @@ model = "claude-opus-5-5"
 effort = "medium"
 max_tokens = 4000
 fallbacks = true                 # server-side refusal fallback
+daily_call_limit = 100           # most Claude calls in any 24 hours; 0 = no cap

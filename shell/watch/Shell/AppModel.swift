@@ -95,8 +95,8 @@ final class AppModel: ObservableObject {
     // MARK: pairing
 
     func pair(serviceURL: String, code: String) async -> String? {
-        guard let url = URL(string: serviceURL.trimmingCharacters(in: .whitespaces)), url.scheme == "https" else {
-            return "Enter the Mac's https:// address."
+        guard let url = ServiceAddress.parse(serviceURL) else {
+            return "Enter the Watch address that pair shows on the Mac."
         }
         let api = APIClient(transport: URLSessionTransport(baseURL: url), token: nil)
         do {

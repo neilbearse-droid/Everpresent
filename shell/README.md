@@ -26,10 +26,12 @@ shell/scripts/run-service.sh --demo        # no config: fixtures + mock, http://
 
 1. Install the tools: `brew install python@3.12 ffmpeg whisper-cpp xcodegen`.
 2. Make a private folder outside the repo, such as `~/ShellService/`. Copy `service/config.example.toml` into it as `config.toml`.
-3. Set up HTTPS by following `docs/network.md`. The watch only talks to a trusted certificate that matches the hostname.
+3. Set up Tailscale Funnel by following `docs/network.md`. It gives the Mac a trusted `https://…ts.net` address that works at home and on the iPhone hotspot. The watch only talks to a trusted certificate that matches the hostname.
 4. Run `shell/scripts/run-service.sh`.
-5. Pair the watch. On the Mac, run `cd shell/service && .venv/bin/python -m shell_service pair`. It prints a code like `GX2Y-NW49`. Type the Mac's `https://` address and the code on the watch. The code lasts 5 minutes, works once and burns after 5 wrong tries.
+5. Pair the watch. On the Mac, run `cd shell/service && .venv/bin/python -m shell_service pair`. It prints a code like `GX2Y-NW49`. On the watch, type the Watch address it prints (`https://` is optional) and the code. The code lasts 5 minutes, works once and burns after 5 wrong tries.
 6. Manage devices with `python -m shell_service devices`. Revoke one with `python -m shell_service revoke <device-id>`.
+
+`[llm] daily_call_limit` (default 100) caps Claude calls per 24 hours.
 
 Everything defaults to safe settings: `transcriber.provider = "fixture"` and `llm.provider = "mock"`. To go live, set `transcriber.provider = "whisper_cpp"` with the model path, then `llm.provider = "anthropic"` (see `docs/claude-api.md`). These are two separate, deliberate switches.
 

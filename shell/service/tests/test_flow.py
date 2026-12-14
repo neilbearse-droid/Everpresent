@@ -135,3 +135,30 @@ def test_unknown_thread_is_rejected(hx: Harness):
     _, r = hx.upload("donnie-cpl.m4a", thread=str(uuid.uuid4()))
     assert r.status_code == 404
     assert r.json()["error"]["code"] == "thread_not_found"
+
+
+def test_daily_call_limit_stops_before_the_model_call(hx: Harness):
+    hx.settings.llm.daily_call_limit = 1
+    first = hx.to_review("donnie-cpl.m4a", agent="donatello")
+    assert hx.ask(first).status_code == 202
+    hx.drain()
+    assert hx.job(first)["state"] == "ready"
+    calls = len(hx.llm.requests)
+
+    second = hx.to_review("which-first.m4a")
+    assert hx.ask(second).status_code == 202
+    hx.drain()
+    j = hx.job(second)
+    assert j["state"] == "failed"
+    assert j["error"]["code"] == "daily_limit"
+    assert j["error"]["retryable"] is True
+    assert len(hx.llm.requests) == calls  # nothing was sent, nothing billed
+
+    # Raising the cap lets the same job go through on Retry.
+    hx.settings.llm.daily_call_limit = 0
+    r = hx.client.post(
+        f"/v1/jobs/{second}/retry", headers=hx.h(**{"Idempotency-Key": "retry-after-cap"})
+    )
+    assert r.status_code == 202, r.text
+    hx.drain()
+    assert hx.job(second)["state"] == "ready"

@@ -296,3 +296,25 @@ def test_committed_openapi_matches_the_app(tmp_path: Path, capsys):
     assert generated == committed, (
         "run: python -m shell_service openapi --out ../contracts/openapi.json"
     )
+
+
+def test_example_config_parses_for_tailscale(tmp_path: Path, capsys):
+    from shell_service.config import load_settings
+
+    example = REPO_SHELL_DIR / "service" / "config.example.toml"
+    s = load_settings(example)
+    assert s.host == "127.0.0.1"  # Funnel reaches it locally; nothing listens on the LAN
+    assert s.public_url == "https://your-mac.your-tailnet.ts.net"
+    assert s.tls.certfile is None
+    assert s.llm.daily_call_limit == 100
+    assert s.llm.provider == "mock" and s.transcriber.provider == "fixture"
+
+    cfg = tmp_path / "config.toml"
+    cfg.write_text(
+        '[service]\ndata_dir = "var"\npublic_url = "https://mac.example.ts.net"\n',
+        encoding="utf-8",
+    )
+    cli_main(["--config", str(cfg), "pair"])
+    out = capsys.readouterr().out
+    assert "Watch address: https://mac.example.ts.net" in out
+    assert "Pairing code:" in out

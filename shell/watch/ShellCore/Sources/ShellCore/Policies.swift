@@ -114,3 +114,22 @@ public func rgb(fromHex hex: String) -> (Double, Double, Double)? {
     guard s.count == 6, let v = Int(s, radix: 16) else { return nil }
     return (Double((v >> 16) & 0xFF) / 255, Double((v >> 8) & 0xFF) / 255, Double(v & 0xFF) / 255)
 }
+
+/// What Neil types on the watch keyboard when pairing. Accepts a bare host such
+/// as `mac.tailnet.ts.net` and adds `https://`. Refuses plain `http://` and
+/// anything that isn't a usable host, so pairing never falls back to an
+/// insecure address.
+public enum ServiceAddress {
+    public static func parse(_ input: String) -> URL? {
+        var text = input.trimmingCharacters(in: .whitespacesAndNewlines)
+        while text.hasSuffix("/") { text.removeLast() }
+        guard !text.isEmpty, !text.contains(" ") else { return nil }
+        if !text.contains("://") { text = "https://" + text }
+        guard let url = URL(string: text),
+              url.scheme?.lowercased() == "https",
+              let host = url.host, host.contains("."), !host.hasPrefix("."), !host.hasSuffix("."),
+              url.path.isEmpty, url.query == nil
+        else { return nil }
+        return url
+    }
+}

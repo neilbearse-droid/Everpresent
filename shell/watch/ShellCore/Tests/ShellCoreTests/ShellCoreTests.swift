@@ -339,3 +339,24 @@ final class PolicyTests: XCTestCase {
         for s in InboxStatus.allCases { XCTAssertFalse(s.label.isEmpty) }
     }
 }
+
+final class ServiceAddressTests: XCTestCase {
+    func testBareTailscaleHostGetsHTTPS() {
+        XCTAssertEqual(
+            ServiceAddress.parse("  neils-mac.tail1234.ts.net/ ")?.absoluteString,
+            "https://neils-mac.tail1234.ts.net")
+    }
+
+    func testFullAddressWithPortIsKept() {
+        XCTAssertEqual(
+            ServiceAddress.parse("https://shell.example.net:8443")?.absoluteString,
+            "https://shell.example.net:8443")
+    }
+
+    func testInsecureOrBrokenAddressesAreRefused() {
+        for bad in ["", "https://", "http://neils-mac.tail1234.ts.net", "neils mac", "localhost",
+                    "https://mac.ts.net/v1", "ftp://mac.ts.net"] {
+            XCTAssertNil(ServiceAddress.parse(bad), bad)
+        }
+    }
+}

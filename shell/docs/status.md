@@ -5,14 +5,14 @@ Last updated 14 December 2026. These were built and tested in a Linux container 
 ## Your next three steps
 
 1. On the Mac: `shell/scripts/test.sh`, then open `shell/watch/Shell.xcodeproj`, choose the **Shell** scheme and a watchOS simulator, and press ⌘B. Send the build output if it fails.
-2. Set up HTTPS (`docs/network.md`) and pair the simulator, then the Ultra.
+2. Set up Tailscale Funnel (`docs/network.md`, about 30 minutes), check the health address from the iPhone on cellular, then pair the simulator and the Ultra.
 3. Run the first demonstration below on the Ultra with fixtures and the mock. Then switch on whisper.cpp, and only after that, Claude.
 
 ## Status
 
 | Area | Check | Result |
 | --- | --- | --- |
-| Service | 68 automated tests (pytest) | **Passed** |
+| Service | 70 automated tests (pytest) | **Passed** |
 | Service | Lint and format (ruff) | **Passed** |
 | Service | OpenAPI contract matches the code | **Passed** (test) |
 | Service | Live HTTP: pair, PUT audio, review, ask, ready, 401 without token | **Passed** (uvicorn and curl, fixture transcriber, mock) |
@@ -28,7 +28,8 @@ Last updated 14 December 2026. These were built and tested in a Linux container 
 | Service | whisper.cpp adapter (fake `whisper-cli`: real WAV, prompt hints, curly quotes kept) | **Passed**. Real model **untested** |
 | Service | Anthropic adapter request shape and error mapping (fake client) | **Passed**. Real API call **untested** |
 | Benchmark | Harness end to end on fixtures (WER, entities, critical tokens, timings) | **Passed**. Real recordings **untested** |
-| ShellCore | 26 Swift tests on Linux (Swift 6.1.2) against captured service responses | **Passed** |
+| ShellCore | 29 Swift tests on Linux (Swift 6.1.2) against captured service responses | **Passed** |
+| ShellCore | Pairing address: bare `…ts.net` host gets `https://`; `http://` and paths refused | **Passed** |
 | ShellCore | Offline clip survives relaunch; Retry sends once; lost ack doesn't duplicate | **Passed** |
 | ShellCore | Offline Ask resends with the same Idempotency-Key after relaunch | **Passed** |
 | ShellCore | Crown: Splinter default, one step to Donatello; favourites first | **Passed** |
@@ -38,7 +39,10 @@ Last updated 14 December 2026. These were built and tested in a Linux container 
 | Watch app | Microphone permission, recording, level meter, 80 s warning and 90 s stop | **Untested** (needs a device) |
 | Watch app | Interruption and wrist-down saves a partial clip labelled incomplete | **Untested** (real Ultra) |
 | Watch app | Background file upload completion | **Untested** (real Ultra) |
-| Network | Physical Ultra reaches the Mac over trusted HTTPS | **Untested** |
+| Service | Daily Claude call cap stops before the model call; Retry works once raised | **Passed** |
+| Service | Example config parses for Tailscale (loopback, no TLS, public URL); `pair` prints it | **Passed** |
+| Network | Tailscale Funnel commands | **Untested** (checked against Tailscale's CLI source; not run on a Mac) |
+| Network | Physical Ultra reaches the Mac over trusted HTTPS, at home and on the iPhone hotspot | **Untested** |
 | Gate 2 | First paid Claude call, Splinter plus one approved specialist, measured latency | **Untested** (needs an API key and approved files) |
 
 Failed: none. No check was skipped silently. Everything marked untested needs hardware, signing, a credential or a private file.
@@ -48,9 +52,9 @@ Failed: none. No check was skipped silently. Everything marked untested needs ha
 ```
 shell/scripts/test.sh
   ruff check:   All checks passed!
-  ruff format:  31 files already formatted
-  pytest:       68 passed in 6.7s
-  swift test:   Executed 26 tests, with 0 failures
+  ruff format:  32 files already formatted
+  pytest:       70 passed in 6.7s
+  swift test:   Executed 29 tests, with 0 failures
 xcodegen generate (2.44.1): Created project at shell/watch/Shell.xcodeproj
 Live smoke (fixture + mock): upload→review 0.29 s; transcribed ms=151; answered ms=3
 ```

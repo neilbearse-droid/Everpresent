@@ -78,7 +78,7 @@ struct SettingsView: View {
 
 struct PairingView: View {
     @EnvironmentObject var model: AppModel
-    @State private var url = Preferences.serviceURL?.absoluteString ?? "https://"
+    @State private var url = Preferences.serviceURL?.absoluteString ?? ""
     @State private var code = ""
     @State private var error: String?
     @State private var busy = false
@@ -87,9 +87,9 @@ struct PairingView: View {
         ScrollView {
             VStack(spacing: 8) {
                 HStack(spacing: 4) { ShellGlyph(); Text("Shell").font(.headline) }
-                Text("On the Mac, run pair. Enter its address and code here.")
+                Text("On the Mac, run pair. Enter the Watch address and code it shows.")
                     .font(.footnote).multilineTextAlignment(.center)
-                TextField("https://your-mac:8443", text: $url)
+                TextField("your-mac.your-tailnet.ts.net", text: $url)
                 TextField("Pairing code", text: $code)
                 if let error { Text(error).font(.footnote).foregroundStyle(.secondary) }
                 Button(busy ? "Pairing" : "Pair") {

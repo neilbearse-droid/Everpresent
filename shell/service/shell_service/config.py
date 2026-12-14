@@ -55,6 +55,9 @@ class LLMConfig:
     timeout_seconds: float = 90.0
     # Server-side refusal fallback (see docs/claude-api.md). On by default.
     fallbacks: bool = True
+    # Most model calls in any rolling 24 hours. Caps the bill if a device
+    # token ever leaks. 0 turns the cap off.
+    daily_call_limit: int = 100
 
 
 @dataclass
@@ -69,6 +72,9 @@ class Settings:
     host: str = "127.0.0.1"
     port: int = 8443
     hostname: str = "localhost"
+    # The address the watch uses, when it differs from host:port, for example
+    # the Tailscale Funnel URL (see docs/network.md). Shown by `pair`.
+    public_url: str | None = None
     tls: TLSConfig = field(default_factory=TLSConfig)
     workspaces: dict[str, WorkspaceConfig] = field(default_factory=dict)
     default_workspace: str = "synthetic"
@@ -128,6 +134,7 @@ def load_settings(path: Path) -> Settings:
     s.host = svc.get("host", s.host)
     s.port = int(svc.get("port", s.port))
     s.hostname = svc.get("hostname", s.hostname)
+    s.public_url = svc.get("public_url") or None
     s.retention_hours = int(svc.get("retention_hours", s.retention_hours))
     s.ffmpeg = svc.get("ffmpeg", s.ffmpeg)
     tls = raw.get("tls", {})
@@ -166,4 +173,5 @@ def load_settings(path: Path) -> Settings:
     s.llm.effort = llm.get("effort", s.llm.effort)
     s.llm.max_tokens = int(llm.get("max_tokens", s.llm.max_tokens))
     s.llm.fallbacks = bool(llm.get("fallbacks", s.llm.fallbacks))
+    s.llm.daily_call_limit = int(llm.get("daily_call_limit", s.llm.daily_call_limit))
     return s

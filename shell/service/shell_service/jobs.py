@@ -25,7 +25,7 @@ from .audio import ALLOWED_CONTENT_TYPES, AudioRejected, check_container, decode
 from .config import MAX_UPLOAD_BYTES, Settings
 from .db import Database, iso, now, parse_iso
 from .dojo import Dojo, load_dojo
-from .errors import ShellError, job_error_message
+from .errors import JOB_ERROR_TEXT, ShellError, job_error_message
 from .llm import LLM, Exchange, LLMRequest, ProviderError, build_system, parse_answer
 from .transcribe import Transcriber, TranscriptionFailed
 from .vocabulary import build_hints
@@ -399,13 +399,7 @@ class JobService:
             return row["id"]
 
     def _fail(self, job_id: str, expect: str, code: str, stage: str) -> None:
-        retryable = code in {
-            "transcriber_unavailable",
-            "transcriber_failed",
-            "unconfirmed",
-            "provider_unavailable",
-            "provider_malformed",
-        }
+        retryable = JOB_ERROR_TEXT.get(code, ("", False))[1]
         with self.db.tx() as conn:
             conn.execute(
                 "UPDATE jobs SET state='failed', error_code=?, error_stage=?, retryable=?,"
@@ -479,6 +473,14 @@ class JobService:
             audio.duration_seconds,
         )
 
+    def _calls_last_day(self) -> int:
+        since = iso(now() - timedelta(hours=24))
+        row = self.db.one(
+            "SELECT COUNT(*) AS n FROM call_manifest WHERE provider = ? AND started_at >= ?",
+            (self.llm.name, since),
+        )
+        return int(row["n"]) if row else 0
+
     def answer(self, job_id: str) -> None:
         row = self.db.one("SELECT * FROM jobs WHERE id = ?", (job_id,))
         if row is None or row["state"] != "working":
@@ -490,6 +492,10 @@ class JobService:
         agent = dojo.agents.get(route.assigned)
         if agent is None or not agent.available:
             self._fail(job_id, "working", "agent_unavailable", "ask")
+            return
+        limit = self.settings.llm.daily_call_limit
+        if limit and self._calls_last_day() >= limit:
+            self._fail(job_id, "working", "daily_limit", "ask")
             return
         files = dojo.files_for(agent.id, text)
         system = build_system([(f, dojo.read(f)) for f in files], agent.display_name, dojo.demo)
