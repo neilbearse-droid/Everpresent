@@ -25,9 +25,29 @@ struct NoteSketchView: View {
     @State private var clearInk = 0
     @State private var saved = false
     @State private var title = ""
+    /// Edit mode: notes jiggle, each with a ✕, tap one to swap its type.
+    @State private var jiggle = false
+    /// The jiggling note whose type menu is open.
+    @State private var picker: UUID?
+    /// A palette note being dragged onto the staff.
+    @State private var ghost: Ghost?
+    @State private var staffFrame: CGRect = .zero
+    @State private var dragging: (index: Int, startStep: Int, startY: CGFloat, lastX: CGFloat)?
+
+    struct Ghost: Equatable {
+        var kind: NoteSketch.Kind
+        /// Finger position in the sketch's coordinate space.
+        var point: CGPoint
+        /// The snapped line or space, when over the staff.
+        var step: Int?
+    }
+
+    private var layout: SketchLayout { SketchLayout(tune: tune, width: staffFrame.width) }
 
     /// Smoke tests start with a sample tune.
     static var sample = false
+    /// Smoke tests: open in edit mode with a type menu showing.
+    static var sampleEdit = false
 
     /// One staff space, in points.
     static let space: CGFloat = 17
@@ -38,22 +58,47 @@ struct NoteSketchView: View {
     private var harmony: [TuneSmith.Chord] { harmonyOn ? TuneSmith.harmony(tune) : [] }
 
     var body: some View {
-        VStack(spacing: 16) {
+        VStack(spacing: 14) {
             header
+            palette
             GeometryReader { geo in
                 let layout = SketchLayout(tune: tune, width: geo.size.width)
                 ZStack(alignment: .topLeading) {
                     StaffCanvas(layout: layout, tune: tune, harmony: harmony, selected: selected,
-                                playing: playing, showNames: showNames)
+                                playing: playing, showNames: showNames, jiggle: jiggle,
+                                ghost: ghost.flatMap { g in g.step.map { (g.kind, localX(g.point), $0) } })
                     PencilPad(fingerDraws: fingerDraws, clear: clearInk,
                               onNote: { strokes in recognised(strokes, layout: layout) },
                               onTap: { p in tap(p, layout: layout) },
-                              onDrag: { p, phase in drag(p, phase, layout: layout) })
+                              onDrag: { p, phase in drag(p, phase, layout: layout) },
+                              onLongPress: { p in longPress(p, layout: layout) })
+                    if let id = picker, let i = tune.firstIndex(where: { $0.id == id }) {
+                        typeMenu(i, layout: layout)
+                    }
+                    if jiggle {
+                        Button("Done", systemImage: "checkmark") { endJiggle() }
+                            .font(.headline)
+                            .glassButton(prominent: true, tint: .blue)
+                            .voiceButton("Done") { endJiggle() }
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .trailing)
+                    }
                 }
                 .glassPanel(cornerRadius: 30)
+                .onGeometryChange(for: CGRect.self) { $0.frame(in: .named("sketch")) } action: { staffFrame = $0 }
             }
             .frame(height: Self.height + 30)
             controls
+        }
+        .coordinateSpace(.named("sketch"))
+        .overlay(alignment: .topLeading) {
+            // A palette note following the finger, until it's over the staff.
+            if let g = ghost, g.step == nil {
+                NoteTile(kind: g.kind, size: 54)
+                    .opacity(0.85)
+                    .position(g.point)
+                    .allowsHitTesting(false)
+            }
         }
         .padding(28)
         .screenBackground(player.tint)
@@ -68,6 +113,7 @@ struct NoteSketchView: View {
                 tune = sample.map { SketchNote(step: SketchStaff.step(ofMidi: $0.0), kind: $0.1) }
                 harmonyOn = true
                 selected = tune[3].id
+                if Self.sampleEdit { jiggle = true; selected = nil; picker = tune[2].id }
             }
         }
         .onDisappear { playTask?.cancel(); ear.cancelDemo(); ear.release() }
@@ -87,6 +133,91 @@ struct NoteSketchView: View {
             }
             .glassButton(prominent: fingerDraws)
         }
+    }
+
+    /// Notes to drag onto the staff: for fingers, or when there's no Pencil.
+    private var palette: some View {
+        HStack(spacing: 12) {
+            Text("Drag a note onto the staff, or tap to add it at the end")
+                .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            Spacer()
+            ForEach(NoteSketch.Kind.allCases, id: \.self) { kind in
+                NoteTile(kind: kind, size: 46)
+                    .padding(.horizontal, 10).padding(.vertical, 4)
+                    .glassPanel(cornerRadius: 16, interactive: true)
+                    .accessibilityLabel(kind.name)
+                    .accessibilityAddTraits(.isButton)
+                    .gesture(paletteGesture(kind))
+            }
+        }
+    }
+
+    private func paletteGesture(_ kind: NoteSketch.Kind) -> some Gesture {
+        DragGesture(minimumDistance: 0, coordinateSpace: .named("sketch"))
+            .onChanged { v in
+                let moved = hypot(v.translation.width, v.translation.height) > 6
+                guard moved else { return }
+                let step = snappedStep(v.location)
+                if step != ghost?.step, let step {
+                    sound([SketchStaff.midi(ofStep: step)], beats: 0.35)
+                    line = "\(kind.name), \(Piano.name(SketchStaff.midi(ofStep: step)))"
+                }
+                ghost = Ghost(kind: kind, point: v.location, step: step)
+            }
+            .onEnded { v in
+                let moved = hypot(v.translation.width, v.translation.height) > 6
+                defer { ghost = nil }
+                if !moved {
+                    // A tap: add it at the end, at the last note's pitch.
+                    add(SketchNote(step: tune.last?.step ?? 6, kind: kind), at: tune.count)
+                } else if let step = snappedStep(v.location) {
+                    add(SketchNote(step: step, kind: kind), at: layout.insertionIndex(atX: Double(localX(v.location))))
+                }
+            }
+    }
+
+    /// A point in the sketch space, relative to the staff panel.
+    private func localX(_ p: CGPoint) -> CGFloat { p.x - staffFrame.minX }
+
+    /// The staff line or space under a point in the sketch space, if any.
+    private func snappedStep(_ p: CGPoint) -> Int? {
+        guard staffFrame.insetBy(dx: 0, dy: -10).contains(p) else { return nil }
+        let y = (p.y - staffFrame.minY - layout.staffTop) / Self.space
+        return SketchStaff.step(atY: Double(y))
+    }
+
+    private func add(_ note: SketchNote, at index: Int) {
+        remember()
+        tune.insert(note, at: min(index, tune.count))
+        selected = note.id
+        saved = false
+        mood = .cheering
+        line = "\(note.kind.name), \(Piano.name(note.midi)). \(beatsText(note.kind))"
+        sound([note.midi], beats: min(note.beats, 1.5))
+    }
+
+    /// Swap a jiggling note for another kind of note.
+    private func typeMenu(_ i: Int, layout: SketchLayout) -> some View {
+        let up = SketchStaff.stemUp(tune[i].step)
+        let y = layout.y(ofStep: tune[i].step) + (up ? Self.space * 2.4 : -Self.space * 4.6)
+        return HStack(spacing: 6) {
+            ForEach(NoteSketch.Kind.allCases, id: \.self) { kind in
+                Button {
+                    change(i) { $0.kind = kind }
+                    picker = nil
+                } label: {
+                    NoteTile(kind: kind, size: 40, highlighted: kind == tune[i].kind)
+                        .padding(4)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(kind.name)
+            }
+        }
+        .padding(8)
+        .glassPanel(cornerRadius: 20)
+        .fixedSize()
+        .position(x: min(max(layout.x(of: i), 170), layout.width - 170), y: y)
+        .transition(.scale.combined(with: .opacity))
     }
 
     private var controls: some View {
@@ -156,7 +287,38 @@ struct NoteSketchView: View {
         }
     }
 
+    private func longPress(_ p: CGPoint, layout: SketchLayout) {
+        guard !tune.isEmpty else { return }
+        withAnimation(.spring) { jiggle = true; picker = nil }
+        selected = nil
+        mood = .talking
+        line = "Edit mode! Tap ✕ to remove a note, tap a note to change its type, or drag it somewhere new."
+    }
+
+    private func endJiggle() {
+        withAnimation(.spring) { jiggle = false; picker = nil }
+        line = "Done editing. Press Play to hear it!"
+    }
+
     private func tap(_ p: CGPoint, layout: SketchLayout) {
+        if jiggle {
+            if let i = tune.indices.first(where: { hypot(layout.badge(of: $0, tune: tune).x - p.x,
+                                                         layout.badge(of: $0, tune: tune).y - p.y) < Self.space * 1.1 }) {
+                remember()
+                let gone = tune.remove(at: i)
+                if picker == gone.id { picker = nil }
+                saved = false
+                if tune.isEmpty { endJiggle() }
+            } else if let i = layout.noteIndex(near: p, tune: tune) {
+                withAnimation(.spring(duration: 0.25)) { picker = picker == tune[i].id ? nil : tune[i].id }
+                sound([tune[i].midi], beats: 0.5)
+            } else if picker != nil {
+                withAnimation { picker = nil }
+            } else {
+                endJiggle()
+            }
+            return
+        }
         if let i = layout.noteIndex(near: p, tune: tune) {
             selected = tune[i].id
             sound([tune[i].midi], beats: 0.6)
@@ -166,17 +328,26 @@ struct NoteSketchView: View {
         }
     }
 
-    @State private var dragging: (index: Int, startStep: Int, startY: CGFloat)?
-
     private func drag(_ p: CGPoint, _ phase: PencilPad.Phase, layout: SketchLayout) {
         switch phase {
         case .began:
             guard let i = layout.noteIndex(near: p, tune: tune) else { dragging = nil; return }
             remember()
-            dragging = (i, tune[i].step, p.y)
+            dragging = (i, tune[i].step, p.y, p.x)
             selected = tune[i].id
+            picker = nil
         case .changed:
-            guard let d = dragging, tune.indices.contains(d.index) else { return }
+            guard var d = dragging, tune.indices.contains(d.index) else { return }
+            // In edit mode, sliding sideways moves the note through the tune.
+            if jiggle {
+                let dx = p.x - d.lastX
+                if dx > layout.gap * 0.6, d.index < tune.count - 1 {
+                    tune.swapAt(d.index, d.index + 1); d.index += 1; d.lastX = p.x
+                } else if dx < -layout.gap * 0.6, d.index > 0 {
+                    tune.swapAt(d.index, d.index - 1); d.index -= 1; d.lastX = p.x
+                }
+                dragging = d
+            }
             let steps = Int(((p.y - d.startY) / (Self.space / 2)).rounded())
             let step = min(SketchStaff.stepRange.upperBound, max(SketchStaff.stepRange.lowerBound, d.startStep + steps))
             if step != tune[d.index].step {
@@ -299,6 +470,13 @@ struct SketchLayout {
         return out
     }
 
+    /// Where a note's red ✕ sits in edit mode: above the head, away from the stem.
+    func badge(of index: Int, tune: [SketchNote]) -> CGPoint {
+        let n = tune[index]
+        let up = SketchStaff.stemUp(n.step)
+        return CGPoint(x: x(of: index) + (up ? -sp * 1.3 : sp * 1.3), y: y(ofStep: n.step) - sp * 1.4)
+    }
+
     func x(of index: Int) -> CGFloat {
         let barsBefore = CGFloat(barLines.filter { $0 < index }.count)
         return left + sp * 1.5 + CGFloat(index) * gap + barsBefore * sp
@@ -332,8 +510,17 @@ private struct StaffCanvas: View {
     let selected: UUID?
     let playing: Int?
     let showNames: Bool
+    let jiggle: Bool
+    /// A palette note hovering over the staff: kind, x and snapped step.
+    let ghost: (NoteSketch.Kind, CGFloat, Int)?
 
     var body: some View {
+        TimelineView(.animation(paused: !jiggle)) { timeline in
+            canvas(t: timeline.date.timeIntervalSinceReferenceDate)
+        }
+    }
+
+    private func canvas(t: Double) -> some View {
         Canvas { ctx, size in
             let sp = layout.sp
             let ink = GraphicsContext.Shading.color(.primary)
@@ -380,38 +567,45 @@ private struct StaffCanvas: View {
             for (i, n) in tune.enumerated() {
                 let x = layout.x(of: i), y = layout.y(ofStep: n.step)
                 let colour: Color = playing == i ? .green : (n.id == selected ? .blue : .primary)
-                for l in SketchStaff.ledgerSteps(for: n.step) {
-                    var p = Path()
-                    p.move(to: CGPoint(x: x - sp * 1.0, y: layout.y(ofStep: l)))
-                    p.addLine(to: CGPoint(x: x + sp * 1.0, y: layout.y(ofStep: l)))
-                    ctx.stroke(p, with: ink, lineWidth: 1.2)
+                ledgers(ctx, step: n.step, x: x)
+                var note = ctx
+                if jiggle {
+                    // Each note wiggles a little out of step with its neighbours.
+                    let angle = sin(t * 18 + Double(i) * 1.7) * 0.05
+                    note.translateBy(x: x, y: y)
+                    note.rotate(by: .radians(angle))
+                    note.translateBy(x: -x, y: -y)
                 }
-                let head: MusicFont.Glyph = switch n.kind {
-                case .whole: .noteheadWhole
-                case .dottedHalf, .half: .noteheadHalf
-                case .quarter, .eighth: .noteheadBlack
-                }
-                let headWidth = sp * 1.18
-                glyph(ctx, head, at: CGPoint(x: x - headWidth / 2, y: y), colour: colour)
-                if n.kind == .dottedHalf {
-                    glyph(ctx, .augmentationDot, at: CGPoint(x: x + headWidth * 0.75, y: n.step % 2 == 0 ? y - sp / 2 : y), colour: colour)
-                }
-                if n.kind != .whole {
-                    let up = SketchStaff.stemUp(n.step)
-                    let stemX = up ? x + headWidth / 2 - 0.6 : x - headWidth / 2 + 0.6
-                    let tip = up ? y - sp * 3.5 : y + sp * 3.5
-                    var stem = Path()
-                    stem.move(to: CGPoint(x: stemX, y: y))
-                    stem.addLine(to: CGPoint(x: stemX, y: tip))
-                    ctx.stroke(stem, with: .color(colour), lineWidth: 1.4)
-                    if n.kind == .eighth {
-                        glyph(ctx, up ? .flag8thUp : .flag8thDown, at: CGPoint(x: stemX - 0.7, y: tip), colour: colour)
-                    }
+                NoteGlyph.draw(note, kind: n.kind, x: x, y: y, up: SketchStaff.stemUp(n.step), sp: sp, colour: colour)
+                if jiggle {
+                    let b = layout.badge(of: i, tune: tune)
+                    let r = sp * 0.62
+                    note.fill(Path(ellipseIn: CGRect(x: b.x - r, y: b.y - r, width: r * 2, height: r * 2)), with: .color(.red))
+                    var cross = Path()
+                    let k = r * 0.45
+                    cross.move(to: CGPoint(x: b.x - k, y: b.y - k)); cross.addLine(to: CGPoint(x: b.x + k, y: b.y + k))
+                    cross.move(to: CGPoint(x: b.x + k, y: b.y - k)); cross.addLine(to: CGPoint(x: b.x - k, y: b.y + k))
+                    note.stroke(cross, with: .color(.white), style: StrokeStyle(lineWidth: 2, lineCap: .round))
                 }
                 if showNames {
                     ctx.draw(Text(Piano.name(n.midi)).font(.system(size: sp * 0.8, weight: .semibold)).foregroundStyle(colour.opacity(0.8)),
                              at: CGPoint(x: x, y: layout.y(ofStep: -6) - sp * 0.2))
                 }
+            }
+            // A palette note hovering over the staff, and where it would go.
+            if let g = ghost {
+                let (kind, gx, step) = g
+                let index = layout.insertionIndex(atX: Double(gx))
+                let caretX = layout.x(of: index) - layout.gap / 2
+                var caret = Path()
+                caret.move(to: CGPoint(x: caretX, y: layout.y(ofStep: -2)))
+                caret.addLine(to: CGPoint(x: caretX, y: layout.y(ofStep: 22)))
+                ctx.stroke(caret, with: .color(.accentColor), style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 5]))
+                let y = layout.y(ofStep: step)
+                ledgers(ctx, step: step, x: gx)
+                NoteGlyph.draw(ctx, kind: kind, x: gx, y: y, up: SketchStaff.stemUp(step), sp: sp, colour: .accentColor.opacity(0.75))
+                ctx.draw(Text(Piano.name(SketchStaff.midi(ofStep: step))).font(.system(size: sp, weight: .bold)).foregroundStyle(Color.accentColor),
+                         at: CGPoint(x: gx + sp * 1.8, y: y))
             }
             // Where the next note goes.
             let nextX = layout.x(of: tune.count)
@@ -423,8 +617,64 @@ private struct StaffCanvas: View {
     }
 
     private func glyph(_ ctx: GraphicsContext, _ g: MusicFont.Glyph, at p: CGPoint, colour: Color = .primary) {
-        guard let (path, _) = MusicFont.path(g, staffSpace: layout.sp) else { return }
+        NoteGlyph.glyph(ctx, g, at: p, sp: layout.sp, colour: colour)
+    }
+
+    private func ledgers(_ ctx: GraphicsContext, step: Int, x: CGFloat) {
+        for l in SketchStaff.ledgerSteps(for: step) {
+            var p = Path()
+            p.move(to: CGPoint(x: x - layout.sp, y: layout.y(ofStep: l)))
+            p.addLine(to: CGPoint(x: x + layout.sp, y: layout.y(ofStep: l)))
+            ctx.stroke(p, with: .color(.primary), lineWidth: 1.2)
+        }
+    }
+}
+
+/// Draws one note (head, dot, stem and flag) centred on its notehead.
+enum NoteGlyph {
+    static func draw(_ ctx: GraphicsContext, kind: NoteSketch.Kind, x: CGFloat, y: CGFloat, up: Bool, sp: CGFloat, colour: Color) {
+        let head: MusicFont.Glyph = switch kind {
+        case .whole: .noteheadWhole
+        case .dottedHalf, .half: .noteheadHalf
+        case .quarter, .eighth: .noteheadBlack
+        }
+        let headWidth = sp * 1.18
+        glyph(ctx, head, at: CGPoint(x: x - headWidth / 2, y: y), sp: sp, colour: colour)
+        if kind == .dottedHalf {
+            glyph(ctx, .augmentationDot, at: CGPoint(x: x + headWidth * 0.75, y: y), sp: sp, colour: colour)
+        }
+        guard kind != .whole else { return }
+        let stemX = up ? x + headWidth / 2 - 0.6 : x - headWidth / 2 + 0.6
+        let tip = up ? y - sp * 3.5 : y + sp * 3.5
+        var stem = Path()
+        stem.move(to: CGPoint(x: stemX, y: y))
+        stem.addLine(to: CGPoint(x: stemX, y: tip))
+        ctx.stroke(stem, with: .color(colour), lineWidth: max(1.2, sp * 0.08))
+        if kind == .eighth {
+            glyph(ctx, up ? .flag8thUp : .flag8thDown, at: CGPoint(x: stemX - 0.7, y: tip), sp: sp, colour: colour)
+        }
+    }
+
+    static func glyph(_ ctx: GraphicsContext, _ g: MusicFont.Glyph, at p: CGPoint, sp: CGFloat, colour: Color) {
+        guard let (path, _) = MusicFont.path(g, staffSpace: sp) else { return }
         ctx.fill(path.applying(CGAffineTransform(translationX: p.x, y: p.y)), with: .color(colour))
+    }
+}
+
+/// A single note for the palette and the type menu.
+struct NoteTile: View {
+    let kind: NoteSketch.Kind
+    let size: CGFloat
+    var highlighted = false
+
+    var body: some View {
+        Canvas { ctx, sz in
+            let sp = sz.height / 5.2
+            NoteGlyph.draw(ctx, kind: kind, x: sz.width / 2 - sp * 0.3, y: sz.height - sp * 0.9, up: true, sp: sp,
+                           colour: highlighted ? .accentColor : .primary)
+        }
+        .frame(width: size * 0.8, height: size)
+        .background(highlighted ? Color.accentColor.opacity(0.15) : .clear, in: .rect(cornerRadius: 10))
     }
 }
 
@@ -439,6 +689,7 @@ struct PencilPad: UIViewRepresentable {
     let onNote: ([[CGPoint]]) -> Void
     let onTap: (CGPoint) -> Void
     let onDrag: (CGPoint, Phase) -> Void
+    let onLongPress: (CGPoint) -> Void
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -453,9 +704,15 @@ struct PencilPad: UIViewRepresentable {
         tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
         let pan = UIPanGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.panned(_:)))
         pan.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        let hold = UILongPressGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.held(_:)))
+        hold.minimumPressDuration = 0.45
+        hold.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
+        hold.delegate = context.coordinator
+        pan.delegate = context.coordinator
         canvas.addGestureRecognizer(tap)
         canvas.addGestureRecognizer(pan)
-        context.coordinator.fingerGestures = [tap, pan]
+        canvas.addGestureRecognizer(hold)
+        context.coordinator.fingerGestures = [tap, pan, hold]
         update(canvas, context: context)
         return canvas
     }
@@ -477,7 +734,7 @@ struct PencilPad: UIViewRepresentable {
     }
 
     @MainActor
-    final class Coordinator: NSObject, PKCanvasViewDelegate {
+    final class Coordinator: NSObject, PKCanvasViewDelegate, UIGestureRecognizerDelegate {
         var parent: PencilPad
         var fingerGestures: [UIGestureRecognizer] = []
         var cleared = 0
@@ -499,6 +756,14 @@ struct PencilPad: UIViewRepresentable {
                 self.parent.onNote(strokes)
             }
         }
+
+        @objc func held(_ g: UILongPressGestureRecognizer) {
+            if g.state == .began { parent.onLongPress(g.location(in: g.view)) }
+        }
+
+        // Hold, then slide: the long press starts edit mode and the pan moves the note.
+        func gestureRecognizer(_ g: UIGestureRecognizer,
+                                           shouldRecognizeSimultaneouslyWith other: UIGestureRecognizer) -> Bool { true }
 
         @objc func tapped(_ g: UITapGestureRecognizer) {
             parent.onTap(g.location(in: g.view))

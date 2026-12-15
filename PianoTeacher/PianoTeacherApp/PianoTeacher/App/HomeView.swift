@@ -375,6 +375,7 @@ extension HomeView {
             ConcertStore.save(ConcertPlan(title: "Winter Concert", date: Date().addingTimeInterval(86_400 * 4), items: items))
         }
         if spec == "noteSketch" { NoteSketchView.sample = true }
+        if spec == "noteSketchEdit" { NoteSketchView.sample = true; NoteSketchView.sampleEdit = true }
         if spec == "coach" {
             // A kid who keeps forgetting F♯ in G major, and is fine otherwise.
             var log: [SkillAttempt] = []
@@ -413,7 +414,7 @@ extension HomeView {
         case "coach": .coach
         case "explore": .explore
         case "carols": .carols
-        case "noteSketch": .noteSketch
+        case "noteSketch", "noteSketchEdit": .noteSketch
         case "duet": .learn(Duets.prefix + "06-ode-to-joy")
         case "fixit" where parts.count > 1: .fixIt(parts.dropFirst().joined(separator: ":"))
         case "perform" where parts.count > 1: .perform(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)
