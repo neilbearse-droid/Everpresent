@@ -33,6 +33,8 @@ shell/scripts/run-service.sh --demo        # no config: fixtures + mock, http://
 
 `[llm] daily_call_limit` (default 100) caps Claude calls per 24 hours.
 
+For speed, use `transcriber.provider = "whisper_server"` (see `docs/speed.md`).
+
 Everything defaults to safe settings: `transcriber.provider = "fixture"` and `llm.provider = "mock"`. To go live, set `transcriber.provider = "whisper_cpp"` with the model path, then `llm.provider = "anthropic"` (see `docs/claude-api.md`). These are two separate, deliberate switches.
 
 ## Simulator

@@ -275,6 +275,16 @@ def run_benchmark(
     data = json.loads(manifest.read_text(encoding="utf-8"))
     base = manifest.parent
     transcriber = make_transcriber(settings)
+    if hasattr(transcriber, "start"):
+        transcriber.start()  # whisper-server: load the model before timing anything
+    try:
+        return _run(settings, data, base, out_dir, compare_hints, transcriber)
+    finally:
+        if hasattr(transcriber, "stop"):
+            transcriber.stop()
+
+
+def _run(settings, data, base, out_dir, compare_hints, transcriber) -> str:
     ws = settings.workspaces[settings.default_workspace]
     dojo = load_dojo(ws.id, ws.dojo_dir, ws.demo)
     modes = [True, False] if compare_hints else [settings.transcriber.use_hints]

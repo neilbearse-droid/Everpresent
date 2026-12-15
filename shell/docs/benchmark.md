@@ -30,4 +30,4 @@ Targets: at least 95% exact entities, and zero critical mistakes on the acceptan
 - Ten-second clip, local Wi-Fi: median Stop to Review under 5 s.
 - Ask to first readable result under 15 s.
 
-The service logs `event=transcribed ms=…` and `event=answered ms=…` per job. Watch-side timing needs the Ultra.
+The service logs `event=transcribed ms=…`, `event=llm_usage …` and `event=answered ms=…` per job. Watch-side timing needs the Ultra. The speed changes and how to check them are in `docs/speed.md`. With `provider = "whisper_server"`, the benchmark loads the model before timing anything.

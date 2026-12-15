@@ -48,6 +48,11 @@ def cmd_serve(args) -> None:
         )
     configure_logging()
     svc = build(s)
+    t = svc.jobs.transcriber
+    if hasattr(t, "start"):
+        print("Loading the Whisper model into whisper-server...")
+        if not t.start():
+            print("whisper-server isn't answering. Clips will use whisper-cli (slower).")
     svc.worker.start()
     print(f"Shell service: transcriber={svc.jobs.transcriber.name} llm={svc.jobs.llm.name}")
     print(f"Listening on {'https' if tls else 'http'}://{s.host}:{s.port} (hostname {s.hostname})")
@@ -65,6 +70,8 @@ def cmd_serve(args) -> None:
         )
     finally:
         svc.worker.stop()
+        if hasattr(t, "stop"):
+            t.stop()
 
 
 def cmd_pair(args) -> None:

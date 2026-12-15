@@ -36,8 +36,12 @@ class WorkspaceConfig:
 
 @dataclass
 class TranscriberConfig:
-    provider: str = "fixture"  # fixture | whisper_cpp
+    provider: str = "fixture"  # fixture | whisper_cpp | whisper_server
     whisper_cli: str = "whisper-cli"
+    # whisper_server: keeps the model loaded. The service starts whisper_server_bin
+    # itself when set; otherwise it expects a server already running at the URL.
+    whisper_server_url: str = "http://127.0.0.1:8178"
+    whisper_server_bin: str | None = None
     whisper_model: Path | None = None
     language: str = "en"
     threads: int = 4
@@ -58,6 +62,8 @@ class LLMConfig:
     # Most model calls in any rolling 24 hours. Caps the bill if a device
     # token ever leaks. 0 turns the cap off.
     daily_call_limit: int = 100
+    # How long Claude keeps each agent's files cached: "1h" or "5m".
+    cache_ttl: str = "1h"
 
 
 @dataclass
@@ -163,6 +169,8 @@ def load_settings(path: Path) -> Settings:
     s.transcriber.whisper_cli = t.get("whisper_cli", s.transcriber.whisper_cli)
     s.transcriber.whisper_model = _path(t.get("whisper_model"), base)
     s.transcriber.threads = int(t.get("threads", s.transcriber.threads))
+    s.transcriber.whisper_server_url = t.get("whisper_server_url", s.transcriber.whisper_server_url)
+    s.transcriber.whisper_server_bin = t.get("whisper_server_bin") or None
     s.transcriber.use_hints = bool(t.get("use_hints", True))
     if t.get("fixture_transcripts"):
         s.transcriber.fixture_transcripts = _path(t["fixture_transcripts"], base)  # type: ignore[assignment]
@@ -174,4 +182,7 @@ def load_settings(path: Path) -> Settings:
     s.llm.max_tokens = int(llm.get("max_tokens", s.llm.max_tokens))
     s.llm.fallbacks = bool(llm.get("fallbacks", s.llm.fallbacks))
     s.llm.daily_call_limit = int(llm.get("daily_call_limit", s.llm.daily_call_limit))
+    s.llm.cache_ttl = llm.get("cache_ttl", s.llm.cache_ttl)
+    if s.llm.cache_ttl not in {"1h", "5m"}:
+        raise ValueError('llm.cache_ttl must be "1h" or "5m"')
     return s

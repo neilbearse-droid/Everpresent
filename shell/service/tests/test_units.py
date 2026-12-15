@@ -177,6 +177,11 @@ def test_anthropic_adapter_request_shape_and_errors():
     assert [m["role"] for m in p["messages"]] == ["user", "assistant", "user"]
     assert p["fallbacks"] == "default" and "tools" not in p
     assert p["output_config"]["effort"] == "medium"
+    # Each agent's files are cached for an hour: watch questions are minutes apart.
+    assert p["system"][0]["cache_control"] == {"type": "ephemeral", "ttl": "1h"}
+    assert AnthropicLLM("m", client=client(ok), cache_ttl="5m").params(req)["system"][0][
+        "cache_control"
+    ] == {"type": "ephemeral"}
 
     refused = SimpleNamespace(stop_reason="refusal", content=[])
     with pytest.raises(ProviderError) as e:

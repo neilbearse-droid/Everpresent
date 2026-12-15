@@ -12,7 +12,12 @@ from .config import Settings
 from .db import Database
 from .jobs import JobService, Worker
 from .llm import LLM, AnthropicLLM, MockLLM
-from .transcribe import FixtureTranscriber, Transcriber, WhisperCppTranscriber
+from .transcribe import (
+    FixtureTranscriber,
+    Transcriber,
+    WhisperCppTranscriber,
+    WhisperServerTranscriber,
+)
 
 
 @dataclass
@@ -32,6 +37,24 @@ def make_transcriber(settings: Settings) -> Transcriber:
         return WhisperCppTranscriber(
             t.whisper_cli, t.whisper_model, t.language, t.threads, t.timeout_seconds
         )
+    if t.provider == "whisper_server":
+        # whisper-cli stays as the fallback when the server is down.
+        fallback = (
+            WhisperCppTranscriber(
+                t.whisper_cli, t.whisper_model, t.language, t.threads, t.timeout_seconds
+            )
+            if t.whisper_model is not None
+            else None
+        )
+        return WhisperServerTranscriber(
+            t.whisper_server_url,
+            t.language,
+            t.timeout_seconds,
+            fallback=fallback,
+            server_bin=t.whisper_server_bin,
+            model=t.whisper_model,
+            threads=t.threads,
+        )
     if t.provider == "fixture":
         return FixtureTranscriber(t.fixture_transcripts)
     raise ValueError(f"unknown transcriber {t.provider}")
@@ -40,7 +63,9 @@ def make_transcriber(settings: Settings) -> Transcriber:
 def make_llm(settings: Settings) -> LLM:
     c = settings.llm
     if c.provider == "anthropic":
-        return AnthropicLLM(c.model, c.effort, c.max_tokens, c.timeout_seconds, c.fallbacks)
+        return AnthropicLLM(
+            c.model, c.effort, c.max_tokens, c.timeout_seconds, c.fallbacks, cache_ttl=c.cache_ttl
+        )
     if c.provider == "mock":
         return MockLLM()
     raise ValueError(f"unknown llm provider {c.provider}")

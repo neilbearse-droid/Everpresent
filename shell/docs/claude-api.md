@@ -19,7 +19,7 @@ API access and billing are set up separately from claude.ai. If Claude Code ever
 ## What one request contains
 
 - **Model:** `claude-opus-5-5` (configurable), adaptive thinking (the model default), and `output_config.effort = "medium"`.
-- **System:** the house rules, then the Dojo files in load order (`SPLINTER.md`, `OPERATIONS.md`, `SPLINTER-LIBRARY.md` when the topic is coaching or workload, then the assigned agent's file). The system block is cached with `cache_control`.
+- **System:** the house rules, then the Dojo files in load order (`SPLINTER.md`, `OPERATIONS.md`, `SPLINTER-LIBRARY.md` when the topic is coaching or workload, then the assigned agent's file). The system block is cached with `cache_control` and a 1-hour TTL (`[llm] cache_ttl`), because watch questions usually come more than 5 minutes apart. Token counts, including cache reads and writes, are logged per job (`event=llm_usage`). See `docs/speed.md`.
 - **Messages:** up to the last four exchanges of this thread, then the confirmed text.
 - **Output:** `output_config.format` with a JSON schema (`summary`, `details`, `data_gaps`, `snapshot_date`, `action_status`). The reply is validated again with pydantic. The summary is capped at 50 words, with the overflow moved to details. Em dashes are removed. "No account data connected" is always listed while no data is connected.
 - **No tools.** The service asserts that `tools` is absent from every request. Each call is recorded in `call_manifest` (agent, files, profile revision, history size, `tools_enabled = 0`), with no text stored.

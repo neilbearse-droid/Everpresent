@@ -360,3 +360,17 @@ final class ServiceAddressTests: XCTestCase {
         }
     }
 }
+
+final class PollScheduleTests: XCTestCase {
+    func testEverySecondWhileAnswersUsuallyLandThenSlower() {
+        let s = PollSchedule()
+        XCTAssertEqual(s.interval(after: 0), 1)
+        XCTAssertEqual(s.interval(after: 29), 1)
+        XCTAssertEqual(s.interval(after: 30), 2)
+        XCTAssertEqual(s.interval(after: 90), 5)
+        // Within the 120-second budget: 30 checks, then 30, then 6.
+        var waited: TimeInterval = 0, checks = 0
+        while waited < 120 { waited += s.interval(after: waited); checks += 1 }
+        XCTAssertEqual(checks, 66)
+    }
+}

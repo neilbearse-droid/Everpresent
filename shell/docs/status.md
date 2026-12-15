@@ -12,7 +12,7 @@ Last updated 14 December 2026. These were built and tested in a Linux container 
 
 | Area | Check | Result |
 | --- | --- | --- |
-| Service | 70 automated tests (pytest) | **Passed** |
+| Service | 76 automated tests (pytest) | **Passed** |
 | Service | Lint and format (ruff) | **Passed** |
 | Service | OpenAPI contract matches the code | **Passed** (test) |
 | Service | Live HTTP: pair, PUT audio, review, ask, ready, 401 without token | **Passed** (uvicorn and curl, fixture transcriber, mock) |
@@ -27,8 +27,11 @@ Last updated 14 December 2026. These were built and tested in a Linux container 
 | Service | Thread isolation, follow-up history, four-exchange cap, Unicode, $125,000 | **Passed** |
 | Service | whisper.cpp adapter (fake `whisper-cli`: real WAV, prompt hints, curly quotes kept) | **Passed**. Real model **untested** |
 | Service | Anthropic adapter request shape and error mapping (fake client) | **Passed**. Real API call **untested** |
+| Speed | whisper-server adapter: loaded model, hints as prompt, curly quotes kept, CLI fallback when down, start, warm-up and stop (fake server) | **Passed**. Real whisper-server **untested** |
+| Speed | Claude system prompt cached for 1 hour; token and cache counts logged | **Passed** (fake client). Real cache hits **untested** |
+| Speed | Watch checks every second for 30 s, then every 2 s, then 5 s | **Passed** |
 | Benchmark | Harness end to end on fixtures (WER, entities, critical tokens, timings) | **Passed**. Real recordings **untested** |
-| ShellCore | 29 Swift tests on Linux (Swift 6.1.2) against captured service responses | **Passed** |
+| ShellCore | 30 Swift tests on Linux (Swift 6.1.2) against captured service responses | **Passed** |
 | ShellCore | Pairing address: bare `…ts.net` host gets `https://`; `http://` and paths refused | **Passed** |
 | ShellCore | Offline clip survives relaunch; Retry sends once; lost ack doesn't duplicate | **Passed** |
 | ShellCore | Offline Ask resends with the same Idempotency-Key after relaunch | **Passed** |
@@ -52,9 +55,9 @@ Failed: none. No check was skipped silently. Everything marked untested needs ha
 ```
 shell/scripts/test.sh
   ruff check:   All checks passed!
-  ruff format:  32 files already formatted
-  pytest:       70 passed in 6.7s
-  swift test:   Executed 29 tests, with 0 failures
+  ruff format:  33 files already formatted
+  pytest:       76 passed in 6.7s
+  swift test:   Executed 30 tests, with 0 failures
 xcodegen generate (2.44.1): Created project at shell/watch/Shell.xcodeproj
 Live smoke (fixture + mock): upload→review 0.29 s; transcribed ms=151; answered ms=3
 ```

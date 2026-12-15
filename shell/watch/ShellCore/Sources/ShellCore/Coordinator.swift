@@ -126,19 +126,19 @@ public final class JobCoordinator: @unchecked Sendable {
         }
     }
 
-    /// Polls with backoff while the app is active, until the job settles or
-    /// the time budget runs out. Never an open-ended spinner.
+    /// Polls while the app is active, quickly at first (see PollSchedule),
+    /// until the job settles or the time budget runs out. Never an
+    /// open-ended spinner.
     public func poll(
-        _ id: UUID, backoff: Backoff = Backoff(), budget: TimeInterval = 120,
+        _ id: UUID, schedule: PollSchedule = PollSchedule(), budget: TimeInterval = 120,
         sleep: @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
     ) async throws -> LocalJob? {
-        var b = backoff
         var waited: TimeInterval = 0
         while waited < budget {
             guard let j = try await refresh(id) else { return nil }
             if j.isSettled { return j }
             if j.phase == .unsent || j.notice == APIError.unreachable.userMessage { return j }
-            let d = b.next()
+            let d = schedule.interval(after: waited)
             try await sleep(d)
             waited += d
         }

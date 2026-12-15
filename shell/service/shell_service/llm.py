@@ -8,11 +8,14 @@ sees it. A malformed reply is an error, never rendered.
 from __future__ import annotations
 
 import json
+import logging
 import re
 from dataclasses import dataclass, field
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field, ValidationError
+
+log = logging.getLogger("shell")
 
 SUMMARY_WORD_LIMIT = 50
 
@@ -134,7 +137,8 @@ You are answering on Neil's Apple Watch. He reads silently, on a small screen.
 Output: JSON only, matching the schema you were given.
 - summary: one sentence that leads with your recommendation. 50 words or fewer.
 - details: the supporting steps or reasoning, plain text, short paragraphs or
-  numbered lines. Keep it readable on a watch.
+  numbered lines. 150 words or fewer, so it reads well on a watch and arrives
+  fast. Go longer only when Neil asks for more detail or for a draft.
 - data_gaps: every piece of data you would need but do not have.
 - snapshot_date: the date of any data snapshot you referenced, else null.
 - action_status: "advice_only", or "draft" if you produced a draft for Neil.
@@ -232,11 +236,16 @@ class AnthropicLLM:
         timeout: float = 90.0,
         fallbacks: bool = True,
         client: object | None = None,
+        cache_ttl: str = "1h",
     ):
         self.model = model
         self.effort = effort
         self.max_tokens = max_tokens
         self.fallbacks = fallbacks
+        # Watch questions usually arrive more than 5 minutes apart, so the
+        # default cache would mostly have expired. "1h" keeps each agent's
+        # files cached between questions; "5m" is the API default.
+        self.cache_ttl = cache_ttl
         if client is None:
             import anthropic
 
@@ -255,7 +264,7 @@ class AnthropicLLM:
             "model": self.model,
             "max_tokens": self.max_tokens,
             "system": [
-                {"type": "text", "text": req.system, "cache_control": {"type": "ephemeral"}}
+                {"type": "text", "text": req.system, "cache_control": self._cache_control()}
             ],
             "messages": messages,
             "output_config": {
@@ -268,6 +277,11 @@ class AnthropicLLM:
             params["betas"] = ["server-side-fallback-2026-07-01"]
             params["fallbacks"] = "default"
         return params
+
+    def _cache_control(self) -> dict:
+        if self.cache_ttl == "5m":
+            return {"type": "ephemeral"}
+        return {"type": "ephemeral", "ttl": self.cache_ttl}
 
     def complete(self, req: LLMRequest) -> str:
         import anthropic
@@ -288,6 +302,7 @@ class AnthropicLLM:
             if exc.status_code >= 500:
                 raise ProviderError("unconfirmed") from exc
             raise ProviderError("provider_rejected") from exc
+        _log_usage(req.job_id, getattr(resp, "usage", None))
         if resp.stop_reason == "refusal":
             raise ProviderError("provider_refused")
         if resp.stop_reason == "max_tokens":
@@ -296,3 +311,22 @@ class AnthropicLLM:
         if not text:
             raise ProviderError("provider_malformed")
         return text
+
+
+def _log_usage(job_id: str, usage: object | None) -> None:
+    """Token counts only: shows whether the agent's files came from the cache."""
+    if usage is None:
+        return
+
+    def n(name: str) -> int:
+        value = getattr(usage, name, 0)
+        return value if isinstance(value, int) else 0
+
+    log.info(
+        "job=%s event=llm_usage input=%d cache_read=%d cache_write=%d output=%d",
+        job_id,
+        n("input_tokens"),
+        n("cache_read_input_tokens"),
+        n("cache_creation_input_tokens"),
+        n("output_tokens"),
+    )

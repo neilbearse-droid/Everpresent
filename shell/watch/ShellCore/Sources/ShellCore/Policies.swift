@@ -22,6 +22,25 @@ public struct Backoff: Sendable {
     public mutating func reset() { current = nil }
 }
 
+/// How often the watch asks the Mac whether an answer is ready. Every second
+/// for the first 30 seconds, when most answers land, so the answer shows up
+/// at most about a second after it's ready. Then it slows down to save battery.
+public struct PollSchedule: Sendable {
+    public var fastFor: TimeInterval = 30
+    public var mediumFor: TimeInterval = 90
+
+    public init(fastFor: TimeInterval = 30, mediumFor: TimeInterval = 90) {
+        self.fastFor = fastFor
+        self.mediumFor = mediumFor
+    }
+
+    public func interval(after elapsed: TimeInterval) -> TimeInterval {
+        if elapsed < fastFor { return 1 }
+        if elapsed < mediumFor { return 2 }
+        return 5
+    }
+}
+
 /// Tap to start, tap to stop. Warn at 80 seconds, stop at 90.
 public struct RecordingPolicy: Sendable {
     public enum Signal: Equatable, Sendable { case ok, warn, stop }

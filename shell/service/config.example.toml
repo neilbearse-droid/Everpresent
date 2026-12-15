@@ -35,8 +35,11 @@ demo = true
 # demo = false
 
 [transcriber]
-provider = "fixture"             # fixture | whisper_cpp
-# provider = "whisper_cpp"
+provider = "fixture"             # fixture | whisper_server (fast) | whisper_cpp
+# Fast: whisper-server keeps the model loaded, so clips skip the model load.
+# The service starts it on 127.0.0.1:8178 and falls back to whisper-cli if it's down.
+# provider = "whisper_server"
+# whisper_server_bin = "/opt/homebrew/bin/whisper-server"
 # whisper_cli = "/opt/homebrew/bin/whisper-cli"
 # whisper_model = "/Users/YOU/models/ggml-large-v3-turbo.bin"
 threads = 6
@@ -49,3 +52,4 @@ effort = "medium"
 max_tokens = 4000
 fallbacks = true                 # server-side refusal fallback
 daily_call_limit = 100           # most Claude calls in any 24 hours; 0 = no cap
+cache_ttl = "1h"                 # keep each agent's files cached between questions ("1h" or "5m")
