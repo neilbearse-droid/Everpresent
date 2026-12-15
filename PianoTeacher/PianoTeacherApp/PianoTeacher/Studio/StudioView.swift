@@ -65,6 +65,8 @@ struct StudioView: View {
     @Query private var results: [LessonResult]
     @Query(sort: \SongChart.createdAt, order: .reverse) private var charts: [SongChart]
     @State private var examStart: Date?
+    @State private var coachFocus: SkillState?
+    @State private var coachDrill = ""
     @State private var examResult: MockExam.Result?
     @State private var showLevel = false
 
@@ -86,6 +88,9 @@ struct StudioView: View {
                     if let recital = RecitalStore.load(player.currentID), Recital.daysLeft(recital, now: Date()) >= 0 {
                         recitalBanner(recital, records: snap.records)
                     }
+                    if let coachFocus {
+                        CoachFocusCard(state: coachFocus, lessonID: coachDrill, path: $path)
+                    }
                     todayCard(snap)
                     homeworkCard(snap)
                     exploreRow
@@ -98,6 +103,9 @@ struct StudioView: View {
         .screenBackground(player.tint)
         .navigationTitle("\(player.buddy.name)'s Studio")
         .onAppear {
+            let drill = SkillStore.todaysDrill(player.currentID)
+            coachFocus = drill?.state
+            coachDrill = drill?.lessonID ?? ""
             examStart = Self.loadExamStart(player.currentID, snap.level)
             checkExam(snap)
         }
@@ -274,6 +282,7 @@ struct StudioView: View {
             Button("All lessons (path)", systemImage: "map.fill") { path.append(.path) }.glassButton()
             Button("Song Book", systemImage: "book.fill") { path.append(.songBook) }.glassButton()
             Button("Arcade", systemImage: "gamecontroller.fill") { path.append(.arcade) }.glassButton()
+            Button("Pattern Coach", systemImage: "chart.bar.xaxis") { path.append(.coach) }.glassButton()
             Button("Bug Hunt", systemImage: "ladybug.fill") { path.append(.bugs) }.glassButton()
             Button("Then & Now", systemImage: "waveform.circle.fill") { path.append(.thenAndNow) }.glassButton()
             Button("Melody Maker", systemImage: "music.quarternote.3") { path.append(.melodyMaker) }.glassButton()

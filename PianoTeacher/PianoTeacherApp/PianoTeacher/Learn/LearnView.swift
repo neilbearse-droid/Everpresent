@@ -22,6 +22,8 @@ struct LearnView: View {
     @State private var showFinish = false
     /// Where notes went wrong (for Fix-it missions).
     @State private var slips: [FixIt.Spot] = []
+    /// What was heard instead at each step that needed another try (Pattern Coach).
+    @State private var heardAt: [Int: Set<Int>] = [:]
     private let layout: ScoreLayout
     private let nextLessonID: String?
 
@@ -187,6 +189,7 @@ struct LearnView: View {
         case .tryAgain(let heard):
             heardWrong = heard
             if let step = session.currentStep, let spot = FixIt.locate(lesson, beat: step.beat) { slips.append(spot) }
+            heardAt[session.current, default: []].formUnion(heard)
             ear.expect(session.expected)       // fresh start for this step
         case .ignored:
             break
@@ -199,6 +202,7 @@ struct LearnView: View {
         heardWrong = []
         session.restart()
         slips = []
+        heardAt = [:]
         ear.expect(session.expected)
     }
 
@@ -210,6 +214,7 @@ struct LearnView: View {
                                   profileID: player.currentID)
         result.slips = FixIt.encode(slips)
         if let partner = duetPartner { DuetResults.save(result, partner: partner, me: player.name, in: modelContext) }
+        else { SkillStore.append(SkillCoach.attempts(lesson, slips: heardAt, date: end), for: player.currentID) }
         modelContext.insert(result)
         try? modelContext.save()
     }

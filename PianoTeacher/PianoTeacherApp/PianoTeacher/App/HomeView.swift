@@ -33,6 +33,8 @@ enum Route: Hashable {
     /// Loud & Soft, the theory workbook, the report for the real teacher,
     /// and Family Concert Night.
     case dynamics, theory, teacherReport, concert
+    /// Pattern Coach: mistake patterns and drills made for them.
+    case coach
 }
 
 struct HomeView: View {
@@ -169,6 +171,7 @@ struct HomeView: View {
                 case .theory: TheoryView(path: $path)
                 case .teacherReport: TeacherReportView(path: $path)
                 case .concert: ConcertView(path: $path)
+                case .coach: PatternCoachView(path: $path)
                 case .partners: PartnersView(path: $path)
                 case .fixIt(let id):
                     if let mission = FixIt.missionLesson(id) {
@@ -360,6 +363,21 @@ extension HomeView {
                                            ("alex", "Alex", ["29-minuet-in-g"])])
             ConcertStore.save(ConcertPlan(title: "Winter Concert", date: Date().addingTimeInterval(86_400 * 4), items: items))
         }
+        if spec == "coach" {
+            // A kid who keeps forgetting F♯ in G major, and is fine otherwise.
+            var log: [SkillAttempt] = []
+            for day in 0..<6 {
+                let d = Date().addingTimeInterval(-86_400 * Double(day))
+                for n in [60, 62, 64, 65, 67] {
+                    log.append(SkillAttempt(date: d, lessonID: "smoke", expected: [n], hands: ["right"], previous: [n - 2]))
+                }
+                log.append(SkillAttempt(date: d, lessonID: "smoke", expected: [66], heard: day % 3 == 0 ? [] : [65],
+                                        hands: ["right"], keySignature: 1, previous: [67]))
+                log.append(SkillAttempt(date: d, lessonID: "smoke", expected: [48, 52, 55], heard: day == 1 ? [48, 52] : [],
+                                        hands: ["left"], previous: [43]))
+            }
+            SkillStore.append(log, for: player.currentID)
+        }
         if spec == "duet" { player.partner = DuetPartner(profileID: nil, name: "Alex", tint: .orange) }
         let parts = spec.split(separator: ":").map(String.init)
         let route: Route? = switch parts.first {
@@ -380,6 +398,7 @@ extension HomeView {
         case "theory": .theory
         case "teacherReport": .teacherReport
         case "concert": .concert
+        case "coach": .coach
         case "duet": .learn(Duets.prefix + "06-ode-to-joy")
         case "fixit" where parts.count > 1: .fixIt(parts.dropFirst().joined(separator: ":"))
         case "perform" where parts.count > 1: .perform(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)

@@ -18,15 +18,21 @@ struct TeacherReportView: View {
 
     private var profile: Profile? { profiles.first { $0.profileID == who } ?? profiles.first }
 
+    @State private var skills: [SkillAttempt] = []
+
     private var report: TeacherReport {
         let id = profile?.profileID
         return TeacherReport.build(name: profile?.name ?? "Me",
                                    records: results.filter { $0.profileID == id }.map(\.record),
                                    practice: logs.filter { $0.profileID == id }.map { (date: $0.date, seconds: $0.seconds) },
-                                   now: Date())
+                                   skills: skills, now: Date())
     }
 
     var body: some View {
+        content.task(id: profile?.profileID) { skills = SkillStore.load(profile?.profileID) }
+    }
+
+    private var content: some View {
         HStack(alignment: .top, spacing: 24) {
             VStack(alignment: .leading, spacing: 16) {
                 Text("Report for the teacher").font(.display(32))
@@ -135,6 +141,8 @@ struct ReportPage: View {
                     "\(p.title): played \(p.times)×, best \(String(repeating: "★", count: p.bestStars))\(p.speed.map { ", steady at \($0)% speed" } ?? "")"
                 })
             }
+            if !report.patterns.isEmpty { section("Patterns I've noticed", report.patterns) }
+            if !report.strengths.isEmpty { section("Going well", report.strengths) }
             if !report.troubleSpots.isEmpty { section("Tricky spots to look at", report.troubleSpots) }
             if !report.fixedSpots.isEmpty { section("Tricky spots fixed this week", report.fixedSpots) }
             if !report.mockRecitals.isEmpty { section("Mock recitals", report.mockRecitals) }

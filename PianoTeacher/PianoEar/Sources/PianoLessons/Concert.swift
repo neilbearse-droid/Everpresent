@@ -109,12 +109,15 @@ public struct TeacherReport: Sendable, Equatable {
     public var theory: [String]
     public var dynamics: [String]
     public var newSkills: [String]
+    /// Mistake patterns the Pattern Coach has noticed, and clear strengths.
+    public var patterns: [String] = []
+    public var strengths: [String] = []
 
     public var totalMinutes: Int { minutes.reduce(0, +) }
     public var daysPractised: Int { minutes.filter { $0 > 0 }.count }
 
     public static func build(name: String, records: [PlayRecord], practice: [(date: Date, seconds: Double)],
-                             now: Date, calendar: Calendar = .current) -> TeacherReport {
+                             skills: [SkillAttempt] = [], now: Date, calendar: Calendar = .current) -> TeacherReport {
         let today = calendar.startOfDay(for: now)
         let from = calendar.date(byAdding: .day, value: -6, to: today)!
         let week = records.filter { $0.date >= from && $0.date <= now }
@@ -153,13 +156,18 @@ public struct TeacherReport: Sendable, Equatable {
             guard r.stars > 0, let l = LessonLibrary.lesson(r.lessonID), l.kind == .learn else { return nil }
             return l.title
         }
-        return TeacherReport(
+        var report = TeacherReport(
             name: name, from: from, to: now, level: Studio.currentLevel(records), minutes: minutes,
             pieces: pieces.values.sorted { ($0.times, $0.title) > ($1.times, $1.title) },
             troubleSpots: board.open.prefix(5).map { "\($0.title) (missed \($0.slips)×)" },
             fixedSpots: board.squashed.filter { ($0.squashedAt ?? .distantPast) >= from }.prefix(5).map(\.title),
             mockRecitals: recitals, theory: Array(theory.prefix(6)), dynamics: dynamics,
             newSkills: Array(NSOrderedSet(array: learned).array as? [String] ?? []))
+        report.patterns = SkillCoach.focus(skills, now: now, limit: 3).map {
+            "\($0.skill.title): \($0.recentSlips) slips in the last 3 weeks"
+        }
+        report.strengths = SkillCoach.strengths(skills, now: now).prefix(3).map(\.skill.title)
+        return report
     }
 
     /// The report as plain text (for email or Messages).
@@ -176,6 +184,8 @@ public struct TeacherReport: Sendable, Equatable {
                 lines.append("• \(p.title): played \(p.times)×, best \(p.bestStars)★\(p.speed.map { ", steady at \($0)% speed" } ?? "")")
             }
         }
+        if !patterns.isEmpty { lines += ["", "Patterns I've noticed:"] + patterns.map { "• \($0)" } }
+        if !strengths.isEmpty { lines.append("Going well: \(strengths.joined(separator: ", "))") }
         if !troubleSpots.isEmpty { lines += ["", "Tricky spots to look at:"] + troubleSpots.map { "• \($0)" } }
         if !fixedSpots.isEmpty { lines += ["", "Tricky spots fixed this week:"] + fixedSpots.map { "• \($0)" } }
         if !mockRecitals.isEmpty { lines += ["", "Mock recitals:"] + mockRecitals.map { "• \($0)" } }

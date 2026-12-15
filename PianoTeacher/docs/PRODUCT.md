@@ -185,3 +185,13 @@ email. Nothing is uploaded.
 Pick a date and each kid's pieces (the app suggests the most polished ones),
 and it makes a running order and a printable programme. On the night, tap
 "Walk on" and the performer plays to a full house of Pip, Roo and Clyde.
+
+## Pattern Coach
+
+**What:** the app learns *how* each kid slips, not just where, and builds practice for it.
+
+- **Sorting slips into patterns.** Every note played is saved with what was expected and what was heard. A slip is blamed on a skill: key signature forgotten (F for F♯ in G major), other sharps and flats, hand position (the note next door), wrong octave (reading, ledger lines, bass clef), skips and leaps, chords (a dropped note), left hand, hands together, and in Play mode, rushing or dragging and evened-out dotted rhythms.
+- **A model per kid.** Each skill has a mastery score (Bayesian knowledge tracing, the model tutoring systems use). Clean plays raise it, slips lower it, and old evidence fades about 2% a day. It stays on the iPad (`SkillStore`, one JSON file per player).
+- **Drills made for the weak spot.** A skill becomes a *focus* after at least 2 slips in 3 weeks and under 60% mastery. Each focus gets a fresh drill every day (`coach-<skill>-<key>-<day>`): a G-major tune full of F♯s, a skips-only melody, bass-clef reading, chord changes, a dotted-rhythm piece in Play mode, and so on. Playing the drill feeds the same model, so focus eases off as the skill improves.
+- **Where it shows:** the Pattern Coach screen (skill meters, focus cards with the buddy's explanation, "Practise it"), a "Coach's focus" card in the Studio, and "Patterns I've noticed" / "Going well" in the report for the real teacher.
+- **Why not a neural network:** two kids produce a few thousand notes. A per-skill model is the right size for that, and it can be tested: a simulated kid who forgets F♯ gets key signatures as their focus.

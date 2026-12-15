@@ -55,6 +55,10 @@ struct TeacherView: View {
     @State private var trouble = TroubleSpots()
     /// Where notes went wrong in this lesson (for Fix-it missions).
     @State private var slips: [FixIt.Spot] = []
+    /// Pattern Coach: what was heard instead at each step of the current
+    /// phrase, and every finished phrase's attempts, saved with the lesson.
+    @State private var heardAt: [Int: Set<Int>] = [:]
+    @State private var skillAttempts: [SkillAttempt] = []
     // Game stats for quests and badges.
     @State private var earFirstTry = 0
     @State private var greatRhythms = 0
@@ -676,6 +680,7 @@ struct TeacherView: View {
         improvNotes = []
         repeatsDone = 0
         trouble = TroubleSpots()
+        heardAt = [:]
         wait = c.usesWaitMode || c.kind == .rhythmEcho ? WaitModeSession(lesson: c.phrase) : nil
         ear.expect([])
         switch c.kind {
@@ -809,6 +814,10 @@ struct TeacherView: View {
         case .finished:
             heardWrong = []
             spark(session.steps.last?.notes ?? [])
+            if c.kind != .whichNote && c.kind != .improvise {
+                skillAttempts += SkillCoach.attempts(c.phrase, slips: heardAt)
+            }
+            heardAt = [:]
             if c.kind == .spotPractice, repeatsDone + 1 < c.repeats {
                 // Again from the top of the tricky bit.
                 repeatsDone += 1
@@ -829,6 +838,7 @@ struct TeacherView: View {
         case .tryAgain(let heard):
             heardWrong = heard
             trouble.miss(at: stepBefore)
+            heardAt[stepBefore, default: []].formUnion(heard)
             if c.usesWaitMode, let w = wait, w.steps.indices.contains(stepBefore),
                let spot = FixIt.locate(c.phrase, beat: w.steps[stepBefore].beat) { slips.append(spot) }
             mistakesHere += 1
@@ -1098,6 +1108,8 @@ struct TeacherView: View {
         result.duets = duets
         result.spotDrills = spotDrills
         result.slips = FixIt.encode(slips)
+        SkillStore.append(skillAttempts, for: player.currentID)
+        skillAttempts = []
         modelContext.insert(result)
         try? modelContext.save()
     }

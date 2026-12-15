@@ -297,6 +297,7 @@ struct PlayView: View {
         // Missed notes, for Fix-it missions.
         let missed = session.steps.indices.filter { session.judgements[$0] == .missed }
         result.slips = FixIt.encode(missed.compactMap { FixIt.locate(lesson, beat: session.steps[$0].beat) })
+        if !lesson.id.hasPrefix(Duets.prefix) { SkillStore.append(SkillCoach.attempts(session), for: player.currentID) }
         if lesson.id.hasPrefix(Duets.prefix), let partner = player.partner {
             DuetResults.save(result, partner: partner, me: player.name, in: modelContext)
         }
