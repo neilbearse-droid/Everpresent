@@ -26,6 +26,10 @@ final class EarSession {
     private(set) var verdictSerial = 0
     /// The last few notes heard (free play / EarLab).
     private(set) var recentNotes: [NoteEvent] = []
+    /// How loud the last correctly played note or chord got, and a counter
+    /// that goes up with each new reading (watch it with onChange).
+    private(set) var lastLoudness: PeakMeter.Reading?
+    private(set) var loudnessSerial = 0
     private(set) var calibration: Calibration?
 
     /// Audio session mode (see `MicrophoneInput.useMeasurementMode`).
@@ -268,6 +272,10 @@ final class EarSession {
         }
         if !update.notes.isEmpty {
             recentNotes = Array((recentNotes + update.notes).suffix(24))
+        }
+        for reading in update.loudness {
+            lastLoudness = reading
+            loudnessSerial += 1
         }
     }
 

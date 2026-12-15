@@ -268,6 +268,25 @@ struct ScoreView: View {
             context.draw(Text("\(finger.number)").font(.system(size: s * 1.25, weight: .bold, design: .rounded)).foregroundStyle(colour),
                          at: CGPoint(x: finger.x * s, y: g.y(finger.step, finger.staff)))
         }
+
+        // Dynamics (p, mf, ff…) between the staves, in the music font where
+        // it has the letters; "cresc." and "dim." in italics.
+        let middleY = (g.trebleBottomY + g.bassBottomY - 4 * s) / 2 + s * 0.6
+        for mark in layout.dynamics {
+            let letters: [MusicFont.Glyph]? = mark.text.allSatisfy({ "pmf".contains($0) })
+                ? mark.text.map { $0 == "p" ? .dynamicPiano : $0 == "m" ? .dynamicMezzo : .dynamicForte } : nil
+            if let letters, letters.allSatisfy({ MusicFont.path($0, staffSpace: s) != nil }) {
+                var x = mark.x * s - s * 0.3
+                for l in letters {
+                    let glyph = MusicFont.path(l, staffSpace: s)!
+                    context.fill(glyph.path.offsetBy(dx: x, dy: middleY), with: .foreground)
+                    x += glyph.width * 0.92
+                }
+            } else {
+                context.draw(Text(mark.text).font(.system(size: s * 1.5, weight: .bold, design: .serif).italic()),
+                             at: CGPoint(x: mark.x * s + s * 0.6, y: middleY - s * 0.5), anchor: .leading)
+            }
+        }
     }
 
     /// Converts layout units to points.

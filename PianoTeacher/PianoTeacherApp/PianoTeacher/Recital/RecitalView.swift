@@ -76,6 +76,7 @@ struct RecitalView: View {
                         pieceCard(plan, piece: piece, progress: progress)
                         HStack(spacing: 14) {
                             Button("Change piece or date", systemImage: "calendar") { editing = true }.glassButton()
+                            Button("Family Concert", systemImage: "music.mic") { path.append(.concert) }.glassButton()
                             Button("Cancel recital", systemImage: "xmark", role: .destructive) {
                                 RecitalStore.save(nil, for: player.currentID)
                                 withAnimation { self.plan = nil }

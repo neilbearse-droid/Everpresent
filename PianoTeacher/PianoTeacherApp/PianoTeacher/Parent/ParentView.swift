@@ -33,6 +33,19 @@ struct ParentView: View {
                               edit: { editing = .edit(p) })
                 }
 
+                HStack(spacing: 14) {
+                    NavigationLink(value: Route.teacherReport) {
+                        Label("Report for the teacher", systemImage: "doc.text.fill").font(.title3.bold())
+                            .frame(maxWidth: .infinity)
+                    }
+                    .glassButton(prominent: true, tint: .indigo)
+                    NavigationLink(value: Route.concert) {
+                        Label("Family Concert Night", systemImage: "music.mic").font(.title3.bold())
+                            .frame(maxWidth: .infinity)
+                    }
+                    .glassButton(prominent: true, tint: .purple)
+                }
+
                 VStack(alignment: .leading, spacing: 14) {
                     Text("Settings").font(.display(28, weight: .bold))
                     VStack(alignment: .leading, spacing: 14) {

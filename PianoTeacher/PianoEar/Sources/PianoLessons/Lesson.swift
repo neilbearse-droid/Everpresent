@@ -20,14 +20,18 @@ public struct LessonEvent: Codable, Sendable, Equatable {
     /// Finger numbers (1 = thumb ... 5 = little finger), same order as
     /// `notes`. Optional; shown above or below the notes.
     public var fingers: [Int]?
+    /// A dynamic marking that starts here: "pp", "p", "mp", "mf", "f",
+    /// "ff", or "cresc." / "dim.". Optional; drawn under the staff.
+    public var dynamic: String?
 
     public var isRest: Bool { notes.isEmpty }
 
-    public init(beat: Double, duration: Double, notes: [Int], hand: Hand, fingers: [Int]? = nil) {
+    public init(beat: Double, duration: Double, notes: [Int], hand: Hand, fingers: [Int]? = nil, dynamic: String? = nil) {
         self.beat = beat; self.duration = duration; self.notes = notes; self.hand = hand; self.fingers = fingers
+        self.dynamic = dynamic
     }
 
-    private enum CodingKeys: String, CodingKey { case beat, duration, notes, hand, fingers }
+    private enum CodingKeys: String, CodingKey { case beat, duration, notes, hand, fingers, dynamic }
 
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self)
@@ -36,6 +40,7 @@ public struct LessonEvent: Codable, Sendable, Equatable {
         notes = try c.decodeIfPresent([Int].self, forKey: .notes) ?? []
         hand = try c.decodeIfPresent(Hand.self, forKey: .hand) ?? .right
         fingers = try c.decodeIfPresent([Int].self, forKey: .fingers)
+        dynamic = try c.decodeIfPresent(String.self, forKey: .dynamic)
     }
 }
 

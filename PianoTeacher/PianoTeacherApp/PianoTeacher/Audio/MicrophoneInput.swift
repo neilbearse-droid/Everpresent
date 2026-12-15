@@ -22,6 +22,8 @@ struct EarUpdate: Sendable {
     var frame: StrikeFrame?
     var verdicts: [Verdict]
     var notes: [NoteEvent]
+    /// How loud each correctly played note or chord got (dB above floor).
+    var loudness: [PeakMeter.Reading] = []
 }
 
 /// Everything that runs on the analysis queue: the spectral analyser, the
@@ -39,6 +41,7 @@ final class ListeningPipeline: @unchecked Sendable {
     private var tuning = Tuning.standard
     private var inputLatency: TimeInterval = 0
     private var originSet = false
+    private var meter = PeakMeter()
     private var scratch = [Float](repeating: 0, count: 4096)
     private var timer: DispatchSourceTimer?
     private var onUpdate: (@Sendable (EarUpdate) -> Void)?
@@ -134,6 +137,7 @@ final class ListeningPipeline: @unchecked Sendable {
         }
         var verdicts: [Verdict] = []
         var notes: [NoteEvent] = []
+        var loudness: [PeakMeter.Reading] = []
         var latest: StrikeFrame?
         while true {
             let n = scratch.withUnsafeMutableBufferPointer { ring.read(into: $0.baseAddress!, maxCount: $0.count) }
@@ -148,7 +152,11 @@ final class ListeningPipeline: @unchecked Sendable {
             let frames = scratch.withUnsafeBufferPointer { analyzer.process(UnsafeBufferPointer(rebasing: $0[0..<n])) }
             for frame in frames {
                 let sf = checker.detector.process(frame)
-                if let v = checker.process(sf) { verdicts.append(v) }
+                if let reading = meter.process(sf) { loudness.append(reading) }
+                if let v = checker.process(sf) {
+                    verdicts.append(v)
+                    if v.isCorrect { meter.start(keys: v.matched, onsetTime: v.onsetTime) }
+                }
                 let heard = NoteEventMapper.events(from: sf, config: config)
                 for e in heard { noteContinuation.yield(e) }
                 notes += heard
@@ -156,9 +164,9 @@ final class ListeningPipeline: @unchecked Sendable {
             }
         }
         let now = Date()
-        if let onUpdate, !verdicts.isEmpty || !notes.isEmpty || (latest != nil && now.timeIntervalSince(lastUIUpdate) > 1.0 / 30) {
+        if let onUpdate, !verdicts.isEmpty || !notes.isEmpty || !loudness.isEmpty || (latest != nil && now.timeIntervalSince(lastUIUpdate) > 1.0 / 30) {
             lastUIUpdate = now
-            onUpdate(EarUpdate(frame: latest, verdicts: verdicts, notes: notes))
+            onUpdate(EarUpdate(frame: latest, verdicts: verdicts, notes: notes, loudness: loudness))
         }
     }
 }

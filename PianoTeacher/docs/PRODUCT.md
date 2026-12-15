@@ -156,3 +156,32 @@ A kid brings home a page from their teacher. A grown-up taps **My Pieces → Sca
 ## The recital audience
 
 Mock recitals now have a crowd: Pip, Roo and Clyde sit in the front row on red theatre seats, with the kid's own teacher in the middle. They listen quietly while the piece is played (one sways along every few on-time notes), then stand up and cheer ("Bravo!", "Encore!", "WOOO!") with confetti and a burst of applause from the speaker. The ear is deaf during the applause, so clapping never counts as notes. The applause follows the Grown-ups "Victory chimes" switch.
+
+## Loud & Soft (dynamics)
+
+Seven short challenges teach *p*, *mp*, *mf*, *f*, crescendo and diminuendo.
+The first measures each kid's own softest and loudest touch on this piano, so
+the ear judges loudness relative to that range rather than in absolute decibels
+(mic level varies too much between rooms). The pets react: Clyde covers his ears
+at *ff*, Pip leans in at *pp*. Dynamic marks now draw on the staff.
+
+## Theory Workbook
+
+A notebook page of eight questions, matched to the kid's level (Preparatory A
+to Level 3): note names, writing notes on the staff, note values, time
+signatures, terms and symbols, intervals, key signatures, scales and triads. A
+new homework page each week, plus fresh practice pages on demand. Wrong answers
+get a red-pen explanation, like a teacher marking homework.
+
+## Report for the teacher
+
+From Grown-ups: one page for the kids' real piano teacher. Minutes per day,
+pieces worked on and how far along each is, trouble spots found and fixed, mock
+recitals, theory pages and dynamics. Shared as a PDF or plain text by AirDrop or
+email. Nothing is uploaded.
+
+## Family Concert Night
+
+Pick a date and each kid's pieces (the app suggests the most polished ones),
+and it makes a running order and a printable programme. On the night, tap
+"Walk on" and the performer plays to a full house of Pip, Roo and Clyde.

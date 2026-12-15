@@ -69,6 +69,12 @@ public struct ScoreLayout: Sendable {
         public var row: Int = 0
     }
 
+    /// A dynamic marking ("p", "mf", "cresc."), drawn between the staves.
+    public struct DynamicMark: Sendable, Equatable {
+        public var x: Double
+        public var text: String
+    }
+
     public struct KeySignatureMark: Sendable {
         public var staff: Staff
         public var x: Double
@@ -80,6 +86,7 @@ public struct ScoreLayout: Sendable {
     public private(set) var stems: [Stem] = []
     public private(set) var rests: [Rest] = []
     public private(set) var fingers: [Finger] = []
+    public private(set) var dynamics: [DynamicMark] = []
     public private(set) var barlines: [Double] = []
     public private(set) var finalBarline: Double = 0
     public private(set) var keySignature: [KeySignatureMark] = []
@@ -216,6 +223,9 @@ public struct ScoreLayout: Sendable {
             if bar != currentBar { measureAlter = [:]; currentBar = bar }
             let ex = beatX[e.beat] ?? x
             eventX[i] = ex
+            if let d = e.dynamic, !dynamics.contains(where: { abs($0.x - (ex - 0.4)) < 0.01 }) {
+                dynamics.append(DynamicMark(x: ex - 0.4, text: d))
+            }
             let staff: Staff = e.hand == .left ? .bass : (e.hand == .right ? .treble : ((e.notes.min() ?? 60) >= 60 ? .treble : .bass))
             let (base, dotted) = Self.baseDuration(e.duration)
 

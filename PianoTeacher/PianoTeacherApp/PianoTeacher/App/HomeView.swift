@@ -30,6 +30,9 @@ enum Route: Hashable {
     case melodyMaker
     /// Scan sheet music from photos.
     case scanMusic
+    /// Loud & Soft, the theory workbook, the report for the real teacher,
+    /// and Family Concert Night.
+    case dynamics, theory, teacherReport, concert
 }
 
 struct HomeView: View {
@@ -93,6 +96,9 @@ struct HomeView: View {
                             HomeCard(title: "Free Play", subtitle: "Play anything. I'll name the notes", symbol: "sparkles", color: .mint) {
                                 path.append(.freePlay)
                             }
+                            HomeCard(title: "Loud & Soft", subtitle: "Whisper to giant. Play with feeling", symbol: "speaker.wave.3.fill", color: .cyan) {
+                                path.append(.dynamics)
+                            }
                         }
                         GridRow {
                             HomeCard(title: "Set Up the Piano", subtitle: "Teach me what your piano sounds like", symbol: "slider.horizontal.3", color: .purple) {
@@ -106,6 +112,9 @@ struct HomeView: View {
                             }
                             HomeCard(title: "Bug Hunt", subtitle: "Squash the bars that trip you up", symbol: "ladybug.fill", color: .red) {
                                 path.append(.bugs)
+                            }
+                            HomeCard(title: "Theory Workbook", subtitle: "This week's homework page", symbol: "pencil.and.list.clipboard", color: .brown) {
+                                path.append(.theory)
                             }
                             GrownUpsCard { path.append(.parent) }
                         }
@@ -156,6 +165,10 @@ struct HomeView: View {
                 case .thenAndNow: ThenAndNowView(path: $path)
                 case .melodyMaker: MelodyMakerView(path: $path)
                 case .scanMusic: ScanMusicView(path: $path)
+                case .dynamics: DynamicsView(path: $path)
+                case .theory: TheoryView(path: $path)
+                case .teacherReport: TeacherReportView(path: $path)
+                case .concert: ConcertView(path: $path)
                 case .partners: PartnersView(path: $path)
                 case .fixIt(let id):
                     if let mission = FixIt.missionLesson(id) {
@@ -330,6 +343,11 @@ extension HomeView {
             }
             try? modelContext.save()
         }
+        if spec == "concert" {
+            let items = Concert.programme([("sam", "Sam", ["06-ode-to-joy", "04-hot-cross-buns"]),
+                                           ("alex", "Alex", ["29-minuet-in-g"])])
+            ConcertStore.save(ConcertPlan(title: "Winter Concert", date: Date().addingTimeInterval(86_400 * 4), items: items))
+        }
         if spec == "duet" { player.partner = DuetPartner(profileID: nil, name: "Alex", tint: .orange) }
         let parts = spec.split(separator: ":").map(String.init)
         let route: Route? = switch parts.first {
@@ -346,6 +364,10 @@ extension HomeView {
         case "melodyMaker": .melodyMaker
         case "scanMusic": .scanMusic
         case "scanFix": .scanMusic
+        case "dynamics": .dynamics
+        case "theory": .theory
+        case "teacherReport": .teacherReport
+        case "concert": .concert
         case "duet": .learn(Duets.prefix + "06-ode-to-joy")
         case "fixit" where parts.count > 1: .fixIt(parts.dropFirst().joined(separator: ":"))
         case "perform" where parts.count > 1: .perform(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)

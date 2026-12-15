@@ -265,6 +265,11 @@ struct StudioView: View {
     }
 
     private var exploreRow: some View {
+        ScrollView(.horizontal) { exploreButtons.padding(.vertical, 4) }
+            .scrollIndicators(.hidden)
+    }
+
+    private var exploreButtons: some View {
         HStack(spacing: 14) {
             Button("All lessons (path)", systemImage: "map.fill") { path.append(.path) }.glassButton()
             Button("Song Book", systemImage: "book.fill") { path.append(.songBook) }.glassButton()
@@ -274,6 +279,9 @@ struct StudioView: View {
             Button("Melody Maker", systemImage: "music.quarternote.3") { path.append(.melodyMaker) }.glassButton()
             Button("Recital Prep", systemImage: "star.fill") { path.append(.recital) }.glassButton()
             Button("My Pieces", systemImage: "doc.richtext.fill") { path.append(.myPieces) }.glassButton()
+            Button("Loud & Soft", systemImage: "speaker.wave.3.fill") { path.append(.dynamics) }.glassButton()
+            Button("Theory", systemImage: "pencil.and.list.clipboard") { path.append(.theory) }.glassButton()
+            Button("Concert", systemImage: "music.mic") { path.append(.concert) }.glassButton()
         }
         .font(.headline)
     }

@@ -30,6 +30,7 @@ enum MusicFont {
         case augmentationDot = 0xE1E7
         case timeSig0 = 0xE080, timeSig1, timeSig2, timeSig3, timeSig4,
              timeSig5, timeSig6, timeSig7, timeSig8, timeSig9
+        case dynamicPiano = 0xE520, dynamicMezzo = 0xE521, dynamicForte = 0xE522
 
         /// Time-signature digit glyph. (Every digit needs its own case: an
         /// enum raw value with no case is nil, and this crashed on 4/4.)
