@@ -145,7 +145,12 @@ public enum Theory {
             let left = total - b
             let barEnd = ((b / bar).rounded(.down) + 1) * bar
             let room = min(left, barEnd - b)
-            let d = [4, 2, 1, 0.5, 0.25].first { $0 <= room + 1e-9 && (b / $0).rounded() * $0 == b } ?? room
+            let sizes: [Double] = [4, 2, 1, 0.5, 0.25]
+            let d = sizes.first { (size: Double) -> Bool in
+                let fits = size <= room + 1e-9
+                let onGrid = (b / size).rounded() * size == b
+                return fits && onGrid
+            } ?? room
             events.append(LessonEvent(beat: b, duration: d, notes: [], hand: clef))
             b += d
         }
