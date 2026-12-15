@@ -1,0 +1,555 @@
+{
+ "id": "song-jingle-bells-easy",
+ "order": 11,
+ "title": "Jingle Bells (first carol)",
+ "summary": "Pierpont, 1857. Five fingers, five notes, all in C position. Jingle all the way!",
+ "tempo": 100,
+ "timeSignature": [
+  4,
+  4
+ ],
+ "keySignature": 0,
+ "hands": "right",
+ "events": [
+  {
+   "beat": 0.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 1.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 2.0,
+   "duration": 2,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 4.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 5.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 6.0,
+   "duration": 2,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 8.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 9.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 10.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 11.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 12.0,
+   "duration": 4,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 16.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 17.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 18.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 19.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 20.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 21.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 22.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 23.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 24.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 25.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 26.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 27.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 28.0,
+   "duration": 2,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 30.0,
+   "duration": 2,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 32.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 33.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 34.0,
+   "duration": 2,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 36.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 37.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 38.0,
+   "duration": 2,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 40.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 41.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 42.0,
+   "duration": 1,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  },
+  {
+   "beat": 43.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 44.0,
+   "duration": 4,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 48.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 49.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 50.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 51.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 52.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 53.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 54.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 55.0,
+   "duration": 1,
+   "notes": [
+    64
+   ],
+   "hand": "right",
+   "fingers": [
+    3
+   ]
+  },
+  {
+   "beat": 56.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 57.0,
+   "duration": 1,
+   "notes": [
+    67
+   ],
+   "hand": "right",
+   "fingers": [
+    5
+   ]
+  },
+  {
+   "beat": 58.0,
+   "duration": 1,
+   "notes": [
+    65
+   ],
+   "hand": "right",
+   "fingers": [
+    4
+   ]
+  },
+  {
+   "beat": 59.0,
+   "duration": 1,
+   "notes": [
+    62
+   ],
+   "hand": "right",
+   "fingers": [
+    2
+   ]
+  },
+  {
+   "beat": 60.0,
+   "duration": 4,
+   "notes": [
+    60
+   ],
+   "hand": "right",
+   "fingers": [
+    1
+   ]
+  }
+ ],
+ "kind": "song"
+}

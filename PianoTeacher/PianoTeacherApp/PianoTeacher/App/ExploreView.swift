@@ -1,3 +1,4 @@
+import PianoLessons
 import SwiftUI
 
 /// Everything beyond today's practice, lessons and the arcade, grouped by
@@ -22,7 +23,10 @@ struct ExploreView: View {
     }
 
     private var sections: [Shelf] {
-        [
+        let holiday: [Item] = Carols.inSeason(Date())
+            ? [Item(title: "Holiday Carols", subtitle: "Jingle Bells to Silent Night", symbol: "snowflake", color: .red, route: .carols)]
+            : []
+        return [
             Shelf(title: "Get better", items: [
                 Item(title: "Pattern Coach", subtitle: "Practice made for your mistakes", symbol: "chart.bar.xaxis", color: .orange, route: .coach),
                 Item(title: "Bug Hunt", subtitle: "Fix the bars that trip you up", symbol: "ladybug.fill", color: .red, route: .bugs),
@@ -35,7 +39,7 @@ struct ExploreView: View {
                 Item(title: "Family Concert", subtitle: "Plan a show at home", symbol: "music.mic", color: .purple, route: .concert),
                 Item(title: "Then & Now", subtitle: "Hear how far you've come", symbol: "waveform.circle.fill", color: .pink, route: .thenAndNow),
             ]),
-            Shelf(title: "Your music", items: [
+            Shelf(title: "Your music", items: holiday + [
                 Item(title: "Song Book", subtitle: "Chords for songs you love", symbol: "book.fill", color: .teal, route: .songBook),
                 Item(title: "My Pieces", subtitle: "Your teacher's sheet music", symbol: "doc.richtext.fill", color: .indigo, route: .myPieces),
                 Item(title: "Melody Maker", subtitle: "Write your own tune", symbol: "music.quarternote.3", color: .mint, route: .melodyMaker),

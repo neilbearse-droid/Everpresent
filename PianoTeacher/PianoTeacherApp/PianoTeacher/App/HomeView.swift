@@ -37,6 +37,8 @@ enum Route: Hashable {
     case coach
     /// Everything that isn't on the home screen, grouped.
     case explore
+    /// Holiday Carols (shown on home in December).
+    case carols
 }
 
 struct HomeView: View {
@@ -85,6 +87,25 @@ struct HomeView: View {
 
                 ContinueHero(results: results) { route in path.append(route) }
 
+                if Carols.inSeason(Date()) {
+                    Button { path.append(.carols) } label: {
+                        HStack(spacing: 14) {
+                            Text("🎄").font(.system(size: 34))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("Holiday Carols").font(.title2.bold())
+                                Text("\(Carols.all.count) carols to learn, from Jingle Bells to Silent Night")
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.title3.bold()).foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 24).padding(.vertical, 12)
+                        .frame(maxWidth: .infinity)
+                        .glassPanel(cornerRadius: 26, tint: .red.opacity(0.35), interactive: true)
+                    }
+                    .buttonStyle(PressScale())
+                }
+
                 // Three big choices. Everything else lives in Explore.
                 GlassGroup(spacing: 24) {
                     HStack(spacing: 22) {
@@ -99,7 +120,7 @@ struct HomeView: View {
                         }
                     }
                 }
-                .frame(maxHeight: 300)
+                .frame(maxHeight: 260)
 
                 HStack(spacing: 14) {
                     Spacer()
@@ -158,6 +179,7 @@ struct HomeView: View {
                 case .concert: ConcertView(path: $path)
                 case .coach: PatternCoachView(path: $path)
                 case .explore: ExploreView(path: $path)
+                case .carols: CarolsView(path: $path)
                 case .partners: PartnersView(path: $path)
                 case .fixIt(let id):
                     if let mission = FixIt.missionLesson(id) {
@@ -386,6 +408,7 @@ extension HomeView {
         case "concert": .concert
         case "coach": .coach
         case "explore": .explore
+        case "carols": .carols
         case "duet": .learn(Duets.prefix + "06-ode-to-joy")
         case "fixit" where parts.count > 1: .fixIt(parts.dropFirst().joined(separator: ":"))
         case "perform" where parts.count > 1: .perform(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)

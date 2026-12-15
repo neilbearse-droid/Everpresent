@@ -100,3 +100,29 @@ struct BugSweepTests {
         }
     }
 }
+
+struct CarolsTests {
+    @Test func everyCarolIsARealLesson() {
+        for c in Carols.all {
+            let lesson = LessonLibrary.lesson(c.lessonID)
+            #expect(lesson != nil, "\(c.lessonID)")
+            #expect(lesson?.problems().isEmpty == true, "\(c.lessonID): \(lesson?.problems() ?? [])")
+        }
+        #expect(Set(Carols.all.map(\.id)).count == Carols.all.count)
+    }
+
+    @Test func theSeasonRunsThroughDecemberToTwelfthNight() {
+        var cal = Calendar(identifier: .gregorian)
+        cal.timeZone = TimeZone(identifier: "UTC")!
+        func d(_ m: Int, _ day: Int) -> Date { cal.date(from: DateComponents(year: 2026, month: m, day: day))! }
+        #expect(Carols.inSeason(d(12, 1), calendar: cal))
+        #expect(Carols.inSeason(d(1, 6), calendar: cal))
+        #expect(!Carols.inSeason(d(1, 7), calendar: cal))
+        #expect(!Carols.inSeason(d(11, 30), calendar: cal))
+    }
+
+    @Test func nextCarolIsTheEasiestUnfinished() {
+        #expect(Carols.next(finished: [])?.lessonID == "song-jingle-bells-easy")
+        #expect(Carols.next(finished: ["song-jingle-bells-easy"])?.lessonID == "song-we-wish-you")
+    }
+}

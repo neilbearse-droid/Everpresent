@@ -580,6 +580,36 @@ SILENT = [('G4',dq),('A4',e),('G4',q), ('E4',dh), ('G4',dq),('A4',e),('G4',q), (
           ('C5',dq),('G4',e),('E4',q), ('G4',dq),('F4',e),('D4',q), ('C4',dh), ('C4',dh)]
 L.append(tune('song-silent-night', 'Silent Night', 'Gruber, 1818. A gentle lullaby in 6/8.', SILENT, tempo=56, ts=(6,8)))
 
+# ---- Holiday carols (public domain tunes, our own simple arrangements) ------
+# Jingle Bells (James Lord Pierpont, 1857): the chorus, all in C position.
+JB_A = [('E4',q),('E4',q),('E4',h), ('E4',q),('E4',q),('E4',h), ('E4',q),('G4',q),('C4',q),('D4',q), ('E4',w)]
+JB_B1 = [('F4',q),('F4',q),('F4',q),('F4',q), ('F4',q),('E4',q),('E4',q),('E4',q),
+         ('E4',q),('D4',q),('D4',q),('E4',q), ('D4',h),('G4',h)]
+JB_B2 = [('F4',q),('F4',q),('F4',q),('F4',q), ('F4',q),('E4',q),('E4',q),('E4',q),
+         ('G4',q),('G4',q),('F4',q),('D4',q), ('C4',w)]
+L.append(tune('song-jingle-bells-easy', 'Jingle Bells (first carol)', 'Pierpont, 1857. Five fingers, five notes, all in C position. Jingle all the way!',
+              JB_A + JB_B1 + JB_A + JB_B2, tempo=100, rf={'C4':1,'D4':2,'E4':3,'F4':4,'G4':5}))
+# Hark! The Herald Angels Sing (Mendelssohn, 1840): leaps of a fourth and a third.
+HARK = [('G4',q),('C5',q),('C5',dq),('B4',e), ('C5',q),('E5',q),('E5',q),('D5',q),
+        ('G5',q),('G5',q),('G5',dq),('F5',e), ('E5',q),('D5',q),('E5',h),
+        ('G4',q),('C5',q),('C5',dq),('B4',e), ('C5',q),('E5',q),('E5',q),('D5',q),
+        ('G5',q),('D5',q),('D5',dq),('C5',e), ('B4',q),('A4',q),('B4',q),('C5',q), ('C5',w)]
+L.append(tune('song-hark-herald', 'Hark! The Herald Angels Sing', 'Mendelssohn, 1840. It opens with a leap of a fourth: G up to C.',
+              HARK, tempo=96))
+# Good King Wenceslas (a spring carol from 1582, words 1853): G major.
+GKW_A = [('G4',q),('G4',q),('G4',q),('A4',q), ('G4',q),('G4',q),('D4',h),
+         ('E4',q),('D4',q),('E4',q),('F#4',q), ('G4',h),('G4',h)]
+GKW_B = [('D5',q),('C5',q),('B4',q),('A4',q), ('B4',q),('A4',q),('G4',h),
+         ('E4',q),('D4',q),('E4',q),('F#4',q), ('G4',h),('G4',h)]
+L.append(tune('song-wenceslas', 'Good King Wenceslas', 'A tune from 1582 in G major. Every F is F sharp: watch for it!',
+              GKW_A + GKW_A + GKW_B, tempo=100, key=1, rf={'D4':1,'E4':2,'F#4':3,'G4':4,'A4':5}))
+# Joy to the World (tune arranged by Lowell Mason, 1839): a whole scale, top to bottom.
+JOY = [('C5',dq),('B4',e),('A4',dq),('G4',e), ('F4',dq),('E4',e),('D4',q),('C4',q),
+       ('G4',q),('A4',q),('A4',h), ('B4',q),('B4',q),('C5',h),
+       ('C5',dq),('B4',e),('A4',dq),('G4',e), ('F4',dq),('E4',e),('D4',q),('C4',q), ('C4',w)]
+L.append(tune('song-joy-to-the-world', 'Joy to the World', 'Lowell Mason, 1839. The tune walks down a whole C major scale!',
+              JOY, tempo=92, rf={'C5':5,'B4':4,'A4':3,'G4':2,'F4':1,'E4':3,'D4':2,'C4':1}))
+
 # ---- Level 3 ----------------------------------------------------------------
 def trip(a, b, c): return [(a,e),(b,e),(c,e)] * 2
 MOON = trip('E4','A4','C5') * 2 + trip('F4','A4','C5') + trip('F4','A4','D5') + trip('E4','G#4','B4') + trip('E4','G#4','D5') + \
@@ -711,7 +741,7 @@ COURSE = [
    ('Meet the Keyboard', 'Low, high, and where C lives', 'blue',
      ['learn-keyboard', 'learn-music-alphabet', '14-find-every-c', '01-middle-c', '02-c-d-e']),
    ('Fingers and Beat', 'Finger numbers and a steady pulse', 'purple',
-     ['learn-finger-numbers', 'learn-steady-beat', '03-five-finger-walk', 'practice-beat-patterns', '17-mary-had-a-little-lamb']),
+     ['learn-finger-numbers', 'learn-steady-beat', '03-five-finger-walk', 'practice-beat-patterns', '17-mary-had-a-little-lamb', 'song-jingle-bells-easy']),
    ('Reading Music', 'The treble staff, steps and skips', 'teal',
      ['learn-treble-staff', 'learn-steps-skips', '15-steps-and-skips', '18-au-clair-de-la-lune', 'song-lightly-row', 'song-oh-susanna']),
    ('The Left Hand', 'The bass clef', 'orange',
@@ -727,7 +757,7 @@ COURSE = [
  ]),
  ('Prep B', 'Intervals, black keys and chords', [
    ('Intervals', 'Measuring the distance between notes', 'purple',
-     ['learn-intervals', '09-thirds', '24-fourths-and-fifths', '25-left-hand-fifths', '27-au-clair-together']),
+     ['learn-intervals', '09-thirds', '24-fourths-and-fifths', '25-left-hand-fifths', '27-au-clair-together', 'song-hark-herald']),
    ('Sharps and Flats', 'The black keys get names', 'teal',
      ['learn-sharps-flats', 'practice-black-keys', '21-g-position', '22-meet-f-sharp', '23-meet-b-flat']),
    ('First Chords', 'Three notes at once', 'orange',
@@ -735,7 +765,7 @@ COURSE = [
  ]),
  ('Level 1', 'Keys, dotted rhythms, major and minor', [
    ('Key Signatures', 'G major and F major', 'pink',
-     ['learn-key-signatures', 'practice-g-major', '29-minuet-in-g', '30-minuet-together', 'song-eine-kleine']),
+     ['learn-key-signatures', 'practice-g-major', '29-minuet-in-g', '30-minuet-together', 'song-eine-kleine', 'song-wenceslas']),
    ('Dotted Rhythms', 'Long, short', 'green',
      ['learn-dotted-quarter', 'practice-dotted', '06-ode-to-joy', '12-ode-to-joy-together', 'song-auld-lang-syne', 'song-deck-the-halls']),
    ('Major and Minor', 'Bright and dark', 'purple',
@@ -755,7 +785,7 @@ COURSE = [
  ]),
  ('Level 2', 'Scales, progressions and 6/8', [
    ('Scales', 'Thumb under, finger over', 'blue',
-     ['learn-scales', 'practice-c-scale', 'practice-g-scale', 'song-canon', 'song-spring']),
+     ['learn-scales', 'practice-c-scale', 'practice-g-scale', 'song-canon', 'song-spring', 'song-joy-to-the-world']),
    ('Chord Progressions', 'I, IV, V and the pop loop', 'orange',
      ['learn-primary-chords', 'practice-chord-loop', 'song-four-chords']),
    ('Six-Eight', 'Two big beats', 'teal',

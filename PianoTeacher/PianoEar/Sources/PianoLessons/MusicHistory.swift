@@ -99,6 +99,28 @@ public enum MusicHistory {
     public static var timeline: [MusicStory] { all.sorted { $0.year < $1.year } }
 
     public static let all: [MusicStory] = [
+        // MARK: Holiday carols
+        MusicStory(id: "mendelssohn", name: "Felix Mendelssohn", detail: "1809–1847 · Germany", era: .romantic, year: 1840,
+                   facts: ["Mendelssohn wrote this tune in 1840 to celebrate the printing press, not Christmas.",
+                           "He said the music would never suit sacred words. Fifteen years later, someone fitted it to a carol anyway.",
+                           "Charles Wesley's words began as “Hark how all the welkin rings”. Welkin is an old word for the sky."],
+                   listenFor: "The opening leap: G jumps up a fourth to C, like a trumpet call.",
+                   question: "Mendelssohn first wrote this tune to celebrate…", options: ["The printing press", "A king's wedding", "A new year"], answer: 0,
+                   lessonIDs: ["song-hark-herald"]),
+        MusicStory(id: "wenceslas", name: "Good King Wenceslas", detail: "1582 tune · Finland and Bohemia", era: .folk, year: 1582,
+                   facts: ["The tune was first printed in 1582 in a Finnish song book, as a carol about spring flowers.",
+                           "Wenceslas was a real duke of Bohemia, about 1,100 years ago. He's a patron saint of the Czech Republic.",
+                           "The Feast of Stephen in the first line is December 26, the day after Christmas."],
+                   listenFor: "G, G, G, A, G, G, D: the king marching out into the snow.",
+                   question: "The tune was first a song about…", options: ["Spring flowers", "A snowstorm", "A battle"], answer: 0,
+                   lessonIDs: ["song-wenceslas"]),
+        MusicStory(id: "joy-to-the-world", name: "Joy to the World", detail: "Words 1719 · tune 1839", era: .american, year: 1839,
+                   facts: ["Isaac Watts wrote the words in 1719, from Psalm 98. He didn't write it as a Christmas song.",
+                           "Lowell Mason set it to this tune in 1839. He said it came from Handel, but historians aren't sure.",
+                           "The first eight notes are a whole major scale, walking from the top C down to the bottom C."],
+                   listenFor: "Eight notes stepping down, one for each step of the scale.",
+                   question: "The first eight notes of Joy to the World make…", options: ["A scale", "A chord", "A trill"], answer: 0,
+                   lessonIDs: ["song-joy-to-the-world"]),
         // MARK: The deep expansion
         MusicStory(id: "foster", name: "Stephen Foster", detail: "1826–1864 · USA", era: .american, year: 1848,
                    facts: ["Oh! Susanna came out in 1848. Gold rush miners sang it on their way to California in 1849.",
@@ -289,7 +311,7 @@ public enum MusicHistory {
                            "It never mentions Christmas. It's about a sleigh race."],
                    listenFor: "The chorus repeats E-E-E: three jingles in a row.",
                    question: "Jingle Bells was the first song ever played…", options: ["On the radio", "In space", "On TV"], answer: 1,
-                   lessonIDs: ["28-jingle-bells"]),
+                   lessonIDs: ["28-jingle-bells", "song-jingle-bells-easy"]),
         MusicStory(id: "hill-sisters", name: "Mildred and Patty Hill", detail: "1893 · Kentucky, USA", era: .american, year: 1893,
                    facts: ["Two sisters, both teachers, wrote the tune for a classroom song called “Good Morning to All”.",
                            "People later sang it with birthday words, and it became one of the most-sung songs in the world.",
