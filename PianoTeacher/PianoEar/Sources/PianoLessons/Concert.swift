@@ -70,6 +70,11 @@ public enum Concert {
     public static func composer(of lessonID: String) -> String? {
         if lessonID.hasPrefix(MyPieces.idPrefix) { return nil }
         guard let s = MusicHistory.story(forLesson: lessonID) else { return nil }
+        // Folk tunes' stories are named after the song itself: no composer to credit.
+        let title = LessonLibrary.lesson(lessonID)?.title ?? ""
+        if s.name.isEmpty || title.localizedCaseInsensitiveContains(s.name) || s.name.localizedCaseInsensitiveContains(title) {
+            return nil
+        }
         return s.name
     }
 

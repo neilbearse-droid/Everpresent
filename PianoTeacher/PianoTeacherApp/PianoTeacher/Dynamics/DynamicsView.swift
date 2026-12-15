@@ -88,9 +88,11 @@ struct DynamicsView: View {
     private var welcome: some View {
         VStack(spacing: 18) {
             HStack(alignment: .bottom, spacing: 30) {
-                Pip(mood: .listening, size: 120, outfit: PipOutfit(), buddy: .pip)
+                // The player's own teacher in the middle, the other two either side.
+                let others = Buddy.allCases.filter { $0 != player.buddy }
+                Pip(mood: .listening, size: 120, outfit: PipOutfit(), buddy: others[0])
                 Pip(mood: .talking, size: 150)
-                Pip(mood: .oops, size: 120, outfit: PipOutfit(), buddy: .clyde)
+                Pip(mood: .oops, size: 120, outfit: PipOutfit(), buddy: others[1])
             }
             SpeechBubble(text: range == nil
                          ? "First, show me your softest whisper and your biggest giant. Tap \u{201C}Find your soft and loud\u{201D}."
