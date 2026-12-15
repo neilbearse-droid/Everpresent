@@ -63,8 +63,9 @@ struct NoteSketchView: View {
             ear.expect([])
             if Self.sample && tune.isEmpty {
                 // Smoke tests: a short tune with harmony, so the screen has something on it.
-                tune = [(64, .quarter), (62, .quarter), (60, .half), (67, .eighth), (65, .eighth), (64, .quarter), (62, .half),
-                        (60, .whole)].map { SketchNote(step: SketchStaff.step(ofMidi: $0.0), kind: $0.1) }
+                let sample: [(Int, NoteSketch.Kind)] = [(64, .quarter), (62, .quarter), (60, .half), (67, .eighth), (65, .eighth),
+                                                        (64, .quarter), (62, .half), (60, .whole)]
+                tune = sample.map { SketchNote(step: SketchStaff.step(ofMidi: $0.0), kind: $0.1) }
                 harmonyOn = true
                 selected = tune[3].id
             }
@@ -337,7 +338,7 @@ private struct StaffCanvas: View {
             let sp = layout.sp
             let ink = GraphicsContext.Shading.color(.primary)
             // Staff lines: treble steps 0...8, bass steps 12...20.
-            for step in stride(from: 0, through: 8, by: 2) + stride(from: 12, through: 20, by: 2) {
+            for step in [0, 2, 4, 6, 8, 12, 14, 16, 18, 20] {
                 var p = Path()
                 p.move(to: CGPoint(x: sp, y: layout.y(ofStep: step)))
                 p.addLine(to: CGPoint(x: size.width - sp, y: layout.y(ofStep: step)))
