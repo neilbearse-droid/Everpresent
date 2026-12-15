@@ -155,6 +155,13 @@ public enum Dynamics {
         public var stars: Int
         public var accuracy: Double
         public var line: String
+
+        public init(right: [Bool], stars: Int, accuracy: Double, line: String) {
+            self.right = right
+            self.stars = stars
+            self.accuracy = accuracy
+            self.line = line
+        }
     }
 
     /// Judges the levels (dB) the kid played, one per target.
