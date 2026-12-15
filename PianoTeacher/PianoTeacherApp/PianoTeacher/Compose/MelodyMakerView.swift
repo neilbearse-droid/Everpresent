@@ -185,7 +185,7 @@ struct MelodyMakerView: View {
                         Button("Save to My Pieces", systemImage: "square.and.arrow.down.fill") { save(lesson) }
                             .glassButton(prominent: true, tint: .green)
                             .disabled(lesson.events.allSatisfy { $0.isRest })
-                            .voiceButton("Save") { save(lesson) }
+                            .voiceButton("Save", enabled: !lesson.events.allSatisfy { $0.isRest }) { save(lesson) }
                     }
                     Button("Try again", systemImage: "arrow.counterclockwise") { phase = .setup }
                         .glassButton()

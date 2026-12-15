@@ -31,6 +31,7 @@ struct PlayView: View {
     @State private var songStart: Double?
     @State private var feedback: (text: String, colour: Color, serial: Int) = ("", .primary, 0)
     @State private var heardWrong: Set<Int> = []
+    @State private var finishTask: Task<Void, Never>?
     @State private var showFinish = false
     private let layout: ScoreLayout
 
@@ -126,7 +127,6 @@ struct PlayView: View {
             ear.expect([])
         }
         .onDisappear {
-            ear.expect([])
             ear.release()
         }
         .onChange(of: ear.verdictSerial) { handle(ear.lastVerdict) }
@@ -220,6 +220,7 @@ struct PlayView: View {
     }
 
     private func restart() {
+        finishTask?.cancel()
         showFinish = false
         songStart = nil
         session = PlayModeSession(lesson: lesson, tempoScale: Double(tempoPercent) / 100)
@@ -279,8 +280,10 @@ struct PlayView: View {
     private func finish() {
         ear.expect([])
         save()
-        Task {
+        finishTask?.cancel()
+        finishTask = Task {
             try? await Task.sleep(for: .milliseconds(700))
+            guard !Task.isCancelled else { return }   // "Start over" got there first
             showFinish = true
         }
     }

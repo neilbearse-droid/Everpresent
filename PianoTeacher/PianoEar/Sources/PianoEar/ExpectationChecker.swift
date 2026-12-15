@@ -94,6 +94,10 @@ public final class ExpectationChecker {
     /// Starts a new attempt. Pass an empty set for a rest (nothing is judged).
     public func expect(_ notes: Set<Int>) {
         expected = notes
+        // Expecting nothing means the ear is "deaf" (a demo or applause from
+        // the iPad's own speaker). Forget earlier strikes so none of them can be
+        // carried over and credited to the kid once listening resumes.
+        if notes.isEmpty { strikeLog.removeAll() }
         detector.expectedKeys = notes
         detector.shadowRelaxedKeys = notes.filter { m in [12, 19, 24].contains { notes.contains(m - $0) } }
         satisfied = false
@@ -141,7 +145,8 @@ public final class ExpectationChecker {
                 lastStrikeTime[k] = strike.time
             }
             previous = sf
-            strikeLog.append(contentsOf: sf.strikes)
+            // While deaf, strikes are the iPad itself: never log them for carry-over.
+            if !expected.isEmpty { strikeLog.append(contentsOf: sf.strikes) }
             strikeLog.removeAll { sf.time - $0.time > 1.0 }
             soundingHistory.append((sf.time, sf.sounding))
             while let first = soundingHistory.first, sf.time - first.time > config.wrongRingingLookbackSeconds + 0.05 {

@@ -189,16 +189,24 @@ struct PathView: View {
     }
 
     private func earnedBadges(_ mine: [LessonResult]) -> Set<String> {
-        let streak = Game.streak(logs, owner: player.owns)
+        let streak = Game.longestStreak(logs, owner: player.owns)
         return Set(Achievements.earned(AchievementFacts(records: mine.map(\.record), streak: streak)).map(\.id))
     }
 
     /// Claim a finished quest's XP (stored like a chest, as its own result).
     private func claim(_ q: Quest) {
+        // The card may have been drawn before midnight: only pay out a quest
+        // that is done *today*, and file it under today.
+        let mine = results.filter { player.owns($0.profileID) }.map(\.record)
+        let (today, before) = Game.split(mine)
+        guard q.isDone(today: today, everBefore: before) else { return }
         insertReward(id: q.claimID(on: Date()), xp: q.reward)
     }
 
     private func claimAllBonus() {
+        let now = Date()
+        let claimed = Set(results.filter { player.owns($0.profileID) }.map(\.lessonID))
+        guard DailyQuests.quests(on: now).allSatisfy({ claimed.contains($0.claimID(on: now)) }) else { return }
         insertReward(id: Game.allDoneID(on: Date()), xp: DailyQuests.allDoneBonus)
     }
 
@@ -303,6 +311,10 @@ struct PathView: View {
     }
 
     private func save(_ unit: Int) {
+        // Opening takes 2 s of animation: a second tap (or a trip away and
+        // back) in that time must not pay out the chest twice.
+        let id = Treasure.chestID(unit: unit)
+        guard !results.contains(where: { player.owns($0.profileID) && $0.lessonID == id }) else { return }
         modelContext.insert(LessonResult(lessonID: Treasure.chestID(unit: unit), playedAt: Date(), stars: 0,
                                          accuracy: 1, wrongAttempts: 0, seconds: 0,
                                          profileID: player.currentID, mode: "chest", xp: Treasure.chestXP))

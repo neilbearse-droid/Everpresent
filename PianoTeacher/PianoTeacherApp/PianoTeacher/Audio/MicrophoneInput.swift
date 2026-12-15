@@ -109,6 +109,12 @@ final class ListeningPipeline: @unchecked Sendable {
     /// Records raw samples (for calibration and EarLab fixtures).
     func record(sampleCount: Int, completion: @escaping @Sendable ([Float]) -> Void) {
         queue.async {
+            // A new recording replaces one in progress: hand that one back first
+            // so whoever was waiting on it isn't left hanging.
+            if let earlier = self.recordingDone {
+                self.recordingDone = nil
+                earlier(self.recording)
+            }
             self.recording = []
             self.recording.reserveCapacity(sampleCount)
             self.recordingTarget = sampleCount

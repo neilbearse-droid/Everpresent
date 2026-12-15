@@ -87,7 +87,6 @@ struct PipSaysView: View {
         .onDisappear {
             flow?.cancel()
             ear.cancelDemo()
-            ear.expect([])
             ear.release()
         }
         .countsAsPractice("arcade-pip-says")

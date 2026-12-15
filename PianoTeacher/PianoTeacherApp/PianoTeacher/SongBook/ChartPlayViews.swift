@@ -106,7 +106,6 @@ struct ChartPracticeView: View {
             ear.expect(Set(run.currentVoicing))
         }
         .onDisappear {
-            ear.expect([])
             ear.release()
         }
         .countsAsPractice("songbook")
@@ -188,7 +187,7 @@ struct ChartPracticeView: View {
         let now = PlayRecord(lessonID: lessonID, date: Date(), stars: run.stars, accuracy: run.accuracy,
                              xp: run.xp, mode: "songbook", seconds: seconds)
         let after = before + [now]
-        let streak = Game.streak(logs, owner: player.owns)
+        let streak = Game.longestStreak(logs, owner: player.owns)
         var r = GameRewards()
         r.levelBefore = PlayerLevel(xp: Game.totalXP(before))
         r.levelAfter = PlayerLevel(xp: Game.totalXP(after))

@@ -223,11 +223,14 @@ struct ArcadeCountdown: View {
             .id(count)
             .transition(.scale(scale: 1.6).combined(with: .opacity))
             .task {
+                // Leaving during "3, 2, 1" cancels this task: don't start a game nobody's playing.
                 for _ in 0..<3 {
                     try? await Task.sleep(for: .milliseconds(700))
+                    guard !Task.isCancelled else { return }
                     withAnimation(.spring(duration: 0.35)) { count -= 1 }
                 }
                 try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }
                 onDone()
             }
     }
@@ -330,7 +333,7 @@ enum ArcadeSaver {
         let now = PlayRecord(lessonID: game.rawValue, date: Date(), stars: game.medal(for: score), accuracy: accuracy,
                              xp: xp, mode: "arcade", bestCombo: bestStreak, seconds: seconds, score: score)
         let after = before + [now]
-        let streak = Game.streak(logs, owner: player.owns)
+        let streak = Game.longestStreak(logs, owner: player.owns)
         var rewards = GameRewards()
         rewards.levelBefore = PlayerLevel(xp: Game.totalXP(before))
         rewards.levelAfter = PlayerLevel(xp: Game.totalXP(after))

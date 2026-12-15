@@ -96,8 +96,8 @@ struct SheetFixUpView: View {
             Button("Start over", systemImage: "camera") { startOver() }.glassButton()
             Button(saved ? "Saved" : "Save piece", systemImage: saved ? "checkmark.circle.fill" : "checkmark") { save() }
                 .glassButton(prominent: true, tint: .green)
-                .disabled(saved)
-                .voiceButton("Save piece") { save() }
+                .disabled(saved || !hasNotes)
+                .voiceButton("Save piece", enabled: !saved && hasNotes) { save() }
         }
         .font(.headline)
     }
@@ -290,9 +290,13 @@ struct SheetFixUpView: View {
                 Button("Cancel") { needKey = false }.glassButton()
                 Spacer()
                 Button("Save key and read", systemImage: "sparkles") {
-                    APIKeyStore.save(keyText)
                     needKey = false
-                    if APIKeyStore.hasKey { askClaude() }
+                    if APIKeyStore.save(keyText), APIKeyStore.hasKey {
+                        keyText = ""
+                        askClaude()
+                    } else {
+                        saveError = "The iPad couldn't store that key. Try again, or add it in Grown-ups."
+                    }
                 }
                 .glassButton(prominent: true, tint: .orange)
                 .disabled(keyText.trimmingCharacters(in: .whitespaces).count < 20)
@@ -305,14 +309,21 @@ struct SheetFixUpView: View {
 
     // MARK: - Save
 
+    /// A page with nothing but rests (or nothing read at all) isn't worth saving.
+    private var hasNotes: Bool {
+        score.hasNotes
+    }
+
     private func save() {
+        guard !saved, hasNotes else { return }
         var lesson = score.lesson(id: "my-photo-\(UUID().uuidString.prefix(8).lowercased())").lesson
         if score.title.trimmingCharacters(in: .whitespaces).isEmpty { lesson.title = "My piece" }
         do {
             try PieceStore.save(lesson)
             saved = true
-            path.removeLast()
-            path.append(.myPieces)
+            // Scanning is opened from My Pieces: go back to it rather than stacking a second copy.
+            if !path.isEmpty { path.removeLast() }
+            if path.last != .myPieces { path.append(.myPieces) }
         } catch {
             saveError = error.localizedDescription
         }

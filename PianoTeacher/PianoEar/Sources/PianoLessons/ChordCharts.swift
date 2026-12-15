@@ -85,6 +85,9 @@ public struct ChordSymbol: Sendable, Equatable, Hashable {
         var text = raw.trimmingCharacters(in: .whitespaces)
             .replacingOccurrences(of: "♯", with: "#").replacingOccurrences(of: "♭", with: "b")
             .replacingOccurrences(of: "Δ", with: "maj7").replacingOccurrences(of: "°", with: "dim")
+            // Half-diminished "ø" is m7b5; "6/9" is a chord, not a slash bass.
+            .replacingOccurrences(of: "ø7", with: "m7b5").replacingOccurrences(of: "ø", with: "m7b5")
+            .replacingOccurrences(of: "6/9", with: "69")
         guard !text.isEmpty else { return nil }
 
         // A slash bass: "C/E".

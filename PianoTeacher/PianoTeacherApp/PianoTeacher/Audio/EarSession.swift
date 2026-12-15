@@ -67,9 +67,16 @@ final class EarSession {
         if holders == 1 { Task { await start() } }
     }
 
+    /// Screens don't clear their expectation when they leave: in a navigation
+    /// push the old screen's onDisappear runs *after* the new screen's onAppear,
+    /// and clearing there would wipe out what the new screen is listening for.
+    /// The last screen to let go clears it instead.
     func release() {
         holders = max(0, holders - 1)
-        if holders == 0 { stop() }
+        if holders == 0 {
+            expect([])
+            stop()
+        }
     }
 
     /// Notes the lesson expects next. Pass `[]` to judge nothing.
@@ -80,6 +87,9 @@ final class EarSession {
 
     /// Records raw microphone samples (the microphone must be running).
     func record(seconds: Double) async -> [Float] {
+        // No microphone (permission refused, failed to start): nothing will
+        // ever arrive, so answer at once instead of waiting forever.
+        guard mic.isRunning else { return [] }
         let count = Int(seconds * mic.sampleRate)
         return await withCheckedContinuation { continuation in
             mic.pipeline.record(sampleCount: count) { samples in
@@ -111,6 +121,9 @@ final class EarSession {
     @ObservationIgnored private var lastFrameAt = Date()
     @ObservationIgnored private var watchdog: Task<Void, Never>?
     @ObservationIgnored private var lastExpected: Set<Int>?
+    /// Length of the demo playing now, so the watchdog knows when one is stuck.
+    @ObservationIgnored private var demoLength: Double = 0
+    @ObservationIgnored private var lastRestartAttempt = Date.distantPast
     /// Seconds since sound last arrived from the microphone.
     var secondsSinceSound: Double { Date().timeIntervalSince(lastFrameAt) }
     /// How many times the watchdog had to restart the ear (shown in EarLab).
@@ -124,7 +137,9 @@ final class EarSession {
         let serial = demoSerial
         mic.stopPlaying()
         mic.pipeline.expect([])
-        lastExpected = []
+        // The ear is deaf while the iPad plays, but if the demo is cut short
+        // (watchdog, route change) recovery must listen for what comes next.
+        lastExpected = expected
         isDemonstrating = true
         let a4 = calibration?.tuning.a4Hz ?? 440
         let rate = mic.sampleRate
@@ -134,6 +149,7 @@ final class EarSession {
         guard serial == demoSerial else { return }
         demoStartedAt = Date()
         let length = Double(samples.count) / rate
+        demoLength = length
         if mic.isRunning && mic.engineIsRunning {
             // Never wait longer than the sound itself (plus a little): if the
             // audio stops mid-demo, the ear must not stay deaf.
@@ -142,6 +158,9 @@ final class EarSession {
                 group.addTask { await mic.play(samples) }
                 group.addTask { try? await Task.sleep(for: .seconds(length + 0.6)) }
                 await group.next()
+                // Stop the player so its own wait ends too: the task group
+                // can't return until every child has.
+                mic.stopPlaying()
                 group.cancelAll()
             }
         } else {
@@ -171,12 +190,16 @@ final class EarSession {
         guard serial == demoSerial else { return }
         demoStartedAt = Date()
         let length = Double(samples.count) / rate
+        demoLength = length
         if mic.isRunning && mic.engineIsRunning {
             let mic = self.mic
             await withTaskGroup(of: Void.self) { group in
                 group.addTask { await mic.play(samples) }
                 group.addTask { try? await Task.sleep(for: .seconds(length + 0.6)) }
                 await group.next()
+                // Stop the player so its own wait ends too: the task group
+                // can't return until every child has.
+                mic.stopPlaying()
                 group.cancelAll()
             }
         }
@@ -228,15 +251,28 @@ final class EarSession {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .milliseconds(500))
                 guard let self, !Task.isCancelled else { return }
-                guard self.holders > 0, self.status == .running else { continue }
+                guard self.holders > 0 else { continue }
+                // Stopped by an interruption that never sent "ended" (another
+                // app in Split View took the audio), or a failed restart: try
+                // again every few seconds while a screen still wants the ear.
+                if self.status != .running {
+                    if case .needsPermission = self.status { continue }
+                    if !self.mic.isRunning, Date().timeIntervalSince(self.lastRestartAttempt) > 4 {
+                        self.lastRestartAttempt = Date()
+                        self.recover()
+                    }
+                    continue
+                }
                 let stale = Date().timeIntervalSince(self.lastFrameAt) > 1.2
                 if stale || !self.mic.engineIsRunning {
                     self.recover()
                 }
-                // A demo can never last this long; if one does, let go of it.
+                // A demo that outlives its own sound has got stuck: let go of it
+                // and listen for what the lesson expects next.
                 if self.isDemonstrating, let started = self.demoStartedAt,
-                   Date().timeIntervalSince(started) > 20 {
+                   Date().timeIntervalSince(started) > self.demoLength + 5 {
                     self.cancelDemo()
+                    self.expect(self.lastExpected ?? [])
                 }
             }
         }
@@ -315,7 +351,9 @@ final class EarSession {
             }
         })
         observers.append(center.addObserver(forName: AVAudioSession.mediaServicesWereResetNotification, object: session, queue: .main) { _ in
-            MainActor.assumeIsolated { self.restartIfRunning() }
+            MainActor.assumeIsolated {
+                if self.holders > 0 { self.recover() }
+            }
         })
     }
 }

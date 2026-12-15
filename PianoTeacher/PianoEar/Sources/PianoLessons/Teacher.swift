@@ -511,8 +511,8 @@ public enum Teacher {
         // Fill the bar if the tune is shorter than it.
         let bar = lesson.beatsPerBar
         let used = Double(events.count)
-        if used < bar { events.append(LessonEvent(beat: used, duration: bar - used, notes: [], hand: hand)) }
-        if used > bar { events = Array(events.prefix(Int(bar))) }
+        if used > bar { events = Array(events.prefix(Int(bar))) }   // 7/8: keep 3 beats…
+        events += restFill(from: Double(events.count), to: bar, hand: hand)   // …and rest the half beat left
         question.events = events
         return (question, allowed, home)
     }
@@ -583,9 +583,22 @@ public enum Teacher {
         let bar = lesson.beatsPerBar
         let duration: Double = Lesson.drawableDurations.contains(bar) ? bar : 2
         var events = [LessonEvent(beat: 0, duration: duration, notes: notes, hand: hand)]
-        if duration < bar { events.append(LessonEvent(beat: duration, duration: bar - duration, notes: [], hand: hand)) }
+        events += restFill(from: duration, to: bar, hand: hand)
         piece.events = events
         return piece
+    }
+
+    /// Rests from `start` to `end` in lengths the staff can draw (a 2.5-beat
+    /// gap in 9/8 becomes a half rest plus an eighth, not one odd rest).
+    static func restFill(from start: Double, to end: Double, hand: Hand) -> [LessonEvent] {
+        var out: [LessonEvent] = []
+        var b = start
+        while end - b > 1e-9 {
+            let d = MusicXMLImport.largestDrawable(atMost: end - b)
+            out.append(LessonEvent(beat: b, duration: d, notes: [], hand: hand))
+            b += d
+        }
+        return out
     }
 
     static func handOf(_ step: LessonStep, in lesson: Lesson) -> Hand {

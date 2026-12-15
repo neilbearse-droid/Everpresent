@@ -85,7 +85,9 @@ public struct Lesson: Codable, Sendable, Identifiable, Equatable {
 
     /// Length of one bar, in quarter-note beats.
     public var beatsPerBar: Double {
-        guard timeSignature.count == 2, timeSignature[1] > 0 else { return 4 }
+        // A zero or negative top number would make every bar zero beats long
+        // (and loops over bars never end).
+        guard timeSignature.count == 2, timeSignature[0] > 0, timeSignature[1] > 0 else { return 4 }
         return Double(timeSignature[0]) * 4 / Double(timeSignature[1])
     }
 

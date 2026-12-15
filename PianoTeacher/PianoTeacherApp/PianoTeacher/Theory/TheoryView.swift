@@ -166,8 +166,8 @@ struct TheoryView: View {
                     Spacer()
                     Button("Check", systemImage: "checkmark") { checkWritten(q) }
                         .glassButton(prominent: true, tint: .green)
-                        .disabled(written.isEmpty)
-                        .voiceButton("Check") { checkWritten(q) }
+                        .disabled(written.isEmpty || isAnswered(q))
+                        .voiceButton("Check", enabled: !written.isEmpty && !isAnswered(q)) { checkWritten(q) }
                 }
             }
             if wrongNow {
@@ -229,6 +229,7 @@ struct TheoryView: View {
         picked = i
         if Theory.check(q, choice: i) {
             if firstTry { right += 1 }
+            firstTry = false   // score each question once, however many times it's checked
             wrongNow = false
         } else {
             firstTry = false
@@ -239,6 +240,7 @@ struct TheoryView: View {
     private func checkWritten(_ q: Theory.Question) {
         if Theory.check(q, written: written) {
             if firstTry { right += 1 }
+            firstTry = false   // score each question once, however many times it's checked
             wrongNow = false
         } else {
             firstTry = false

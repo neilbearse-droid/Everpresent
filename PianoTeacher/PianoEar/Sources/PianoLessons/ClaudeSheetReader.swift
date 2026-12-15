@@ -146,12 +146,16 @@ public enum ClaudeSheetReader {
         let blocks = json["content"] as? [[String: Any]] ?? []
         guard let text = blocks.last(where: { $0["type"] as? String == "text" })?["text"] as? String,
               let textData = text.data(using: .utf8) else { throw Failure.unreadable("no answer") }
+        var score: SheetScore
         do {
-            var score = try JSONDecoder().decode(SheetScore.self, from: textData)
+            score = try JSONDecoder().decode(SheetScore.self, from: textData)
             score.title = score.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            return score
         } catch {
             throw Failure.unreadable(error.localizedDescription)
         }
+        // "Not sheet music" comes back as an empty score: don't replace the
+        // on-device reading with nothing.
+        guard score.hasNotes else { throw Failure.unreadable("no notes found on the page") }
+        return score
     }
 }

@@ -68,7 +68,7 @@ struct TimingCheckView: View {
         .navigationTitle("Timing Check")
         .navigationBarTitleDisplayMode(.inline)
         .onAppear { ear.acquire(); ear.expect([]) }
-        .onDisappear { ear.expect([]); ear.release() }
+        .onDisappear { ear.release() }
         .onChange(of: ear.verdictSerial) {
             guard phase == .running, let v = ear.lastVerdict, v.isCorrect else { return }
             onsets.append(v.onsetTime)

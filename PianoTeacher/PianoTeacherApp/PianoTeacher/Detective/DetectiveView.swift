@@ -21,6 +21,7 @@ struct DetectiveView: View {
     @State private var hinted: Int?
     @State private var heardWrong: Set<Int> = []
     @State private var line = ""
+    @State private var demoTask: Task<Void, Never>?
     @State private var demoing = false
     @State private var solved = false
     @State private var gaveUp = false
@@ -38,7 +39,12 @@ struct DetectiveView: View {
         .screenBackground(player.tint)
         .navigationTitle("Ear Detective")
         .onAppear { UIApplication.shared.isIdleTimerDisabled = true; ear.acquire() }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; ear.expect([]); ear.release() }
+        .onDisappear {
+            UIApplication.shared.isIdleTimerDisabled = false
+            demoTask?.cancel()
+            ear.cancelDemo()
+            ear.release()
+        }
         .onChange(of: ear.verdictSerial) { handle(ear.lastVerdict) }
         .countsAsPractice("detective")
     }
@@ -163,12 +169,23 @@ struct DetectiveView: View {
         playTune(c, intro: true)
     }
 
-    private func playTune(_ c: EarDetective.Case, intro: Bool = false) {
+    /// One demo at a time: a new one (or leaving the screen) cancels the last,
+    /// so an old tune can't finish later and take over what the ear listens for.
+    private func runDemo(_ notes: [DemoNote], after: @escaping () -> Void) {
+        demoTask?.cancel()
+        ear.cancelDemo()
         demoing = true
         ear.expect([])
-        Task {
-            await ear.demo(Teacher.demo(of: c.lesson, tempoScale: 0.8), then: [])
+        demoTask = Task {
+            await ear.demo(notes, then: [])
+            guard !Task.isCancelled else { return }
             demoing = false
+            after()
+        }
+    }
+
+    private func playTune(_ c: EarDetective.Case, intro: Bool = false) {
+        runDemo(Teacher.demo(of: c.lesson, tempoScale: 0.8)) {
             line = intro
                 ? "It starts on \(name(c.notes[0])). Find that, then work out the rest by ear!"
                 : "Sing it in your head, then find the next note."
@@ -180,11 +197,7 @@ struct DetectiveView: View {
         guard found < c.notes.count else { return }
         hints += 1
         hinted = c.notes[found]
-        demoing = true
-        ear.expect([])
-        Task {
-            await ear.demo([DemoNote(midi: c.notes[found], start: 0, duration: 0.8, step: 0)], then: [])
-            demoing = false
+        runDemo([DemoNote(midi: c.notes[found], start: 0, duration: 0.8, step: 0)]) {
             line = "That's the next note. It's lit up: play it!"
             listen(c)
         }
@@ -194,11 +207,7 @@ struct DetectiveView: View {
         gaveUp = true
         ear.expect([])
         line = "It was \(c.title)! Listen once more, then try another case."
-        demoing = true
-        Task {
-            await ear.demo(Teacher.demo(of: c.lesson, tempoScale: 0.8), then: [])
-            demoing = false
-        }
+        runDemo(Teacher.demo(of: c.lesson, tempoScale: 0.8)) {}
     }
 
     private func listen(_ c: EarDetective.Case) {

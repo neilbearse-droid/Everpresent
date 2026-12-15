@@ -51,6 +51,9 @@ public enum MusicXMLImport {
             throw Failure.notMusicXML
         }
         guard reader.sawScore else { throw Failure.notMusicXML }
+        guard !reader.timewise else {
+            throw Failure.broken("it's saved in the \u{201C}timewise\u{201D} layout. Export it again as ordinary (partwise) MusicXML")
+        }
         return try build(reader, id: id, fallbackTitle: fallbackTitle)
     }
 
@@ -68,6 +71,8 @@ public enum MusicXMLImport {
 
     final class Reader: NSObject, XMLParserDelegate {
         var sawScore = false
+        /// The rare measure-by-measure layout, which this reader doesn't handle.
+        var timewise = false
         var title: String?
         var movementTitle: String?
         var fifths: Int?
@@ -108,7 +113,8 @@ public enum MusicXMLImport {
             path.append(name)
             text = ""
             switch name {
-            case "score-partwise", "score-timewise": sawScore = true
+            case "score-partwise": sawScore = true
+            case "score-timewise": sawScore = true; timewise = true
             case "part" where path.count == 2:
                 part += 1
                 divisions = 1; cursor = 0; measureStart = 0; measureMax = 0; measureIndex = 0
@@ -168,9 +174,10 @@ public enum MusicXMLImport {
             case "note":
                 inNote = false
                 if isGrace { hadGrace = true; break }
-                if isCue { break }
                 let start = isChord ? lastStart : cursor
                 if !isChord { cursor += noteDuration; lastStart = start }
+                // Cue notes aren't played, but they do take up time in the bar.
+                if isCue { measureMax = max(measureMax, cursor - measureStart); break }
                 measureMax = max(measureMax, cursor - measureStart)
                 var midi: Int?
                 if !isRest, let letter = ["C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11][step] {

@@ -91,7 +91,6 @@ struct NoteRushView: View {
         }
         .onDisappear {
             clock?.cancel()
-            ear.expect([])
             ear.release()
         }
         .countsAsPractice("arcade-rush")

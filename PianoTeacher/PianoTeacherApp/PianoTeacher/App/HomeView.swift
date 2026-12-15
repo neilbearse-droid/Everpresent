@@ -214,6 +214,7 @@ struct HomeView: View {
         .onChange(of: profiles.map(\.profileID), initial: true) { _, ids in
             // Keep a valid player selected.
             if player.currentID == nil || !ids.contains(player.currentID!) { player.currentID = ids.first }
+            adoptUnownedHistory(to: ids.first)
             syncPlayer()
         }
         .onChange(of: player.currentID) { syncPlayer() }
@@ -224,6 +225,17 @@ struct HomeView: View {
 }
 
 extension HomeView {
+    /// Practice saved before anyone added a profile has no owner, and would
+    /// otherwise count for every kid (XP, badges, unlocks). Once the first
+    /// profile exists, it becomes theirs.
+    func adoptUnownedHistory(to owner: UUID?) {
+        guard let owner else { return }
+        var changed = false
+        for r in results where r.profileID == nil { r.profileID = owner; changed = true }
+        for l in logs where l.profileID == nil { l.profileID = owner; changed = true }
+        if changed { try? modelContext.save() }
+    }
+
     /// The Recital Prep card: the countdown, if there's a recital coming.
     fileprivate var recitalSubtitle: String {
         guard let plan = RecitalStore.load(player.currentID) else { return "A performance coming up? Let's get you ready" }

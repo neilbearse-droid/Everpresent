@@ -43,7 +43,7 @@ struct DynamicsView: View {
             ear.acquire()
             if let data = UserDefaults.standard.data(forKey: rangeKey) { range = try? JSONDecoder().decode(Dynamics.Range.self, from: data) }
         }
-        .onDisappear { ear.expect([]); ear.release() }
+        .onDisappear { ear.release() }
         .onChange(of: ear.loudnessSerial) { heard(ear.lastLoudness) }
         .onChange(of: ear.verdictSerial) {
             guard let v = ear.lastVerdict, !v.isCorrect, let t = target else { return }

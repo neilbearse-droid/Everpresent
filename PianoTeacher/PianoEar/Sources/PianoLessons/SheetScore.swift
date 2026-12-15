@@ -15,6 +15,11 @@ public struct SheetScore: Codable, Sendable, Equatable {
     public var keySignature: Int
     public var measures: [Measure]
 
+    /// True when at least one bar holds a real note (not just rests).
+    public var hasNotes: Bool {
+        measures.contains { m in (m.right + m.left).contains { !$0.midi.isEmpty } }
+    }
+
     public init(title: String, tempo: Double, timeSignature: [Int], keySignature: Int, measures: [Measure]) {
         self.title = title
         self.tempo = tempo
@@ -76,9 +81,17 @@ public struct SheetScore: Codable, Sendable, Equatable {
         public var longer: Length? { Length.allCases.firstIndex(of: self).flatMap { $0 > 0 ? Length.allCases[$0 - 1] : nil } }
     }
 
+    /// The meter the lesson will actually use: anything the staff can't show
+    /// (a Claude answer of 9/16 or 13/8) falls back to 4/4, and the bar
+    /// length must agree with it or notes land across the bar lines.
+    public var safeTimeSignature: [Int] {
+        timeSignature.count == 2 && (1...12).contains(timeSignature[0]) && [2, 4, 8].contains(timeSignature[1])
+            ? timeSignature : [4, 4]
+    }
+
     public var barBeats: Double {
-        guard timeSignature.count == 2, timeSignature[1] > 0 else { return 4 }
-        return Double(timeSignature[0]) * 4 / Double(timeSignature[1])
+        let ts = safeTimeSignature
+        return Double(ts[0]) * 4 / Double(ts[1])
     }
 
     // MARK: Pitch names

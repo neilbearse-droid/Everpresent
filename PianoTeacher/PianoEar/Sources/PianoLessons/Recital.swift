@@ -336,7 +336,11 @@ public enum Recital {
         switch p.phase {
         case .learn:
             // The next one or two sections not learned yet: hands separately, then together.
-            let learnedIDs = Set(before.filter { ($0.mode == nil || $0.mode == "teach") && $0.stars > 0 }.map(\.lessonID))
+            // Same 30-day window as `progress`, so the two agree on what's learned.
+            let window = plan.started.addingTimeInterval(-86_400 * 30)
+            let learnedIDs = Set(before.filter {
+                $0.date >= window && ($0.mode == nil || $0.mode == "teach") && $0.stars > 0
+            }.map(\.lessonID))
             var added = 0
             for s in secs where added < 2 {
                 let together = sec(s, twoHands ? .both : piece.hands)

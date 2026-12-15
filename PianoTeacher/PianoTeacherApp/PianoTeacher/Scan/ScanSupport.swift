@@ -148,14 +148,24 @@ enum APIKeyStore {
 
     static var hasKey: Bool { key != nil }
 
-    static func save(_ key: String) {
+    /// Saves (or, with an empty string, removes) the key. Returns false if the
+    /// Keychain refused; an existing key is only replaced once the new one is
+    /// stored, so a failed save never loses the old key.
+    @discardableResult
+    static func save(_ key: String) -> Bool {
         let base: [String: Any] = [kSecClass as String: kSecClassGenericPassword, kSecAttrService as String: service]
-        SecItemDelete(base as CFDictionary)
         let trimmed = key.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return }
+        guard !trimmed.isEmpty else {
+            let status = SecItemDelete(base as CFDictionary)
+            return status == errSecSuccess || status == errSecItemNotFound
+        }
+        let data = Data(trimmed.utf8)
+        let update = SecItemUpdate(base as CFDictionary, [kSecValueData as String: data] as CFDictionary)
+        if update == errSecSuccess { return true }
+        guard update == errSecItemNotFound else { return false }
         var add = base
-        add[kSecValueData as String] = Data(trimmed.utf8)
+        add[kSecValueData as String] = data
         add[kSecAttrAccessible as String] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
-        SecItemAdd(add as CFDictionary, nil)
+        return SecItemAdd(add as CFDictionary, nil) == errSecSuccess
     }
 }

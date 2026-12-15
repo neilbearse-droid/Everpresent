@@ -135,8 +135,8 @@ struct TeacherView: View {
         }
         .onDisappear {
             flow?.cancel()
+            tapTimer?.cancel()
             ear.cancelDemo()
-            ear.expect([])
             ear.release()
         }
         .onChange(of: ear.verdictSerial) { handle(ear.lastVerdict) }
@@ -1046,7 +1046,7 @@ struct TeacherView: View {
                              greatRhythms: greatRhythms, duets: duets, spotDrills: spotDrills,
                              seconds: Date().timeIntervalSince(startedAt))
         let after = before + [now]
-        let streak = Game.streak(logs, owner: player.owns)
+        let streak = Game.longestStreak(logs, owner: player.owns)
         var r = GameRewards()
         r.levelBefore = PlayerLevel(xp: Game.totalXP(before))
         r.levelAfter = PlayerLevel(xp: Game.totalXP(after))
@@ -1062,6 +1062,7 @@ struct TeacherView: View {
     private func openChest() {
         guard let unit = chestUnit else { return }
         let mine = results.filter { player.owns($0.profileID) }
+        guard !mine.contains(where: { $0.lessonID == Treasure.chestID(unit: unit) }) else { return }
         let before = mine.reduce(0) { $0 + $1.xp }
         modelContext.insert(LessonResult(lessonID: Treasure.chestID(unit: unit), playedAt: Date(), stars: 0,
                                          accuracy: 1, wrongAttempts: 0, seconds: 0,

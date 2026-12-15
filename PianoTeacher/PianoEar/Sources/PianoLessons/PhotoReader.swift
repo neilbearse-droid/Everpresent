@@ -330,7 +330,11 @@ struct Page {
         let xa = max(0, s.x0), xb = min(w - 1, s.x0 + Int(space * 3.5))
         func rows(_ from: Double, _ to: Double) -> Int {
             var n = 0
-            for y in max(0, Int(from))..<min(h, Int(to)) where (xa...xb).contains(where: { at(ink, $0, y) }) { n += 1 }
+            // A tightly cropped photo can put these rows off the image: clamp,
+            // and an empty range (lo >= hi) simply counts nothing.
+            let lo = max(0, Int(from)), hi = min(h, Int(to))
+            guard hi > lo else { return 0 }
+            for y in lo..<hi where (xa...xb).contains(where: { at(ink, $0, y) }) { n += 1 }
             return n
         }
         let above = rows(s.top - space * 2.2, s.top - space * 0.4)

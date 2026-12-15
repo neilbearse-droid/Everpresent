@@ -89,7 +89,6 @@ struct FixItView: View {
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
-            ear.expect([])
             ear.release()
         }
         .onChange(of: ear.verdictSerial) { handle(ear.lastVerdict) }

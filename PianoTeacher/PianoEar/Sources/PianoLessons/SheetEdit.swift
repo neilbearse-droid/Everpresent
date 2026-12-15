@@ -77,8 +77,10 @@ extension SheetScore {
             item.fingers = []
             put(item)
         case .removeTop:
+            // Find the top note in `notes` itself: `midi` skips names that don't
+            // parse, so its indexes can point at the wrong note.
             guard item.notes.count > 1, let top = item.midi.max(),
-                  let i = item.midi.firstIndex(of: top) else { return ref }
+                  let i = item.notes.firstIndex(where: { SheetScore.midi($0) == top }) else { return ref }
             item.notes.remove(at: i)
             item.fingers = []
             put(item)

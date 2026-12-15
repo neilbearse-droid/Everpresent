@@ -43,13 +43,18 @@ public struct PlayRecord: Sendable, Equatable {
     }
 
     /// A real lesson played (not a chest or quest reward, not the Arcade).
-    public var isLesson: Bool { mode != "chest" && mode != "quest" && mode != "arcade" && mode != "songbook" }
+    /// An allow-list on purpose: breathing, theory pages, mock exams and the
+    /// rest must not tick "finish a lesson" quests or lesson badges.
+    public var isLesson: Bool { mode == nil || Self.lessonModes.contains(mode!) }
+    static let lessonModes: Set<String> = ["teach", "play", "recital", "duet"]
+    /// Other ways of playing the piano that count as practice for daily goals.
+    static let practiceModes: Set<String> = ["fixit", "detective", "dynamics", "compose", "exam", "take"]
     /// An Arcade game.
     public var isArcade: Bool { mode == "arcade" }
     /// A song from the Song Book.
     public var isSongBook: Bool { mode == "songbook" }
     /// Time at the piano: lessons, Arcade games and Song Book songs.
-    public var isPlaying: Bool { isLesson || isArcade || isSongBook }
+    public var isPlaying: Bool { isLesson || isArcade || isSongBook || mode.map(Self.practiceModes.contains) == true }
 }
 
 // MARK: - Levels

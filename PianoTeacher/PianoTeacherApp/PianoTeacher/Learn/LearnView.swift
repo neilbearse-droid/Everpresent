@@ -18,6 +18,7 @@ struct LearnView: View {
 
     @State private var session: WaitModeSession
     @State private var heardWrong: Set<Int> = []
+    @State private var finishTask: Task<Void, Never>?
     @State private var showFinish = false
     /// Where notes went wrong (for Fix-it missions).
     @State private var slips: [FixIt.Spot] = []
@@ -90,7 +91,6 @@ struct LearnView: View {
         }
         .onDisappear {
             UIApplication.shared.isIdleTimerDisabled = false
-            ear.expect([])
             ear.release()
         }
         .onChange(of: ear.verdictSerial) { handle(ear.lastVerdict) }
@@ -178,8 +178,10 @@ struct LearnView: View {
             heardWrong = []
             ear.expect([])
             save()
-            Task {
+            finishTask?.cancel()
+            finishTask = Task {
                 try? await Task.sleep(for: .milliseconds(500))
+                guard !Task.isCancelled else { return }   // "Start over" got there first
                 showFinish = true
             }
         case .tryAgain(let heard):
@@ -192,6 +194,7 @@ struct LearnView: View {
     }
 
     private func restart() {
+        finishTask?.cancel()
         showFinish = false
         heardWrong = []
         session.restart()

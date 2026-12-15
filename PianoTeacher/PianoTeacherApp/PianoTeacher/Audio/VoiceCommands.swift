@@ -155,6 +155,8 @@ final class VoiceCommands {
 
     private func stopRecognition() {
         guard task != nil || request != nil else { isListening = false; return }
+        // Results already queued from this transcript must not fire again.
+        generation += 1
         ear.voiceTap.set(nil)
         request?.endAudio()
         task?.cancel()

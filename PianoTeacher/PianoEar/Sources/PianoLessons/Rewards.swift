@@ -101,7 +101,12 @@ public enum Treasure {
     public static let chestXP = 50
 
     /// Lesson id used to record an opened chest.
-    public static func chestID(unit: Int) -> String { "chest-unit-\(unit)" }
+    /// Keyed on the unit's first lesson, not its position: inserting a new
+    /// stage into the course must not shift which chests count as opened.
+    public static func chestID(unit: Int, units: [CourseUnit] = Course.units) -> String {
+        guard let first = units.first(where: { $0.id == unit })?.lessonIDs.first else { return "chest-unit-\(unit)" }
+        return "chest-\(first)"
+    }
 
     /// Units whose lessons all have at least one star.
     public static func completedUnits(starsByLesson: [String: Int], units: [CourseUnit] = Course.units) -> [Int] {
@@ -111,6 +116,6 @@ public enum Treasure {
     /// Completed units whose chest has not been opened yet.
     public static func chestsToOpen(starsByLesson: [String: Int], opened: Set<String>,
                                     units: [CourseUnit] = Course.units) -> [Int] {
-        completedUnits(starsByLesson: starsByLesson, units: units).filter { !opened.contains(chestID(unit: $0)) }
+        completedUnits(starsByLesson: starsByLesson, units: units).filter { !opened.contains(chestID(unit: $0, units: units)) }
     }
 }

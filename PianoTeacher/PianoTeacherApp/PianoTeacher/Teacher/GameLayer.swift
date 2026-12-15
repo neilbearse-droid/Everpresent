@@ -19,6 +19,12 @@ enum Game {
         return PracticeStats.streak(PracticeStats.secondsByDay(mine))
     }
 
+    /// Longest streak ever: for streak badges, which must not vanish after a day off.
+    static func longestStreak(_ logs: [PracticeLog], owner: (UUID?) -> Bool) -> Int {
+        let mine = logs.filter { owner($0.profileID) }.map { (date: $0.date, seconds: $0.seconds) }
+        return PracticeStats.longestStreak(PracticeStats.secondsByDay(mine))
+    }
+
     /// Today's plays, and everything before today.
     static func split(_ records: [PlayRecord], now: Date = Date()) -> (today: [PlayRecord], before: [PlayRecord]) {
         let start = Calendar.current.startOfDay(for: now)

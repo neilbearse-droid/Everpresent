@@ -135,8 +135,14 @@ public struct ScoreLayout: Sendable {
 
     /// Letter (C = 0 ... B = 6), octave and alteration (-1, 0, +1) for a key,
     /// sharps or flats depending on the key signature.
-    public static func spell(_ midi: Int, preferFlats: Bool) -> (letter: Int, octave: Int, alter: Int) {
+    public static func spell(_ midi: Int, preferFlats: Bool, key: Int = 0) -> (letter: Int, octave: Int, alter: Int) {
         let pc = ((midi % 12) + 12) % 12
+        // Keys with six or seven accidentals spell some white keys with the
+        // key's own letter: C♭ and F♭ in flat keys, E♯ and B♯ in sharp keys.
+        if key <= -6 && pc == 11 { return (0, midi / 12, -1) }                 // C♭ (sounds as B)
+        if key <= -7 && pc == 4 { return (3, midi / 12 - 1, -1) }              // F♭ (sounds as E)
+        if key >= 6 && pc == 5 { return (2, midi / 12 - 1, 1) }                // E♯ (sounds as F)
+        if key >= 7 && pc == 0 { return (6, midi / 12 - 2, 1) }                // B♯ (sounds as C)
         let sharp: [(Int, Int)] = [(0, 0), (0, 1), (1, 0), (1, 1), (2, 0), (3, 0), (3, 1), (4, 0), (4, 1), (5, 0), (5, 1), (6, 0)]
         let flat: [(Int, Int)] = [(0, 0), (1, -1), (1, 0), (2, -1), (2, 0), (3, 0), (4, -1), (4, 0), (5, -1), (5, 0), (6, -1), (6, 0)]
         let (letter, alter) = (preferFlats ? flat : sharp)[pc]
@@ -183,12 +189,12 @@ public struct ScoreLayout: Sendable {
         var b = barBeats
         while b < end - 1e-9 { positions.insert(b); b += barBeats }
         let sorted = positions.sorted()
-        let accidentalBeats = Set(lesson.events.enumerated().filter { needsAccidentalRoom($0.element, preferFlats: preferFlats, keyAlter: keyAlter) }.map(\.element.beat))
+        let accidentalBeats = Set(lesson.events.enumerated().filter { needsAccidentalRoom($0.element, preferFlats: preferFlats, keyAlter: keyAlter, key: lesson.keySignature) }.map(\.element.beat))
         // Chords with accidentals close together need extra columns of room.
         var accidentalColumns: [Double: Int] = [:]
         for e in lesson.events where accidentalBeats.contains(e.beat) {
-            let accSteps = e.notes.filter { needsAccidentalRoom(LessonEvent(beat: e.beat, duration: e.duration, notes: [$0], hand: e.hand), preferFlats: preferFlats, keyAlter: keyAlter) }
-                .map { n -> Int in let sp = Self.spell(n, preferFlats: preferFlats); return sp.octave * 7 + sp.letter }.sorted()
+            let accSteps = e.notes.filter { needsAccidentalRoom(LessonEvent(beat: e.beat, duration: e.duration, notes: [$0], hand: e.hand), preferFlats: preferFlats, keyAlter: keyAlter, key: lesson.keySignature) }
+                .map { n -> Int in let sp = Self.spell(n, preferFlats: preferFlats, key: lesson.keySignature); return sp.octave * 7 + sp.letter }.sorted()
             var cols = 1
             for (a, b) in zip(accSteps, accSteps.dropFirst()) where b - a < 6 { cols += 1 }
             accidentalColumns[e.beat] = max(accidentalColumns[e.beat] ?? 1, min(cols, 3))
@@ -214,7 +220,9 @@ public struct ScoreLayout: Sendable {
         beatMarks.append((beat: end, x: finalBarline))
 
         // Notes, rests, stems.
-        var measureAlter: [Int: Int] = [:]   // diatonic step -> alteration in force this bar
+        // Alteration in force this bar, per staff and diatonic step: a sharp in
+        // the right hand doesn't carry to the same note on the bass staff.
+        var measureAlter: [Int: Int] = [:]
         var currentBar = -1
         let order = lesson.events.indices.sorted { lesson.events[$0].beat < lesson.events[$1].beat }
         for i in order {
@@ -258,13 +266,14 @@ public struct ScoreLayout: Sendable {
             let headKind: HeadKind = base >= 4 ? .whole : (base >= 2 ? .half : .filled)
             var steps: [Int] = []
             for n in e.notes.sorted() {
-                let s = Self.spell(n, preferFlats: preferFlats)
+                let s = Self.spell(n, preferFlats: preferFlats, key: lesson.keySignature)
                 let step = s.octave * 7 + s.letter
-                let inForce = measureAlter[step] ?? keyAlter[s.letter] ?? 0
+                let alterKey = step + (staff == .bass ? 10_000 : 0)
+                let inForce = measureAlter[alterKey] ?? keyAlter[s.letter] ?? 0
                 var accidental: Accidental?
                 if s.alter != inForce {
                     accidental = s.alter == 1 ? .sharp : (s.alter == -1 ? .flat : .natural)
-                    measureAlter[step] = s.alter
+                    measureAlter[alterKey] = s.alter
                 }
                 heads.append(Head(midi: n, staff: staff, step: step, x: ex, kind: headKind, accidental: accidental,
                                   dotted: dotted, ledgers: Self.ledgers(step: step, staff: staff), eventIndex: i))
@@ -365,9 +374,9 @@ public struct ScoreLayout: Sendable {
         }
     }
 
-    private func needsAccidentalRoom(_ e: LessonEvent, preferFlats: Bool, keyAlter: [Int: Int]) -> Bool {
+    private func needsAccidentalRoom(_ e: LessonEvent, preferFlats: Bool, keyAlter: [Int: Int], key: Int) -> Bool {
         e.notes.contains { n in
-            let s = Self.spell(n, preferFlats: preferFlats)
+            let s = Self.spell(n, preferFlats: preferFlats, key: key)
             return s.alter != (keyAlter[s.letter] ?? 0) || s.alter != 0
         }
     }

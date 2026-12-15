@@ -60,7 +60,7 @@ struct EarLabView: View {
         }
         .navigationTitle("EarLab")
         .onAppear { ear.acquire(); setExpected(expected) }
-        .onDisappear { ear.expect([]); ear.release() }
+        .onDisappear { ear.release() }
         .onChange(of: ear.verdictSerial) {
             guard let v = ear.lastVerdict else { return }
             let ms = Int((v.decidedAt - v.onsetTime) * 1000)

@@ -484,8 +484,15 @@ public enum Studio {
         let pieces = level.repertoire.filter { prog[$0]?.polished == true }.count
         let tech = Technique.drills(for: level)
         let passed = tech.filter { prog[$0.id]?.polished == true }.count
-        let ear = records.filter { $0.lessonID.hasPrefix("drill-\(level.rawValue)-") && $0.accuracy >= 0.7 }.count
-        let sight = records.filter { $0.lessonID.hasPrefix("sight-\(level.rawValue)-") && $0.accuracy >= 0.7 }.count
+        // Distinct daily drills only: replaying today's (or the fixed mock-exam
+        // piece) over and over must not tick the requirement in one sitting.
+        func distinctGood(_ prefix: String) -> Int {
+            Set(records.filter {
+                $0.lessonID.hasPrefix(prefix) && !$0.lessonID.hasSuffix("-exam") && $0.accuracy >= 0.7
+            }.map(\.lessonID)).count
+        }
+        let ear = distinctGood("drill-\(level.rawValue)-")
+        let sight = distinctGood("sight-\(level.rawValue)-")
         let done = level.lessonIDs.filter { prog[$0]?.learned == true }.count
         return Readiness(level: level, piecesPolished: pieces, piecesNeeded: level.piecesNeeded,
                          techniquePassed: passed, techniqueTotal: tech.count, goodEarDrills: ear,
@@ -746,7 +753,8 @@ public enum Studio {
     /// A short, warm note at the top of the studio, in the buddy's voice.
     public static func teacherNote(buddy: Buddy, name: String?, records: [PlayRecord], homework: Homework,
                                    plan: [PracticeItem], now: Date, calendar: Calendar = .current) -> String {
-        let weekAgo = calendar.date(byAdding: .day, value: -7, to: calendar.startOfDay(for: now))!
+        // Today plus the six days before it: seven days, not eight.
+        let weekAgo = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now))!
         let days = Set(records.filter { $0.date >= weekAgo && $0.isPlaying }.map { calendar.startOfDay(for: $0.date) }).count
         let hwDone = homework.items.filter { isDone($0, records: records, calendar: calendar) }.count
         let left = plan.filter { !$0.done }.count

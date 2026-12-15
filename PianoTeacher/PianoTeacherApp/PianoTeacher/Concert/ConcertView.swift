@@ -18,7 +18,8 @@ struct ConcertView: View {
     var body: some View {
         Group {
             if let plan, !planning {
-                ConcertShow(plan: binding(plan), path: $path, replan: { planning = true }) {
+                ConcertShow(plan: binding(plan), path: $path, replan: { planning = true },
+                            reset: { ConcertStore.save(nil); self.plan = nil; planning = true }) {
                     cheer += 1
                 }
             } else {
@@ -184,10 +185,16 @@ private struct ConcertShow: View {
     @Binding var plan: ConcertPlan
     @Binding var path: [Route]
     let replan: () -> Void
+    let reset: () -> Void
     let cheer: () -> Void
     @Environment(PlayerState.self) private var player
     @State private var pdf: URL?
     @State private var confirmClear = false
+    @Query private var results: [LessonResult]
+    /// Who was playing before the show: put back when each performer leaves the stage.
+    @State private var host: UUID?
+    /// The piece being performed right now, and when the performer walked on.
+    @State private var onStage: (item: String, since: Date)?
 
     var body: some View {
         HStack(alignment: .top, spacing: 28) {
@@ -218,10 +225,13 @@ private struct ConcertShow: View {
                 }
             }
         }
-        .onAppear(perform: makePDF)
+        .onAppear {
+            backstage()
+            makePDF()
+        }
         .onChange(of: plan) { makePDF() }
         .confirmationDialog("Start a new concert?", isPresented: $confirmClear) {
-            Button("Start over", role: .destructive) { ConcertStore.save(nil); replan() }
+            Button("Start over", role: .destructive, action: reset)
         }
     }
 
@@ -268,24 +278,42 @@ private struct ConcertShow: View {
                 Button { set(item, played: true) } label: { Image(systemName: "checkmark") }
                     .glassButton()
                     .accessibilityLabel("Mark as played")
-                Button {
-                    if let id = UUID(uuidString: item.performerID) { player.currentID = id }
-                    set(item, played: true)
-                    path.append(.perform(item.pieceID, 100))
-                } label: {
+                Button { walkOn(item) } label: {
                     Label("Walk on", systemImage: "figure.wave").font(.headline)
                 }
                 .glassButton(prominent: isNext, tint: .purple)
-                .voiceButton("Walk on", enabled: isNext) {
-                    if let id = UUID(uuidString: item.performerID) { player.currentID = id }
-                    set(item, played: true)
-                    path.append(.perform(item.pieceID, 100))
-                }
+                .voiceButton("Walk on", enabled: isNext) { walkOn(item) }
             }
         }
         .padding(16)
         .glassPanel(cornerRadius: 20, tint: isNext ? .purple : nil)
         .opacity(item.played ? 0.7 : 1)
+    }
+
+    /// The performer takes the stage: results from the performance are saved
+    /// to them, not to whoever was holding the iPad.
+    private func walkOn(_ item: ConcertPlan.Item) {
+        if host == nil { host = player.currentID }
+        if let id = UUID(uuidString: item.performerID) { player.currentID = id }
+        onStage = (item.id, Date())
+        path.append(.perform(item.pieceID, 100))
+    }
+
+    /// Back from the stage: tick the piece off only if it was actually played
+    /// to the end, and hand the iPad back to whoever was running the show.
+    private func backstage() {
+        guard let stage = onStage else { return }
+        onStage = nil
+        if let item = plan.items.first(where: { $0.id == stage.item }) {
+            let performer = UUID(uuidString: item.performerID)
+            let played = results.contains {
+                $0.lessonID == item.pieceID && $0.mode == "recital" && $0.playedAt >= stage.since
+                    && (performer == nil || $0.profileID == performer)
+            }
+            if played { set(item, played: true) }
+        }
+        if let host { player.currentID = host }
+        host = nil
     }
 
     private func set(_ item: ConcertPlan.Item, played: Bool) {

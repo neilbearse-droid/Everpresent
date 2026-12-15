@@ -105,7 +105,6 @@ struct FindTheNoteView: View {
         }
         .onDisappear {
             isVisible = false
-            ear.expect([])
             ear.release()
         }
         .countsAsPractice("findTheNote")
