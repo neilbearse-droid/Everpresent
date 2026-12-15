@@ -195,3 +195,13 @@ and it makes a running order and a printable programme. On the night, tap
 - **Drills made for the weak spot.** A skill becomes a *focus* after at least 2 slips in 3 weeks and under 60% mastery. Each focus gets a fresh drill every day (`coach-<skill>-<key>-<day>`): a G-major tune full of F♯s, a skips-only melody, bass-clef reading, chord changes, a dotted-rhythm piece in Play mode, and so on. Playing the drill feeds the same model, so focus eases off as the skill improves.
 - **Where it shows:** the Pattern Coach screen (skill meters, focus cards with the buddy's explanation, "Practise it"), a "Coach's focus" card in the Studio, and "Patterns I've noticed" / "Going well" in the report for the real teacher.
 - **Why not a neural network:** two kids produce a few thousand notes. A per-skill model is the right size for that, and it can be tested: a simulated kid who forgets F♯ gets key signatures as their focus.
+
+## Note Sketch (Apple Pencil)
+
+Write notes on a grand staff with the Apple Pencil. Each note is read, redrawn neatly and played.
+
+- **Reading the ink** (`NoteSketch.recognise`, pure geometry, tested): an open loop is a whole note; an open loop with a stem is a half note; a filled head (scribbled or a dot) with a stem is a quarter; add a flag or a hooked stem for an eighth. Head and stem can be one stroke. The notehead's height gives the pitch: the grand staff is drawn so the two middle Cs meet, so every half space is one letter name. On 400 randomly wobbled synthetic notes it reads 96% right.
+- **Fingers edit, the Pencil writes:** tap a note to select and hear it, slide it up or down to change the pitch, and use Shorter / Longer / Delete.
+- **Fix my tune** (`TuneSmith.fix`): brings giant leaps an octave closer, shortens notes that hang over a bar line, ends on C, and holds the last note to fill the bar. Each change is explained.
+- **Add harmony** (`TuneSmith.harmony`): one left-hand chord per bar from C, F, G and Am, picked to fit the tune's notes, ending on C.
+- **Save** puts it in My Pieces, so it can be learned and played like any lesson.

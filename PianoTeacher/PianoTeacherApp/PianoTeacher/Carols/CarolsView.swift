@@ -18,7 +18,7 @@ struct CarolsView: View {
                 VStack(spacing: 18) {
                     ZStack(alignment: .top) {
                         Pip(mood: next == nil ? .cheering : .talking, size: 140)
-                        Text("🎅").font(.system(size: 54)).rotationEffect(.degrees(-18)).offset(x: 26, y: -30)
+                        Text("🎄").font(.system(size: 48)).offset(x: 70, y: 70)
                     }
                     SpeechBubble(text: next.map { "Let's start with \($0.title). \($0.hook)" }
                                  ?? "You've played every carol! Time for a Family Concert?")

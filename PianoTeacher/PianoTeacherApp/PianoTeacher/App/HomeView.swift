@@ -39,6 +39,8 @@ enum Route: Hashable {
     case explore
     /// Holiday Carols (shown on home in December).
     case carols
+    /// Note Sketch: write notes with the Apple Pencil.
+    case noteSketch
 }
 
 struct HomeView: View {
@@ -180,6 +182,7 @@ struct HomeView: View {
                 case .coach: PatternCoachView(path: $path)
                 case .explore: ExploreView(path: $path)
                 case .carols: CarolsView(path: $path)
+                case .noteSketch: NoteSketchView()
                 case .partners: PartnersView(path: $path)
                 case .fixIt(let id):
                     if let mission = FixIt.missionLesson(id) {
@@ -371,6 +374,7 @@ extension HomeView {
                                            ("alex", "Alex", ["29-minuet-in-g"])])
             ConcertStore.save(ConcertPlan(title: "Winter Concert", date: Date().addingTimeInterval(86_400 * 4), items: items))
         }
+        if spec == "noteSketch" { NoteSketchView.sample = true }
         if spec == "coach" {
             // A kid who keeps forgetting F♯ in G major, and is fine otherwise.
             var log: [SkillAttempt] = []
@@ -409,6 +413,7 @@ extension HomeView {
         case "coach": .coach
         case "explore": .explore
         case "carols": .carols
+        case "noteSketch": .noteSketch
         case "duet": .learn(Duets.prefix + "06-ode-to-joy")
         case "fixit" where parts.count > 1: .fixIt(parts.dropFirst().joined(separator: ":"))
         case "perform" where parts.count > 1: .perform(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)

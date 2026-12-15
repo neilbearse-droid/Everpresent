@@ -110,6 +110,8 @@ struct TheoryView: View {
             .glassButton(prominent: true, tint: .orange)
             .controlSize(.extraLarge)
             .voiceButton("Open this week's page") { open(homework) }
+            Button("Write notes with Apple Pencil", systemImage: "pencil.and.scribble") { path.append(.noteSketch) }
+                .glassButton(tint: .purple)
             Spacer()
         }
         .frame(maxWidth: .infinity)

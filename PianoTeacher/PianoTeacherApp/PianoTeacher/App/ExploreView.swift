@@ -42,6 +42,7 @@ struct ExploreView: View {
             Shelf(title: "Your music", items: holiday + [
                 Item(title: "Song Book", subtitle: "Chords for songs you love", symbol: "book.fill", color: .teal, route: .songBook),
                 Item(title: "My Pieces", subtitle: "Your teacher's sheet music", symbol: "doc.richtext.fill", color: .indigo, route: .myPieces),
+                Item(title: "Note Sketch", subtitle: "Write notes with Apple Pencil", symbol: "pencil.and.scribble", color: .purple, route: .noteSketch),
                 Item(title: "Melody Maker", subtitle: "Write your own tune", symbol: "music.quarternote.3", color: .mint, route: .melodyMaker),
                 Item(title: "Piano Partners", subtitle: "Duets for two", symbol: "person.2.fill", color: .orange, route: .partners),
                 Item(title: "Free Play", subtitle: "Play anything, see the notes", symbol: "sparkles", color: .blue, route: .freePlay),
