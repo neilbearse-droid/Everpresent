@@ -35,6 +35,8 @@ enum Route: Hashable {
     case dynamics, theory, teacherReport, concert
     /// Pattern Coach: mistake patterns and drills made for them.
     case coach
+    /// Everything that isn't on the home screen, grouped.
+    case explore
 }
 
 struct HomeView: View {
@@ -72,57 +74,40 @@ struct HomeView: View {
                 }
 
                 if ear.calibration == nil {
-                    Label("Set up the piano first so I can hear it properly.", systemImage: "exclamationmark.circle.fill")
-                        .font(.headline)
-                        .padding(.horizontal, 18).padding(.vertical, 10)
-                        .glassCapsule(tint: .orange)
+                    Button { path.append(.calibration) } label: {
+                        Label("Set up the piano first so I can hear it properly", systemImage: "exclamationmark.circle.fill")
+                            .font(.headline)
+                            .padding(.horizontal, 18).padding(.vertical, 10)
+                            .glassCapsule(tint: .orange, interactive: true)
+                    }
+                    .buttonStyle(.plain)
                 }
 
                 ContinueHero(results: results) { route in path.append(route) }
 
+                // Three big choices. Everything else lives in Explore.
                 GlassGroup(spacing: 24) {
-                    Grid(horizontalSpacing: 22, verticalSpacing: 22) {
-                        GridRow {
-                            HomeCard(title: "Practice Room", subtitle: "Any lesson, at your own pace or in time", symbol: "music.note.list", color: .green) {
-                                path.append(.lessons)
-                            }
-                            HomeCard(title: "Recital Prep", subtitle: recitalSubtitle, symbol: "star.fill", color: .yellow) {
-                                path.append(.recital)
-                            }
-                            HomeCard(title: "Arcade", subtitle: "Note Rush and \(player.buddy.name) Says. Beat your best!", symbol: "gamecontroller.fill", color: .pink) {
-                                path.append(.arcade)
-                            }
-                            HomeCard(title: "Piano Partners", subtitle: "Duets for two. Play together!", symbol: "person.2.fill", color: .orange) {
-                                path.append(.partners)
-                            }
-                            HomeCard(title: "Free Play", subtitle: "Play anything. I'll name the notes", symbol: "sparkles", color: .mint) {
-                                path.append(.freePlay)
-                            }
-                            HomeCard(title: "Loud & Soft", subtitle: "Whisper to giant. Play with feeling", symbol: "speaker.wave.3.fill", color: .cyan) {
-                                path.append(.dynamics)
-                            }
+                    HStack(spacing: 22) {
+                        HomeCard(title: "Lessons", subtitle: "Your path, one step at a time", symbol: "map.fill", color: .green) {
+                            path.append(.path)
                         }
-                        GridRow {
-                            HomeCard(title: "Set Up the Piano", subtitle: "Teach me what your piano sounds like", symbol: "slider.horizontal.3", color: .purple) {
-                                path.append(.calibration)
-                            }
-                            HomeCard(title: "Song Book", subtitle: "Type the chords of any song. Play it!", symbol: "book.fill", color: .teal) {
-                                path.append(.songBook)
-                            }
-                            HomeCard(title: "My Pieces", subtitle: "Snap your teacher\u{2019}s music. Learn it!", symbol: "doc.richtext.fill", color: .indigo) {
-                                path.append(.myPieces)
-                            }
-                            HomeCard(title: "Bug Hunt", subtitle: "Squash the bars that trip you up", symbol: "ladybug.fill", color: .red) {
-                                path.append(.bugs)
-                            }
-                            HomeCard(title: "Theory Workbook", subtitle: "This week's homework page", symbol: "pencil.and.list.clipboard", color: .brown) {
-                                path.append(.theory)
-                            }
-                            GrownUpsCard { path.append(.parent) }
+                        HomeCard(title: "Arcade", subtitle: "Games on the real piano", symbol: "gamecontroller.fill", color: .pink) {
+                            path.append(.arcade)
+                        }
+                        HomeCard(title: "Explore", subtitle: "Songs, recitals, theory and more", symbol: "square.grid.2x2.fill", color: .indigo) {
+                            path.append(.explore)
                         }
                     }
                 }
-                .frame(maxHeight: 360)
+                .frame(maxHeight: 300)
+
+                HStack(spacing: 14) {
+                    Spacer()
+                    Button("Set up piano", systemImage: "slider.horizontal.3") { path.append(.calibration) }
+                        .font(.subheadline.weight(.semibold))
+                        .glassButton()
+                    GrownUpsButton { path.append(.parent) }
+                }
             }
             .padding(36)
             .screenBackground(player.tint)
@@ -172,6 +157,7 @@ struct HomeView: View {
                 case .teacherReport: TeacherReportView(path: $path)
                 case .concert: ConcertView(path: $path)
                 case .coach: PatternCoachView(path: $path)
+                case .explore: ExploreView(path: $path)
                 case .partners: PartnersView(path: $path)
                 case .fixIt(let id):
                     if let mission = FixIt.missionLesson(id) {
@@ -399,6 +385,7 @@ extension HomeView {
         case "teacherReport": .teacherReport
         case "concert": .concert
         case "coach": .coach
+        case "explore": .explore
         case "duet": .learn(Duets.prefix + "06-ode-to-joy")
         case "fixit" where parts.count > 1: .fixIt(parts.dropFirst().joined(separator: ":"))
         case "perform" where parts.count > 1: .perform(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)
@@ -538,13 +525,17 @@ struct PressScale: ButtonStyle {
 
 /// The parent screen opens on a one-second press, so a tap from a small
 /// sibling does not wander in.
-private struct GrownUpsCard: View {
+private struct GrownUpsButton: View {
     let open: () -> Void
     @State private var holding = false
 
     var body: some View {
-        CardFace(title: "Grown-ups", subtitle: holding ? "Keep holding…" : "Press and hold to open", symbol: "person.2.fill", color: .gray)
-            .scaleEffect(holding ? 0.96 : 1)
+        Label(holding ? "Keep holding…" : "Grown-ups (hold)", systemImage: "person.2.fill")
+            .font(.subheadline.weight(.semibold))
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 16).padding(.vertical, 10)
+            .glassCapsule(interactive: true)
+            .scaleEffect(holding ? 0.94 : 1)
             .animation(.spring(duration: 1.0), value: holding)
             .onLongPressGesture(minimumDuration: 1.0, perform: open) { pressing in holding = pressing }
             .accessibilityAddTraits(.isButton)

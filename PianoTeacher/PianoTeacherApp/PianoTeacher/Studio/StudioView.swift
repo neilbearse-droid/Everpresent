@@ -279,18 +279,10 @@ struct StudioView: View {
 
     private var exploreButtons: some View {
         HStack(spacing: 14) {
-            Button("All lessons (path)", systemImage: "map.fill") { path.append(.path) }.glassButton()
-            Button("Song Book", systemImage: "book.fill") { path.append(.songBook) }.glassButton()
-            Button("Arcade", systemImage: "gamecontroller.fill") { path.append(.arcade) }.glassButton()
+            Button("All lessons", systemImage: "map.fill") { path.append(.path) }.glassButton()
             Button("Pattern Coach", systemImage: "chart.bar.xaxis") { path.append(.coach) }.glassButton()
-            Button("Bug Hunt", systemImage: "ladybug.fill") { path.append(.bugs) }.glassButton()
-            Button("Then & Now", systemImage: "waveform.circle.fill") { path.append(.thenAndNow) }.glassButton()
-            Button("Melody Maker", systemImage: "music.quarternote.3") { path.append(.melodyMaker) }.glassButton()
-            Button("Recital Prep", systemImage: "star.fill") { path.append(.recital) }.glassButton()
-            Button("My Pieces", systemImage: "doc.richtext.fill") { path.append(.myPieces) }.glassButton()
-            Button("Loud & Soft", systemImage: "speaker.wave.3.fill") { path.append(.dynamics) }.glassButton()
             Button("Theory", systemImage: "pencil.and.list.clipboard") { path.append(.theory) }.glassButton()
-            Button("Concert", systemImage: "music.mic") { path.append(.concert) }.glassButton()
+            Button("More", systemImage: "square.grid.2x2.fill") { path.append(.explore) }.glassButton()
         }
         .font(.headline)
     }
