@@ -46,6 +46,8 @@ Last updated 14 December 2026. These were built and tested in a Linux container 
 | Service | Example config parses for Tailscale (loopback, no TLS, public URL); `pair` prints it | **Passed** |
 | Network | Tailscale Funnel commands | **Untested** (checked against Tailscale's CLI source; not run on a Mac) |
 | Network | Physical Ultra reaches the Mac over trusted HTTPS, at home and on the iPhone hotspot | **Untested** |
+| Voice setup | `setup-voice.sh` writes a config the service loads (real paths, whisper_server, mock Claude), never edits an existing one | **Passed** (stand-in whisper programs) |
+| Voice setup | Model download from Hugging Face and a real transcription | **Untested** (Hugging Face is blocked here) |
 | Desk | `/desk` page, CSS and JS served with a strict content policy; nothing else under `/desk`; not in the API contract | **Passed** |
 | Desk | Portraits only for paired devices; bad names refused | **Passed** |
 | Desk | Headless Chromium with a fake microphone: pair, hold Space to record, transcript, edit, Ask, mock answer, history, still paired after reload, no page errors | **Passed** (demo service, mock) |

@@ -25,7 +25,7 @@ shell/scripts/run-service.sh --demo        # no config: fixtures + mock, http://
 ## Mac startup
 
 1. Install the tools: `brew install python@3.12 ffmpeg whisper-cpp xcodegen`.
-2. Make a private folder outside the repo, such as `~/ShellService/`. Copy `service/config.example.toml` into it as `config.toml`.
+2. Run `scripts/setup-voice.sh`. It downloads a Whisper model (about 550 MB) into `~/ShellService/models/`, tests it on a sample clip, and writes `~/ShellService/config.toml` with real transcription, mock Claude and this repo's paths filled in. (Copying `service/config.example.toml` by hand works too, but replace its `/path/to/…` placeholders.)
 3. Set up Tailscale Funnel by following `docs/network.md`. It gives the Mac a trusted `https://…ts.net` address that works at home and on the iPhone hotspot. The watch only talks to a trusted certificate that matches the hostname.
 4. Run `shell/scripts/run-service.sh`.
 5. Pair the watch. On the Mac, run `cd shell/service && .venv/bin/python -m shell_service pair`. It prints a code like `GX2Y-NW49`. On the watch, type the Watch address it prints (`https://` is optional) and the code. The code lasts 5 minutes, works once and burns after 5 wrong tries.
