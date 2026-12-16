@@ -326,14 +326,18 @@ struct PathView: View {
     private func nodeState(_ id: String, progress: [String: LessonProgress], next: String?) -> NodeState {
         if (progress[id]?.bestStars ?? 0) > 0 { return id == next ? .current : .done }
         if id == next { return .current }
+        // Shown by the skills check: open, and marked as already known.
+        if player.skipped.contains(id) { return .done }
         guard let i = lessons.firstIndex(where: { $0.id == id }) else { return .locked }
-        if unlockAll || i == 0 || (progress[lessons[i - 1].id]?.bestStars ?? 0) > 0 { return .open }
+        let prev = lessons[max(0, i - 1)].id
+        if unlockAll || i == 0 || (progress[prev]?.bestStars ?? 0) > 0 || player.skipped.contains(prev) { return .open }
         return .locked
     }
 
     /// The first lesson without any stars yet.
     private func nextLessonID(_ progress: [String: LessonProgress]) -> String? {
-        lessons.first { (progress[$0.id]?.bestStars ?? 0) == 0 }?.id ?? lessons.last?.id
+        let skipped = player.skipped
+        return lessons.first { (progress[$0.id]?.bestStars ?? 0) == 0 && !skipped.contains($0.id) }?.id ?? lessons.last?.id
     }
 }
 

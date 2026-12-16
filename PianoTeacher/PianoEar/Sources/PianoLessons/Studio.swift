@@ -439,7 +439,7 @@ public enum Studio {
                     p.bestPlay100 = max(p.bestPlay100, r.stars)
                     if r.stars >= 2 { goodDays[r.lessonID, default: []].insert(calendar.startOfDay(for: r.date)) }
                 }
-            } else if (r.mode == nil || r.mode == "teach") && r.stars > 0 {
+            } else if (r.mode == nil || r.mode == "teach" || r.mode == "placed") && r.stars > 0 {
                 p.learned = true
             }
             if r.isLesson { p.lastPlayed = max(p.lastPlayed ?? .distantPast, r.date) }
@@ -864,7 +864,8 @@ public enum MockExam {
     /// Whether this level's mock exam has been passed (a saved result with
     /// mode "exam" and a score of 60 or more).
     public static func passed(_ level: ExamLevel, records: [PlayRecord]) -> Bool {
-        records.contains { $0.lessonID == id(level) && $0.mode == "exam" && $0.score >= 60 }
+        // "placed": a skills check started the kid above this level.
+        records.contains { $0.lessonID == id(level) && ($0.mode == "exam" || $0.mode == "placed") && $0.score >= 60 }
     }
 }
 

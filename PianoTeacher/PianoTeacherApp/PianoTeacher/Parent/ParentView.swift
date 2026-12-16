@@ -7,6 +7,7 @@ import SwiftUI
 /// lesson progress, and the switches (unlock all, helpers, players).
 struct ParentView: View {
     @Environment(VoiceCommands.self) private var voice
+    @Environment(PlayerState.self) private var player
     @Query(sort: \Profile.createdAt) private var profiles: [Profile]
     @Query private var logs: [PracticeLog]
     @Query(sort: \LessonResult.playedAt, order: .reverse) private var results: [LessonResult]
@@ -50,6 +51,13 @@ struct ParentView: View {
                     Text("Settings").font(.display(28, weight: .bold))
                     VStack(alignment: .leading, spacing: 14) {
                         Toggle("Unlock all lessons", isOn: $unlockAll)
+                        LabeledContent("Starting point (\(player.name ?? "this player"))",
+                                       value: player.placement?.unit?.title ?? "Not set yet")
+                        Button("Redo the skills check for \(player.name ?? "this player")", systemImage: "scope") {
+                            player.setPlacement(nil, for: player.currentID)
+                        }
+                        Text("Clears the starting point. The home screen then offers the skills check again. Stars already earned are kept.")
+                            .font(.footnote).foregroundStyle(.secondary)
                         Toggle("Show note names and keyboard (helpers)", isOn: $showHelpers)
                         Toggle("Victory chimes", isOn: $chimes)
                         Toggle("Voice buttons (say \u{201C}Let\u{2019}s go\u{201D} to press)", isOn: Bindable(voice).enabled)

@@ -9,6 +9,8 @@ enum Route: Hashable {
     case teach(String)            // lesson id, with Pip
     case findTheNote, freePlay, calibration, timingCheck, parent, earLab, fixtureRecorder, path
     case arcade, noteRush, pipSays, songBook
+    /// Skills check: where a new player should start.
+    case placement
     case chartPractice(ChartSpec), jam(ChartSpec)
     /// The teacher's studio, and its ear-and-theory drills.
     case studio
@@ -85,6 +87,26 @@ struct HomeView: View {
                             .glassCapsule(tint: .orange, interactive: true)
                     }
                     .buttonStyle(.plain)
+                }
+
+                if player.placement == nil, player.currentID != nil,
+                   !results.contains(where: { $0.profileID == player.currentID }) {
+                    Button { path.append(.placement) } label: {
+                        HStack(spacing: 14) {
+                            Text("🎯").font(.system(size: 34))
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("New here? Find your starting point").font(.title2.bold())
+                                Text("Brand new, or already playing? A 3-minute skills check puts you in the right place.")
+                                    .font(.subheadline).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            Image(systemName: "chevron.right").font(.title3.bold()).foregroundStyle(.secondary)
+                        }
+                        .padding(.horizontal, 22).padding(.vertical, 16)
+                        .glassPanel(cornerRadius: 26, tint: .blue.opacity(0.25), interactive: true)
+                    }
+                    .buttonStyle(.plain)
+                    .voiceButton("Find my starting point") { path.append(.placement) }
                 }
 
                 ContinueHero(results: results) { route in path.append(route) }
@@ -183,6 +205,7 @@ struct HomeView: View {
                 case .explore: ExploreView(path: $path)
                 case .carols: CarolsView(path: $path)
                 case .noteSketch: NoteSketchView()
+                case .placement: PlacementView(path: $path)
                 case .partners: PartnersView(path: $path)
                 case .fixIt(let id):
                     if let mission = FixIt.missionLesson(id) {
@@ -375,6 +398,9 @@ extension HomeView {
             ConcertStore.save(ConcertPlan(title: "Winter Concert", date: Date().addingTimeInterval(86_400 * 4), items: items))
         }
         if spec == "noteSketch" { NoteSketchView.sample = true }
+        if spec == "placementCheck" { PlacementView.sampleRung = 4 }
+        if spec == "placementResult" { PlacementView.samplePassed = 10 }
+        if spec == "placedPath" { player.setPlacement(Placement.result(passed: 10), for: player.currentID) }
         if spec == "noteSketchEdit" { NoteSketchView.sample = true; NoteSketchView.sampleEdit = true }
         if spec == "coach" {
             // A kid who keeps forgetting F♯ in G major, and is fine otherwise.
@@ -415,6 +441,8 @@ extension HomeView {
         case "explore": .explore
         case "carols": .carols
         case "noteSketch", "noteSketchEdit": .noteSketch
+        case "placement", "placementCheck", "placementResult": .placement
+        case "placedPath": .path
         case "duet": .learn(Duets.prefix + "06-ode-to-joy")
         case "fixit" where parts.count > 1: .fixIt(parts.dropFirst().joined(separator: ":"))
         case "perform" where parts.count > 1: .perform(parts[1], parts.count > 2 ? Int(parts[2]) ?? 100 : 100)

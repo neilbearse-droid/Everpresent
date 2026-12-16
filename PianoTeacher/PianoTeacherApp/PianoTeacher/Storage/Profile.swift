@@ -65,8 +65,33 @@ final class PlayerState {
         didSet {
             UserDefaults.standard.set(currentID?.uuidString, forKey: "currentProfileID")
             outfit = Self.loadOutfit(for: currentID)
+            placement = Self.loadPlacement(for: currentID)
         }
     }
+    /// Where the skills check started this player (nil: not decided yet).
+    private(set) var placement: Placement.Result?
+
+    func setPlacement(_ result: Placement.Result?, for id: UUID?) {
+        let key = Self.placementKey(id)
+        if let result, let data = try? JSONEncoder().encode(result) {
+            UserDefaults.standard.set(data, forKey: key)
+        } else {
+            UserDefaults.standard.removeObject(forKey: key)
+        }
+        if id == currentID { placement = result }
+    }
+
+    func placement(for id: UUID?) -> Placement.Result? { Self.loadPlacement(for: id) }
+
+    private static func placementKey(_ id: UUID?) -> String { "placement-\(id?.uuidString ?? "none")" }
+
+    private static func loadPlacement(for id: UUID?) -> Placement.Result? {
+        guard let data = UserDefaults.standard.data(forKey: placementKey(id)) else { return nil }
+        return try? JSONDecoder().decode(Placement.Result.self, from: data)
+    }
+
+    /// Lessons the skills check showed this player already knows.
+    var skipped: Set<String> { placement?.skipped ?? [] }
     /// What Pip wears for this player (see `Wardrobe`).
     var outfit = PipOutfit() {
         didSet {
@@ -93,6 +118,7 @@ final class PlayerState {
     init() {
         currentID = UserDefaults.standard.string(forKey: "currentProfileID").flatMap(UUID.init(uuidString:))
         outfit = Self.loadOutfit(for: currentID)
+        placement = Self.loadPlacement(for: currentID)
     }
 
     /// Results belong to the current player. Results saved before profiles

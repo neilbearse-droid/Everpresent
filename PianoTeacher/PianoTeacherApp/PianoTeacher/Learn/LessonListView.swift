@@ -56,7 +56,9 @@ struct LessonListView: View {
 
                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 300), spacing: 22)], spacing: 22) {
                     ForEach(Array(lessons.enumerated()), id: \.element.id) { index, lesson in
-                        let unlocked = unlockAll || index == 0 || (any[lessons[index - 1].id]?.bestStars ?? 0) > 0
+                        let prev = lessons[max(0, index - 1)].id
+                        let unlocked = unlockAll || index == 0 || (any[prev]?.bestStars ?? 0) > 0
+                            || player.skipped.contains(prev) || player.skipped.contains(lesson.id)
                         LessonCard(number: index + 1, lesson: lesson, progress: progress[lesson.id], unlocked: unlocked) {
                             path.append(mode == .learn ? .learn(lesson.id) : .play(lesson.id, tempo))
                         }

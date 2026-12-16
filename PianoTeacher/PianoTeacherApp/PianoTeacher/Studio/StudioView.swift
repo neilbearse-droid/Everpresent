@@ -27,7 +27,10 @@ struct StudioSnapshot {
     static func make(results: [LessonResult], profileID: UUID?, owns: (UUID?) -> Bool,
                      favouriteSong: String?, now: Date = Date()) -> StudioSnapshot {
         let cal = Calendar.current
-        let records = results.filter { owns($0.profileID) }.map(\.record)
+        // The skills check's placement stands in for lessons and levels it proved.
+        let placed = UserDefaults.standard.data(forKey: "placement-\(profileID?.uuidString ?? "none")")
+            .flatMap { try? JSONDecoder().decode(Placement.Result.self, from: $0) }
+        let records = results.filter { owns($0.profileID) }.map(\.record) + (placed?.studioRecords() ?? [])
         let start = startDate(for: profileID)
         let days = max(0, cal.dateComponents([.day], from: start, to: cal.startOfDay(for: now)).day ?? 0)
         let week = days / 7

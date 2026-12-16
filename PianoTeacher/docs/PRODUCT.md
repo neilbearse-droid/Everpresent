@@ -205,3 +205,7 @@ Write notes on a grand staff with the Apple Pencil. Each note is read, redrawn n
 - **Fix my tune** (`TuneSmith.fix`): brings giant leaps an octave closer, shortens notes that hang over a bar line, ends on C, and holds the last note to fill the bar. Each change is explained.
 - **Add harmony** (`TuneSmith.harmony`): one left-hand chord per bar from C, F, G and Am, picked to fit the tune's notes, ending on C.
 - **Save** puts it in My Pieces, so it can be learned and played like any lesson.
+
+## Skills check (placement)
+
+A new player chooses "I'm brand new" (start at the very beginning) or "I can play a bit", which runs a 3-minute ladder of 15 short "play me this" rungs in course order: keys, five-finger, treble and bass reading, rhythm, 3/4, hands together, intervals, sharps, chords, key signatures, dotted rhythms, scales, arpeggios, minor keys. No helpers are shown: reading is part of the test. Each rung gets two tries, forgives a slip or two and slow reading, and the rhythm rungs judge long and short notes at whatever tempo the kid picks. The kid starts at the first unit they didn't prove. Earlier lessons are open and marked as known, and the Studio treats them (and levels below) as done. It never awards stars or XP. Grown-ups can redo it.
