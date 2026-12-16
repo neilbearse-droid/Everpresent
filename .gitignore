@@ -27,3 +27,7 @@ playwright-report/
 # Research working files (never committed)
 research_notes/
 reports/
+
+# Shell: private artwork copied in by shell/scripts/watch-art.sh (stays on the Mac)
+shell/watch/Shell/Resources/Assets.xcassets/AppIcon.appiconset/*.png
+shell/watch/Shell/Resources/Assets.xcassets/Agent-*.imageset/

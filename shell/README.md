@@ -61,6 +61,16 @@ The simulator only proves the flow on screen. Microphone quality, wrist-down beh
 
 The Waveshare ESP32-S3 board can be a second device over USB. Back up, flash, pair and run with `scripts/charm.sh`; see [`charm/README.md`](charm/README.md).
 
+## Artwork (private, optional)
+
+Keep agent portraits and the app icon in `~/ShellService/art/` (`splinter.png`,
+`leonardo.png`, … and `shell.png` for the icon). They never go in git.
+
+- **Charm:** the bridge sends them over USB when the charm connects.
+- **Watch:** run `scripts/watch-art.sh` once before building in Xcode. It copies
+  them into the app's asset catalog as git-ignored files. Without it the watch
+  shows initials, and Xcode warns that the app icon is missing.
+
 ## Recovery
 
 | Symptom | Fix |
