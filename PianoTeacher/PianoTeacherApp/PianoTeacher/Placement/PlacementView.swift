@@ -264,7 +264,9 @@ struct PlacementView: View {
                 VStack(alignment: .leading, spacing: 14) {
                     Text("YOUR STARTING POINT").font(.caption.bold()).foregroundStyle(.secondary)
                     Text(r.unit?.title ?? "The beginning").font(.display(44, weight: .bold))
-                    Text("\(r.unit?.stage ?? "") · \(r.level.name)").font(.title3).foregroundStyle(.secondary)
+                    let stage = r.unit?.stage ?? ""
+                    Text(stage == r.level.name || stage.isEmpty ? r.level.name : "\(stage) · \(r.level.name)")
+                        .font(.title3).foregroundStyle(.secondary)
                     if !r.skipped.isEmpty {
                         Text("The \(r.skipped.count) lessons before it are open, so you can go back to any of them.")
                             .font(.body).foregroundStyle(.secondary)
