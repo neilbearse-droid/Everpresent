@@ -128,6 +128,7 @@ static const Agent& current() {
 struct Portrait {
   String id;
   uint16_t* px = nullptr;
+  uint16_t* small = nullptr;  // kSmall x kSmall copy for the answer screen
   int w = 0, h = 0;
   uint32_t got = 0;
   bool ready = false;
@@ -135,6 +136,7 @@ struct Portrait {
 static std::vector<Portrait> portraits;
 static int loadingPortrait = -1;
 static constexpr int kMaxPortrait = 200;
+static constexpr int kSmall = 56;
 
 static Portrait* portraitFor(const String& id) {
   for (auto& p : portraits)
@@ -182,6 +184,18 @@ static void endPortrait(const String& id) {
   Portrait& p = portraits[loadingPortrait];
   p.ready = p.id == id && p.got == (uint32_t)p.w * p.h * 2;
   loadingPortrait = -1;
+  if (!p.ready) return;
+  if (!p.small) p.small = (uint16_t*)ps_malloc(kSmall * kSmall * 2);
+  if (p.small)  // nearest-neighbour is plenty for flat, bold art
+    for (int y = 0; y < kSmall; y++)
+      for (int x = 0; x < kSmall; x++)
+        p.small[y * kSmall + x] = p.px[(y * p.h / kSmall) * p.w + x * p.w / kSmall];
+}
+
+static int agentIndexByName(const String& name) {
+  for (size_t i = 0; i < agents.size(); i++)
+    if (agents[i].name == name) return i;
+  return -1;
 }
 
 static int agentIndex(const String& id) {
@@ -385,6 +399,19 @@ static void drawWaiting(const String& title) {
   for (int i = 0; i < 3; i++) g->fillCircle(W / 2 - 30 + i * 30, 262, 8, i < dots ? kGreen : kDark);
 }
 
+static void drawWorking() {
+  int i = agentIndexByName(workingName);
+  Portrait* p = i >= 0 ? portraitFor(agents[i].id) : nullptr;
+  if (!p) {
+    drawWaiting(workingName + " is thinking");
+    return;
+  }
+  g->draw16bitRGBBitmap(W / 2 - p->w / 2, 80, p->px, p->w, p->h);
+  drawCentered(300, workingName + " is thinking", shell_font_bold, kWhite);
+  int dots = (millis() / 400) % 4;
+  for (int k = 0; k < 3; k++) g->fillCircle(W / 2 - 30 + k * 30, 350, 8, k < dots ? kGreen : kDark);
+}
+
 static void drawReview() {
   drawText(kPad, kTop + 34, "Check what I heard", shell_font_bold, kGrey);
   drawLines(kTop + 50, kButtonsY);
@@ -401,6 +428,10 @@ static void drawConflict() {
 
 static void drawReady() {
   drawLines(kTop + 16, kButtonsY);
+  int i = agentIndexByName(answerAgent);
+  Portrait* p = i >= 0 ? portraitFor(agents[i].id) : nullptr;
+  if (p && p->small && scrollPx == 0)  // beside the name, until you scroll
+    g->draw16bitRGBBitmap(W - kPad - kSmall, kTop + 4, p->small, kSmall, kSmall);
   drawButton(kWide, "Done", kDark, kWhite);
 }
 
@@ -423,7 +454,7 @@ static void render() {
     case TRANSCRIBING: drawWaiting("Transcribing"); break;
     case REVIEW: drawReview(); break;
     case CONFLICT: drawConflict(); break;
-    case WORKING: drawWaiting(workingName + " is thinking"); break;
+    case WORKING: drawWorking(); break;
     case READY: drawReady(); break;
     case FAILED: drawFailed(); break;
   }
@@ -449,11 +480,11 @@ static void buildConflict() {
 
 static void buildReady() {
   lines.clear();
-  int i = -1;
-  for (size_t k = 0; k < agents.size(); k++)
-    if (agents[k].name == answerAgent) i = k;
+  int i = agentIndexByName(answerAgent);
   wrap(answerAgent, shell_font_bold, i >= 0 ? agents[i].color : kGreen, kTextW, 0);
-  if (provider == "mock") wrap("MOCK REPLY, not from Claude", shell_font_body, kRed, kTextW, 0);
+  bool pic = i >= 0 && portraitFor(agents[i].id);
+  // Keep the next line clear of the small portrait beside the name.
+  if (provider == "mock") wrap("MOCK REPLY, not from Claude", shell_font_body, kRed, kTextW, pic ? 12 : 0);
   wrap(summary, shell_font_bold, kWhite, kTextW, 10);
   if (details.length()) wrap(details, shell_font_body, rgb(210, 210, 210), kTextW, 14);
   if (gaps.length()) wrap("Missing: " + gaps, shell_font_body, kAmber, kTextW, 14);
