@@ -3,6 +3,7 @@
     python -m shell_charm pair --service http://127.0.0.1:8443 --code ABCD-EFGH
     python -m shell_charm run            # finds /dev/cu.usbmodem* by itself
     python -m shell_charm ports
+    python -m shell_charm status         # exit 0 ok, 2 service down, 3 not paired
 
 The pairing token is saved to ~/ShellService/charm.json (readable only by
 you), never in the repository.
@@ -66,6 +67,28 @@ def cmd_pair(args) -> None:
     print(f"Paired as {args.name}. Saved to {CONFIG}.")
 
 
+def cmd_status(args) -> None:
+    """One line about the link to the service. Exit 0 ok, 2 service down, 3 not paired."""
+    if not CONFIG.exists():
+        print("Not paired yet.")
+        sys.exit(3)
+    cfg = json.loads(CONFIG.read_text(encoding="utf-8"))
+    client = ServiceClient(cfg["service_url"], cfg["token"])
+    try:
+        client.health()
+        agents = [a for a in client.agents().get("agents", []) if a.get("available")]
+    except ServiceDown:
+        print(f"Shell service not running at {cfg['service_url']}.")
+        sys.exit(2)
+    except ApiError as e:
+        if e.status == 401:
+            print("This charm's pairing is no longer valid. Pair again.")
+            sys.exit(3)
+        print(f"Service error: {e.message}")
+        sys.exit(2)
+    print(f"OK: paired with {cfg['service_url']}, {len(agents)} agents available.")
+
+
 def open_port(path: str):
     import serial  # only the bridge needs pyserial; the service never imports it
 
@@ -93,12 +116,16 @@ def run(serial_port, session: Session, parser: protocol.Parser, stop=lambda: Fal
 def cmd_run(args) -> None:
     cfg = load_config()
     client = ServiceClient(cfg["service_url"], cfg["token"])
+    waiting = False
     while True:
         ports = [args.port] if args.port else find_ports()
         if not ports:
-            print("Waiting for the charm on USB...")
+            if not waiting:
+                print("Waiting for the charm on USB (plug it in)...")
+                waiting = True
             time.sleep(2)
             continue
+        waiting = False
         try:
             port = open_port(ports[0])
         except Exception as e:  # noqa: BLE001 - busy port, unplugged mid-open
@@ -130,8 +157,13 @@ def main(argv: list[str] | None = None) -> None:
     r = sub.add_parser("run")
     r.add_argument("--port", default=None)
     sub.add_parser("ports")
+    sub.add_parser("status")
     args = p.parse_args(argv)
-    {"pair": cmd_pair, "run": cmd_run, "ports": cmd_ports}[args.cmd](args)
+    commands = {"pair": cmd_pair, "run": cmd_run, "ports": cmd_ports, "status": cmd_status}
+    try:
+        commands[args.cmd](args)
+    except KeyboardInterrupt:
+        print("\nStopped.")
 
 
 if __name__ == "__main__":

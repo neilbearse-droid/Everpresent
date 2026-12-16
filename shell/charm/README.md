@@ -27,8 +27,7 @@ charm ──USB──▶ bridge (python -m shell_charm, on the Mac) ──HTTP�
 
 ## On the Mac
 
-You need the Shell service running (`shell/scripts/run-service.sh`) and Python
-3.11 or later (`brew install python@3.12`). Only one program can use the USB
+You need Python 3.11 or later and ffmpeg (`brew install python@3.12 ffmpeg`). Only one program can use the USB
 port at a time, so close `screen` or the Arduino serial monitor first.
 
 **1. Back up the board (about 3 minutes).** Copies all 16 MB of flash to
@@ -45,22 +44,29 @@ shell/scripts/charm.sh backup
 shell/scripts/charm.sh flash
 ```
 
-**3. Pair.** In a second Terminal tab:
+**3. Try it in demo mode.** One command starts a demo service, pairs the
+charm and runs the bridge. Ctrl-C stops all of it.
+
+```bash
+shell/scripts/charm.sh demo
+```
+
+In demo mode the transcript is always a sample sentence and replies are marked
+**MOCK REPLY**: it tests the screen, touch, microphone and cable, not your voice.
+
+**If anything is off:** `shell/scripts/charm.sh doctor` checks Python, ffmpeg,
+the USB port, the backup, the art folder and the pairing, and says what to fix.
+
+**With the real service** (your config, Whisper, Claude), pair once and run:
 
 ```bash
 (cd shell/service && .venv/bin/python -m shell_service pair)   # prints a code
 shell/scripts/charm.sh pair http://127.0.0.1:8443 ABCD-EFGH
-```
-
-**4. Run the bridge** and leave it running:
-
-```bash
 shell/scripts/charm.sh run
 ```
 
 The dot in the charm's top bar turns green when it can reach the service.
 Tap the circle to talk, swipe left or right to change agent, tap again to stop.
-With the mock Claude, answers carry a **MOCK REPLY** label.
 
 ## Agent portraits (optional)
 

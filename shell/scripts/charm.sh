@@ -7,6 +7,8 @@
 #   charm.sh restore FILE       write a backup (or Waveshare's factory .bin) back to the board
 #   charm.sh pair URL CODE      pair the bridge with the Shell service
 #   charm.sh run                run the bridge (talks to the charm over USB)
+#   charm.sh demo               one command: demo service + pairing + bridge (sample transcript, mock replies)
+#   charm.sh doctor             check everything and say what to fix
 #
 # Set CHARM_PORT to pick a port when more than one board is plugged in.
 set -euo pipefail
@@ -14,6 +16,16 @@ here="$(cd "$(dirname "$0")/.." && pwd)"
 charm="$here/charm"
 dist="$charm/firmware/dist"
 backups="$HOME/ShellService/charm-backups"
+
+service_venv() {
+  if [ ! -x "$here/service/.venv/bin/python" ]; then
+    py="$(command -v python3.12 || command -v python3)"
+    "$py" -m venv "$here/service/.venv"
+    "$here/service/.venv/bin/pip" install -q -r "$here/service/requirements.lock"
+  fi
+}
+
+bridge() { (cd "$charm" && .venv/bin/python -m shell_charm "$@"); }
 
 venv() {
   if [ ! -x "$charm/.venv/bin/python" ]; then
@@ -93,7 +105,66 @@ case "$cmd" in
     venv
     cd "$charm" && exec .venv/bin/python -m shell_charm run ${CHARM_PORT:+--port "$CHARM_PORT"}
     ;;
+  demo)
+    venv; service_venv
+    # A separate pairing file, so the demo never touches a real setup.
+    export SHELL_CHARM_CONFIG="$HOME/ShellService/charm-demo.json"
+    url="http://127.0.0.1:8443"
+    if curl -fsS "$url/v1/health" >/dev/null 2>&1; then
+      echo "A Shell service is already running on port 8443. Stop it first (Ctrl-C in its window)," >&2
+      echo "or use '$0 run' to connect the charm to it." >&2
+      exit 1
+    fi
+    log="$HOME/ShellService/demo-service.log"
+    mkdir -p "$HOME/ShellService"
+    echo "Starting the demo service (log: $log)..."
+    (cd "$here/service" && exec .venv/bin/python -m shell_service --demo serve) >"$log" 2>&1 &
+    svc=$!
+    trap 'kill $svc 2>/dev/null || true' EXIT INT TERM
+    for _ in $(seq 1 60); do
+      curl -fsS "$url/v1/health" >/dev/null 2>&1 && break
+      kill -0 "$svc" 2>/dev/null || { echo "The service stopped. Last lines of $log:" >&2; tail -5 "$log" >&2; exit 1; }
+      sleep 0.5
+    done
+    if ! bridge status >/dev/null; then
+      code=$(cd "$here/service" && .venv/bin/python -m shell_service --demo pair | sed -n 's/^Pairing code: //p')
+      [ -n "$code" ] || { echo "Couldn't get a pairing code." >&2; exit 1; }
+      bridge pair --service "$url" --code "$code" >/dev/null
+    fi
+    bridge status
+    echo "Demo mode: whatever you say, the transcript is a sample sentence and replies are MOCK."
+    echo "Tap the charm to talk. Ctrl-C stops everything."
+    bridge run ${CHARM_PORT:+--port "$CHARM_PORT"}
+    ;;
+  doctor)
+    ok=1
+    say() { printf '%-10s %s\n' "$1" "$2"; }
+    py="$(command -v python3.12 || command -v python3 || true)"
+    if [ -z "$py" ]; then say "Python" "missing. Fix: brew install python@3.12"; ok=0
+    elif ! "$py" -c 'import sys; sys.exit(sys.version_info < (3, 11))'; then
+      say "Python" "$("$py" --version) is too old. Fix: brew install python@3.12"; ok=0
+    else say "Python" "ok ($("$py" --version))"; fi
+    if command -v ffmpeg >/dev/null 2>&1; then say "ffmpeg" "ok"
+    else say "ffmpeg" "missing. Fix: brew install ffmpeg"; ok=0; fi
+    found=$(ls /dev/cu.usbmodem* /dev/ttyACM* 2>/dev/null || true)
+    if [ -n "$found" ]; then say "Charm" "ok, on $(echo "$found" | head -1)"
+    else say "Charm" "not found. Check the USB-C cable (some cables are charge-only)."; ok=0; fi
+    if ls "$backups"/charm-*.bin.sha256 >/dev/null 2>&1; then say "Backup" "ok"
+    else say "Backup" "none yet. Run: $0 backup"; fi
+    if [ -d "$HOME/ShellService/art" ]; then
+      say "Art" "$(ls "$HOME/ShellService/art"/*.png 2>/dev/null | wc -l | tr -d ' ') images in ~/ShellService/art"
+    else say "Art" "none (optional): unzip Shell.zip into ~/ShellService/art"; fi
+    if [ -x "$charm/.venv/bin/python" ]; then
+      for cfg in "$HOME/ShellService/charm.json" "$HOME/ShellService/charm-demo.json"; do
+        [ -f "$cfg" ] || continue
+        msg=$(SHELL_CHARM_CONFIG="$cfg" bridge status 2>&1 || true)
+        say "Pairing" "$(basename "$cfg"): $msg"
+        case "$msg" in *"not running"*) say "" "(that's fine until you start the service or $0 demo)";; esac
+      done
+    else say "Bridge" "not installed yet; the first $0 command installs it."; fi
+    if [ "$ok" = 1 ]; then echo "Ready. Next: $0 demo"; else echo "Fix the lines above, then run $0 doctor again."; exit 1; fi
+    ;;
   *)
-    sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 1
+    sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1
     ;;
 esac

@@ -163,3 +163,28 @@ def test_serial_loop_reads_frames_from_the_port(live, tmp_path, monkeypatch):
     port = FakePort(b"\x00garbage" + protocol.message("HELLO", "0.1.0", "v2"))
     cli.run(port, session, protocol.Parser(), stop=lambda: not port.data)
     assert charm.last("ROSTER")[2] == "splinter"
+
+
+def test_status_reports_ok_unpaired_and_down(live, tmp_path, monkeypatch, capsys):
+    import pytest
+
+    monkeypatch.setattr(cli, "CONFIG", tmp_path / "missing.json")
+    with pytest.raises(SystemExit) as e:
+        cli.main(["status"])
+    assert e.value.code == 3
+
+    paired(live, tmp_path, monkeypatch)
+    capsys.readouterr()  # drop the pairing message
+    cli.main(["status"])
+    assert capsys.readouterr().out.startswith("OK: paired with")
+
+    cfg = json.loads((tmp_path / "charm.json").read_text())
+    (tmp_path / "charm.json").write_text(json.dumps({**cfg, "token": "shl_wrong"}))
+    with pytest.raises(SystemExit) as e:
+        cli.main(["status"])
+    assert e.value.code == 3
+
+    (tmp_path / "charm.json").write_text(json.dumps({**cfg, "service_url": "http://127.0.0.1:9"}))
+    with pytest.raises(SystemExit) as e:
+        cli.main(["status"])
+    assert e.value.code == 2
