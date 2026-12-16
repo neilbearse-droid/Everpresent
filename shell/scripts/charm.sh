@@ -58,14 +58,20 @@ case "$cmd" in
     esptool read-flash 0 0x1000000 "$out"
     size=$(wc -c < "$out" | tr -d ' ')
     if [ "$size" -ne 16777216 ]; then echo "Backup is $size bytes, expected 16777216. Don't flash." >&2; exit 1; fi
-    shasum -a 256 "$out" > "$out.sha256"
+    (cd "$backups" && shasum -a 256 "$(basename "$out")" > "$(basename "$out").sha256")
     echo "Backup saved: $out"
     ;;
   flash)
     venv; check_dist
-    if ! ls "$backups"/charm-*.bin >/dev/null 2>&1; then
-      echo "No backup in $backups yet. Run: $0 backup" >&2; exit 1
+    # Only a backup that passed the size check has a .sha256 next to it.
+    good=""
+    for f in "$backups"/charm-*.bin; do
+      if [ -f "$f.sha256" ] && (cd "$backups" && shasum -a 256 -c "$(basename "$f").sha256" >/dev/null 2>&1); then good="$f"; fi
+    done
+    if [ -z "$good" ]; then
+      echo "No complete backup in $backups yet. Run: $0 backup" >&2; exit 1
     fi
+    echo "Backup found: $good"
     (cd "$dist" && esptool write-flash -z --flash-mode keep --flash-freq keep --flash-size keep \
       0x0 bootloader.bin 0x8000 partitions.bin 0xe000 boot_app0.bin 0x10000 shell_charm.bin)
     echo "Flashed. The charm restarts by itself."
@@ -74,7 +80,7 @@ case "$cmd" in
     file="${1:?Usage: $0 restore FILE.bin}"
     venv
     [ -f "$file" ] || { echo "No such file: $file" >&2; exit 1; }
-    if [ -f "$file.sha256" ]; then shasum -a 256 -c "$file.sha256" >/dev/null || { echo "Checksum mismatch: $file" >&2; exit 1; }; fi
+    if [ -f "$file.sha256" ]; then (cd "$(dirname "$file")" && shasum -a 256 -c "$(basename "$file").sha256" >/dev/null) || { echo "Checksum mismatch: $file" >&2; exit 1; }; fi
     esptool write-flash -z 0x0 "$file"
     echo "Restored $file."
     ;;
