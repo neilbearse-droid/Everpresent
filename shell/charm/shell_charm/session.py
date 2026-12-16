@@ -36,6 +36,7 @@ import uuid
 from collections.abc import Callable
 
 from . import protocol
+from .art import Portraits
 from .audio import pick_channel, wav
 from .client import ApiError, ServiceClient, ServiceDown
 
@@ -53,8 +54,10 @@ class Session:
         client: ServiceClient,
         send: Callable[[bytes], None],
         clock: Callable[[], float] = time.monotonic,
+        portraits: Portraits | None = None,
     ):
         self.client = client
+        self.portraits = portraits or Portraits()
         self.send = send
         self.clock = clock
         self.agents: dict[str, str] = {}
@@ -123,6 +126,8 @@ class Session:
             fields += [a["id"], a["display_name"], a.get("accent") or "#8FB339"]
         self.tell(*fields)
         self.tell("LINK", "ok", "")
+        for frame in self.portraits.frames_for([a["id"] for a in agents]):
+            self.send(frame)
 
     def on_rec(self, agent: str = "splinter", *rest: str) -> None:
         self.reset()

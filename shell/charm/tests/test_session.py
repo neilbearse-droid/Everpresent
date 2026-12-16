@@ -20,9 +20,14 @@ class Charm:
     def __init__(self):
         self.parser = protocol.Parser()
         self.seen: list[list[str]] = []
+        self.pictures: list[bytes] = []
 
     def __call__(self, data: bytes) -> None:
-        self.seen += [f.fields for f in self.parser.feed(data)]
+        for f in self.parser.feed(data):
+            if f.kind == protocol.PICTURE:
+                self.pictures.append(f.payload)
+            else:
+                self.seen.append(f.fields)
 
     def phases(self) -> list[str]:
         return [m[1] for m in self.seen if m[0] == "PHASE"]

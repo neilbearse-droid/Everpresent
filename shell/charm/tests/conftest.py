@@ -86,3 +86,12 @@ def live(tmp_path: Path):
     s = LiveService(tmp_path)
     yield s
     s.close()
+
+
+@pytest.fixture(autouse=True)
+def no_real_art(tmp_path: Path, monkeypatch):
+    """Tests never read ~/ShellService/art."""
+    folder = tmp_path / "art"
+    folder.mkdir()
+    monkeypatch.setenv("SHELL_CHARM_ART", str(folder))
+    return folder

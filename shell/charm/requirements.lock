@@ -6,6 +6,7 @@ esptool==5.7.0
 intelhex==2.3.0
 markdown-it-py==4.4.0
 mdurl==0.1.2
+pillow==13.0.0
 pycparser==3.12
 Pygments==2.21.0
 pyserial==3.5

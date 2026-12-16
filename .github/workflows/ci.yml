@@ -181,7 +181,7 @@ jobs:
       - name: Tests (includes OpenAPI contract drift)
         run: python -m pytest -q
       - name: Charm bridge tests (runs the real service in-process)
-        run: pip install pyserial==3.5 && python -m pytest -q ../charm/tests
+        run: pip install pyserial==3.5 pillow==13.0.0 && python -m pytest -q ../charm/tests
 
   shell-core:
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository || !startsWith(github.head_ref, 'claude/')

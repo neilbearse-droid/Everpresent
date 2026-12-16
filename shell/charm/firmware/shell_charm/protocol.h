@@ -17,6 +17,7 @@ constexpr uint8_t kMagic0 = 0xA5;
 constexpr uint8_t kMagic1 = 0x5A;
 constexpr uint8_t kMessage = 'M';
 constexpr uint8_t kAudio = 'A';
+constexpr uint8_t kPicture = 'P';  // Mac to charm: 4-byte offset + RGB565 pixels
 constexpr size_t kMaxPayload = 4096;
 constexpr size_t kMaxFrame = kMaxPayload + 6;
 constexpr char kSep = 0x1F;
@@ -59,7 +60,7 @@ class Parser {
         state_ = b == kMagic1 ? kType : (b == kMagic0 ? kWaitMagic1 : kWaitMagic0);
         return false;
       case kType:
-        if (b != kMessage && b != kAudio) return restart(b);
+        if (b != kMessage && b != kAudio && b != kPicture) return restart(b);
         frame_.type = b;
         state_ = kLen0;
         return false;

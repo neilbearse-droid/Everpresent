@@ -11,6 +11,8 @@ line or a dropped byte costs one frame, never the session.
 Types:
   M  message: UTF-8 fields joined by 0x1F. The first field names the message.
   A  audio (charm to Mac only): 16 kHz, 16-bit little-endian stereo frames.
+  P  picture bytes (Mac to charm only): 4-byte little-endian offset, then
+     RGB565 pixels. Sent between the messages ART and ARTEND.
 
 firmware/shell_charm/protocol.h is the C++ side of this file. The tests check
 the two against each other.
@@ -25,7 +27,8 @@ SEP = "\x1f"
 MAX_PAYLOAD = 4096
 MESSAGE = ord("M")
 AUDIO = ord("A")
-TYPES = {MESSAGE, AUDIO}
+PICTURE = ord("P")
+TYPES = {MESSAGE, AUDIO, PICTURE}
 
 
 @dataclass(frozen=True)

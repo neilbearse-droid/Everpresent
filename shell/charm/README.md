@@ -20,7 +20,7 @@ charm ──USB──▶ bridge (python -m shell_charm, on the Mac) ──HTTP�
 
 | Check | Result |
 |---|---|
-| Bridge tests against the real service in-process (fixture Whisper, mock Claude) | pass |
+| Bridge tests against the real service in-process (fixture Whisper, mock Claude), portraits included | pass |
 | `protocol.h` compiled with g++ and checked against the Python codec | pass |
 | Firmware compiles for ESP32-S3, no warnings in our code | pass |
 | Runs on the board, mic level, touch, screen | **not tested yet** |
@@ -62,6 +62,18 @@ The dot in the charm's top bar turns green when it can reach the service.
 Tap the circle to talk, swipe left or right to change agent, tap again to stop.
 With the mock Claude, answers carry a **MOCK REPLY** label.
 
+## Agent portraits (optional)
+
+Put one image per agent in `~/ShellService/art/`, named after the agent:
+`splinter.png`, `leonardo.png`, `donatello.png`, `michelangelo.png`,
+`raphael.png`, `karai.png`, `slash.png` (PNG, JPG or WebP). Square works best;
+anything else is fitted on black.
+
+The art stays on your Mac. It isn't in the repository or the firmware: the
+bridge shrinks each image to 160 × 160 and sends it over USB whenever the charm
+connects. To see new art, restart `charm.sh run`. Agents without an image keep
+their coloured circle. (Set `SHELL_CHARM_ART` to use a different folder.)
+
 ## Put the Waveshare demo back
 
 ```bash
@@ -101,6 +113,8 @@ The fonts are u8g2 subsets of Adobe's Helvetica BDFs from X11.
 
 - `M` — a message: UTF-8 fields separated by `0x1F`, e.g. `REC donatello`.
 - `A` — audio: 16 kHz, 16-bit, stereo (the bridge keeps the louder channel).
+- `P` — portrait bytes, Mac to charm: a 4-byte offset, then RGB565 pixels,
+  between the messages `ART id w h` and `ARTEND id`.
 
 Payloads are at most 4096 bytes. Bad frames are skipped and the parser resyncs
 on the next `A5 5A`.

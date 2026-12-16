@@ -123,6 +123,67 @@ static const Agent& current() {
   return agents.empty() ? splinter : agents[selected];
 }
 
+// Portraits arrive from the bridge after the roster (ART, then P frames, then
+// ARTEND). They live only in PSRAM: the firmware itself carries no artwork.
+struct Portrait {
+  String id;
+  uint16_t* px = nullptr;
+  int w = 0, h = 0;
+  uint32_t got = 0;
+  bool ready = false;
+};
+static std::vector<Portrait> portraits;
+static int loadingPortrait = -1;
+static constexpr int kMaxPortrait = 200;
+
+static Portrait* portraitFor(const String& id) {
+  for (auto& p : portraits)
+    if (p.id == id) return p.ready ? &p : nullptr;
+  return nullptr;
+}
+
+static void startPortrait(const String& id, int w, int h) {
+  loadingPortrait = -1;
+  if (w <= 0 || h <= 0 || w > kMaxPortrait || h > kMaxPortrait) return;
+  int i = 0;
+  for (; i < (int)portraits.size(); i++)
+    if (portraits[i].id == id) break;
+  if (i == (int)portraits.size()) portraits.push_back({});
+  Portrait& p = portraits[i];
+  if (p.px && (p.w != w || p.h != h)) {
+    free(p.px);
+    p.px = nullptr;
+  }
+  if (!p.px) p.px = (uint16_t*)ps_malloc((size_t)w * h * 2);
+  if (!p.px) return;
+  p.id = id;
+  p.w = w;
+  p.h = h;
+  p.got = 0;
+  p.ready = false;
+  loadingPortrait = i;
+}
+
+static void portraitBytes(const uint8_t* data, size_t n) {
+  if (loadingPortrait < 0 || n < 4) return;
+  Portrait& p = portraits[loadingPortrait];
+  uint32_t off = data[0] | (data[1] << 8) | (data[2] << 16) | ((uint32_t)data[3] << 24);
+  size_t len = n - 4, size = (size_t)p.w * p.h * 2;
+  if (off != p.got || off + len > size) {  // a lost frame: drop this portrait
+    loadingPortrait = -1;
+    return;
+  }
+  memcpy((uint8_t*)p.px + off, data + 4, len);
+  p.got += len;
+}
+
+static void endPortrait(const String& id) {
+  if (loadingPortrait < 0) return;
+  Portrait& p = portraits[loadingPortrait];
+  p.ready = p.id == id && p.got == (uint32_t)p.w * p.h * 2;
+  loadingPortrait = -1;
+}
+
 static int agentIndex(const String& id) {
   for (size_t i = 0; i < agents.size(); i++)
     if (agents[i].id == id) return i;
@@ -286,9 +347,13 @@ static void statusBar() {
 // --- drawing each screen -----------------------------------------------------------
 static void drawHome() {
   const Agent& a = current();
-  g->fillCircle(W / 2, 190, 92, a.color);
-  String initial = a.name.substring(0, 1);
-  drawCentered(190 + 34, initial, shell_font_bold, kBlack, 3);
+  if (Portrait* p = portraitFor(a.id)) {
+    g->draw16bitRGBBitmap(W / 2 - p->w / 2, 190 - p->h / 2, p->px, p->w, p->h);
+  } else {
+    g->fillCircle(W / 2, 190, 92, a.color);
+    String initial = a.name.substring(0, 1);
+    drawCentered(190 + 34, initial, shell_font_bold, kBlack, 3);
+  }
   drawCentered(322, a.name, shell_font_bold, kWhite);
   bool ok = bridgeAlive() && linkOk;
   if (ok) {
@@ -491,6 +556,11 @@ static void onMessage(uint8_t* payload, size_t n) {
     selected = k >= 0 ? k : 0;
     haveRoster = true;
     dirty = true;
+  } else if (cmd == "ART" && c >= 4) {
+    startPortrait(f[1], atoi(f[2]), atoi(f[3]));
+  } else if (cmd == "ARTEND" && c >= 2) {
+    endPortrait(f[1]);
+    if (screen == HOME && current().id == f[1]) dirty = true;
   } else if (cmd == "LINK" && c >= 2) {
     linkOk = String(f[1]) == "ok";
     linkNote = c >= 3 ? f[2] : "";
@@ -539,6 +609,7 @@ static void pumpSerial() {
       lastRx = millis();
       auto& fr = const_cast<charm::Frame&>(parser.frame());
       if (fr.type == charm::kMessage) onMessage(fr.payload, fr.length);
+      else if (fr.type == charm::kPicture) portraitBytes(fr.payload, fr.length);
     }
   }
 }

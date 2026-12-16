@@ -46,7 +46,8 @@ Last updated 14 December 2026. These were built and tested in a Linux container 
 | Service | Example config parses for Tailscale (loopback, no TLS, public URL); `pair` prints it | **Passed** |
 | Network | Tailscale Funnel commands | **Untested** (checked against Tailscale's CLI source; not run on a Mac) |
 | Network | Physical Ultra reaches the Mac over trusted HTTPS, at home and on the iPhone hotspot | **Untested** |
-| Charm | Bridge: 15 tests (protocol, audio, full flow against the real service in-process, conflict, retry, discard, unpaired) | **Passed** (fixture transcriber, mock) |
+| Charm | Bridge: 20 tests (protocol, audio, full flow against the real service in-process, conflict, retry, discard, unpaired, portraits) | **Passed** (fixture transcriber, mock) |
+| Charm | Portraits from `~/ShellService/art/` shown on the board | **Untested** on the board |
 | Charm | `protocol.h` compiled with g++ and checked against the Python codec | **Passed** |
 | Charm | Firmware compiles for ESP32-S3 (arduino-esp32 3.3.11), no warnings in our code | **Passed** |
 | Charm | Backup, flash and restore script refuses to flash without a backup or with bad checksums | **Passed** (no board attached) |

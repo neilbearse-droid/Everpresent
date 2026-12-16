@@ -89,12 +89,15 @@ def test_cpp_parser_agrees_with_python(tmp_path: Path):
         b"noise"
         + protocol.message("PHASE", "ready", "Donatello", "Check tracking — first.", "", "", "mock")
         + protocol.encode(protocol.AUDIO, bytes(range(256)) * 8)
+        + protocol.encode(protocol.PICTURE, bytes(range(256)) * 16)
         + b"\xa5\x5a\x4d\xff\xff"  # impossible length: skipped
         + protocol.message("PING")
     )
     out = subprocess.run([str(exe)], input=stream, capture_output=True, check=True).stdout
     frames = protocol.Parser().feed(out)
-    assert [f.kind for f in frames] == [protocol.MESSAGE, protocol.AUDIO, protocol.MESSAGE]
+    kinds = [protocol.MESSAGE, protocol.AUDIO, protocol.PICTURE, protocol.MESSAGE]
+    assert [f.kind for f in frames] == kinds
     assert frames[0].fields[3] == "Check tracking — first."
     assert frames[1].payload == bytes(range(256)) * 8
-    assert frames[2].fields == ["PING"]
+    assert frames[2].payload == bytes(range(256)) * 16
+    assert frames[3].fields == ["PING"]
