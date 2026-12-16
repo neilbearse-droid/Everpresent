@@ -698,7 +698,15 @@ struct PencilPad: UIViewRepresentable {
         canvas.backgroundColor = .clear
         canvas.isOpaque = false
         canvas.isScrollEnabled = false
-        canvas.tool = PKInkingTool(.pen, color: .systemBlue, width: 5)
+        // Chalky white marker: thick, textured, with a soft dark edge so it
+        // shows up on the light staff. Light style keeps PencilKit from
+        // flipping white ink to black in dark mode.
+        canvas.overrideUserInterfaceStyle = .light
+        canvas.tool = PKInkingTool(.crayon, color: .white, width: 22)
+        canvas.layer.shadowColor = UIColor.black.cgColor
+        canvas.layer.shadowOpacity = 0.55
+        canvas.layer.shadowRadius = 2.5
+        canvas.layer.shadowOffset = CGSize(width: 0, height: 1.5)
         canvas.delegate = context.coordinator
         let tap = UITapGestureRecognizer(target: context.coordinator, action: #selector(Coordinator.tapped(_:)))
         tap.allowedTouchTypes = [NSNumber(value: UITouch.TouchType.direct.rawValue)]
