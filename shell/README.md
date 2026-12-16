@@ -57,6 +57,10 @@ The simulator only proves the flow on screen. Microphone quality, wrist-down beh
 3. Put the watch and an awake Mac on the same trusted Wi-Fi. The watch must resolve the certificate's hostname to the Mac (see `docs/network.md`). Simulator `localhost` proves nothing here.
 4. Build to the watch from Xcode, pair it, and run the first demonstration in `docs/status.md`.
 
+## USB charm
+
+The Waveshare ESP32-S3 board can be a second device over USB. Back up, flash, pair and run with `scripts/charm.sh`; see [`charm/README.md`](charm/README.md).
+
 ## Recovery
 
 | Symptom | Fix |

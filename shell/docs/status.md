@@ -46,6 +46,11 @@ Last updated 14 December 2026. These were built and tested in a Linux container 
 | Service | Example config parses for Tailscale (loopback, no TLS, public URL); `pair` prints it | **Passed** |
 | Network | Tailscale Funnel commands | **Untested** (checked against Tailscale's CLI source; not run on a Mac) |
 | Network | Physical Ultra reaches the Mac over trusted HTTPS, at home and on the iPhone hotspot | **Untested** |
+| Charm | Bridge: 15 tests (protocol, audio, full flow against the real service in-process, conflict, retry, discard, unpaired) | **Passed** (fixture transcriber, mock) |
+| Charm | `protocol.h` compiled with g++ and checked against the Python codec | **Passed** |
+| Charm | Firmware compiles for ESP32-S3 (arduino-esp32 3.3.11), no warnings in our code | **Passed** |
+| Charm | Backup, flash and restore script refuses to flash without a backup or with bad checksums | **Passed** (no board attached) |
+| Charm | Runs on the board: screen, touch, mic level, USB link | **Untested** (board is on Neil's Mac) |
 | Gate 2 | First paid Claude call, Splinter plus one approved specialist, measured latency | **Untested** (needs an API key and approved files) |
 
 Failed: none. No check was skipped silently. Everything marked untested needs hardware, signing, a credential or a private file.
@@ -92,5 +97,5 @@ Then repeat steps 1 to 4 with `transcriber.provider = "whisper_cpp"` and your ow
 
 ## Not in this build
 
-- Spoken replies, an open microphone, automatic approval, autonomous actions, connected data, Drive, Ledger, briefings and training proposals. The ShellOS USB kit (`ShellOS/Mac/shell.py`) wasn't in this workspace. The whisper adapter follows the brief's description of it (raw 16 kHz mono s16 PCM, wrapped in WAV in an isolated temporary folder, Unicode kept), and nothing from the charm firmware was touched.
+- Spoken replies, an open microphone, automatic approval, autonomous actions, connected data, Drive, Ledger, briefings and training proposals. The ShellOS USB kit (`ShellOS/Mac/shell.py`) wasn't in this workspace. The whisper adapter follows the brief's description of it (raw 16 kHz mono s16 PCM, wrapped in WAV in an isolated temporary folder, Unicode kept), and nothing from the charm firmware was touched. The new USB charm lives in `shell/charm/` and is separate from ShellOS.
 - Remote endpoint and APNs (gate 3), complication and Action button (gate 4).

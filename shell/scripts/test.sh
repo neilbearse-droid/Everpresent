@@ -11,6 +11,8 @@ fi
 .venv/bin/ruff check "$here"
 .venv/bin/ruff format --check "$here"
 .venv/bin/python -m pytest -q
+.venv/bin/pip install -q pyserial==3.5
+.venv/bin/python -m pytest -q "$here/charm/tests"
 if command -v swift >/dev/null 2>&1; then
   (cd "$here/watch/ShellCore" && swift test)
 else
