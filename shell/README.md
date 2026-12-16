@@ -57,6 +57,21 @@ The simulator only proves the flow on screen. Microphone quality, wrist-down beh
 3. Put the watch and an awake Mac on the same trusted Wi-Fi. The watch must resolve the certificate's hostname to the Mac (see `docs/network.md`). Simulator `localhost` proves nothing here.
 4. Build to the watch from Xcode, pair it, and run the first demonstration in `docs/status.md`.
 
+## Desk (browser)
+
+Shell in the Mac's browser, using its microphone: pick an agent, hold Space (or
+click Talk), check and edit the transcript, Ask, read the answer. Recent
+answers stay in the right-hand column for 24 hours.
+
+- `scripts/desk.sh demo`: one command. A demo service (any recording gets a
+  sample transcript, replies are marked MOCK), a pairing code, and the page.
+- `scripts/desk.sh`: with the real service already running.
+
+The page lives at `/desk` on the service. It pairs like a device, remembers its
+pairing in the browser, and shows portraits from `~/ShellService/art/` to
+paired devices only. Browsers allow the microphone on the Mac itself
+(`127.0.0.1`) or over https, such as your Tailscale address.
+
 ## USB charm
 
 The Waveshare ESP32-S3 board can be a second device over USB. Back up, flash, pair and run with `scripts/charm.sh`; see [`charm/README.md`](charm/README.md).

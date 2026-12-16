@@ -46,6 +46,10 @@ Last updated 14 December 2026. These were built and tested in a Linux container 
 | Service | Example config parses for Tailscale (loopback, no TLS, public URL); `pair` prints it | **Passed** |
 | Network | Tailscale Funnel commands | **Untested** (checked against Tailscale's CLI source; not run on a Mac) |
 | Network | Physical Ultra reaches the Mac over trusted HTTPS, at home and on the iPhone hotspot | **Untested** |
+| Desk | `/desk` page, CSS and JS served with a strict content policy; nothing else under `/desk`; not in the API contract | **Passed** |
+| Desk | Portraits only for paired devices; bad names refused | **Passed** |
+| Desk | Headless Chromium with a fake microphone: pair, hold Space to record, transcript, edit, Ask, mock answer, history, still paired after reload, no page errors | **Passed** (demo service, mock) |
+| Desk | Real microphone in Safari or Chrome on the Mac | **Untested** |
 | Charm | Bridge: 20 tests (protocol, audio, full flow against the real service in-process, conflict, retry, discard, unpaired, portraits) | **Passed** (fixture transcriber, mock) |
 | Charm | Portraits from `~/ShellService/art/` shown on the board | **Untested** on the board |
 | Charm | `protocol.h` compiled with g++ and checked against the Python codec | **Passed** |

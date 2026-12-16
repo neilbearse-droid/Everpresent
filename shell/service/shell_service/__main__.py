@@ -22,6 +22,11 @@ DEFAULT_CONFIG = Path(os.environ.get("SHELL_CONFIG", "~/ShellService/config.toml
 
 def _settings(args) -> Settings:
     path = Path(args.config).expanduser()
+    if args.demo:  # demo means demo, even when a real config exists
+        s = default_settings(Path(args.data_dir or "./var").resolve())
+        if args.any_audio:
+            s.transcriber.fixture_transcripts = FIXTURES_DIR / "transcripts-live-demo.json"
+        return s
     if path.exists():
         return load_settings(path)
     if args.cmd in {"serve", "pair", "devices", "revoke", "cleanup"} and not args.demo:
@@ -135,6 +140,11 @@ def main(argv: list[str] | None = None) -> None:
     p.add_argument("--config", default=str(DEFAULT_CONFIG))
     p.add_argument("--demo", action="store_true", help="No config: fixtures and mocks in ./var")
     p.add_argument("--data-dir", default=None)
+    p.add_argument(
+        "--any-audio",
+        action="store_true",
+        help="With --demo: any recording gets a sample transcript (for a real microphone)",
+    )
     sub = p.add_subparsers(dest="cmd", required=True)
     sub.add_parser("serve")
     sub.add_parser("pair")

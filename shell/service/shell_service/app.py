@@ -6,7 +6,7 @@ from fastapi import Depends, FastAPI, Header, Query, Request
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import auth
+from . import auth, deskpage
 from .config import MAX_UPLOAD_BYTES, Settings
 from .db import Database
 from .errors import ShellError
@@ -296,4 +296,5 @@ def create_app(settings: Settings, db: Database, jobs: JobService) -> FastAPI:
     def clear_history(dev: Dev):
         return ClearOut(cleared=jobs.clear_history(dev.id))
 
+    deskpage.mount(app, db)
     return app

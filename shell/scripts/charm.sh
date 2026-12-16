@@ -118,7 +118,7 @@ case "$cmd" in
     log="$HOME/ShellService/demo-service.log"
     mkdir -p "$HOME/ShellService"
     echo "Starting the demo service (log: $log)..."
-    (cd "$here/service" && exec .venv/bin/python -m shell_service --demo serve) >"$log" 2>&1 &
+    (cd "$here/service" && exec .venv/bin/python -m shell_service --demo --any-audio serve) >"$log" 2>&1 &
     svc=$!
     trap 'kill $svc 2>/dev/null || true' EXIT INT TERM
     for _ in $(seq 1 60); do
@@ -132,7 +132,7 @@ case "$cmd" in
       bridge pair --service "$url" --code "$code" >/dev/null
     fi
     bridge status
-    echo "Demo mode: whatever you say, the transcript is a sample sentence and replies are MOCK."
+    echo "Demo mode: whatever you say, the transcript is the same sample sentence, and replies are MOCK."
     echo "Tap the charm to talk. Ctrl-C stops everything."
     bridge run ${CHARM_PORT:+--port "$CHARM_PORT"}
     ;;
