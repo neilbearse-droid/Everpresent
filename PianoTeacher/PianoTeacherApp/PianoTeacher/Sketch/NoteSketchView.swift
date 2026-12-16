@@ -22,6 +22,8 @@ struct NoteSketchView: View {
     @State private var mood: Pip.Mood = .talking
     @State private var showNames = true
     @State private var fingerDraws = false
+    /// Scribble marks (tap, tick, circle…) instead of drawing real notes.
+    @AppStorage("sketchQuickMarks") private var quickMarks = true
     @State private var clearInk = 0
     @State private var saved = false
     @State private var title = ""
@@ -126,6 +128,14 @@ struct NoteSketchView: View {
             Pip(mood: mood, size: 90)
             SpeechBubble(text: line).font(.title3)
             Spacer()
+            Button(quickMarks ? "Scribble marks" : "Real notes", systemImage: quickMarks ? "scribble" : "music.note") {
+                quickMarks.toggle()
+                mood = .talking
+                line = quickMarks
+                    ? "Scribble marks: tap a dot for a quarter, tick for an eighth, circle for a half, circle and dot for a dotted half, round twice for a whole."
+                    : "Real notes: draw the notehead on its line or space, then the stem and any flag."
+            }
+            .glassButton(prominent: quickMarks)
             Button(showNames ? "Names on" : "Names off", systemImage: "textformat") { showNames.toggle() }
                 .glassButton(prominent: showNames)
             Button(fingerDraws ? "Finger draws" : "Pencil draws", systemImage: fingerDraws ? "hand.point.up.left" : "applepencil") {
@@ -138,8 +148,12 @@ struct NoteSketchView: View {
     /// Notes to drag onto the staff: for fingers, or when there's no Pencil.
     private var palette: some View {
         HStack(spacing: 12) {
-            Text("Drag a note onto the staff, or tap to add it at the end")
-                .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            if quickMarks {
+                markGuide
+            } else {
+                Text("Drag a note onto the staff, or tap to add it at the end")
+                    .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary)
+            }
             Spacer()
             ForEach(NoteSketch.Kind.allCases, id: \.self) { kind in
                 NoteTile(kind: kind, size: 46)
@@ -148,6 +162,24 @@ struct NoteSketchView: View {
                     .accessibilityLabel(kind.name)
                     .accessibilityAddTraits(.isButton)
                     .gesture(paletteGesture(kind))
+            }
+        }
+    }
+
+    /// The scribble alphabet, always in view while it's on.
+    private var markGuide: some View {
+        HStack(spacing: 4) {
+            ForEach(QuickMarks.guide, id: \.kind) { item in
+                HStack(spacing: 2) {
+                    MarkIcon(kind: item.kind).frame(width: 30, height: 30)
+                    Image(systemName: "arrow.right").font(.caption2.bold()).foregroundStyle(.secondary)
+                    NoteTile(kind: item.kind, size: 34)
+                }
+                .padding(.horizontal, 6).padding(.vertical, 2)
+                .glassPanel(cornerRadius: 12)
+                .accessibilityElement(children: .ignore)
+                .accessibilityLabel("\(item.how): \(item.kind.name)")
+                .onTapGesture { mood = .talking; line = "\(item.how) for a \(item.kind.name.lowercased())." }
             }
         }
     }
@@ -261,10 +293,21 @@ struct NoteSketchView: View {
     private func recognised(_ strokes: [[CGPoint]], layout: SketchLayout) {
         clearInk += 1
         let pts = strokes.map { $0.map { layout.staffPoint($0) } }
-        guard let reading = NoteSketch.recognise(pts) else {
-            mood = .thinking
-            line = "Hmm, I couldn't read that one. Draw a round notehead sitting on a line or in a space."
-            return
+        let reading: (x: Double, step: Int, kind: NoteSketch.Kind)
+        if quickMarks {
+            guard let m = QuickMarks.read(pts) else {
+                mood = .thinking
+                line = "Hmm, I couldn't read that mark. Tap a dot, draw a tick, a circle, a circle and a dot, or go round twice."
+                return
+            }
+            reading = (m.x, m.step, m.kind)
+        } else {
+            guard let r = NoteSketch.recognise(pts) else {
+                mood = .thinking
+                line = "Hmm, I couldn't read that one. Draw a round notehead sitting on a line or in a space. Or switch on Scribble marks!"
+                return
+            }
+            reading = (r.x, r.step, r.kind)
         }
         let note = SketchNote(step: reading.step, kind: reading.kind)
         remember()
@@ -783,6 +826,48 @@ struct PencilPad: UIViewRepresentable {
             case .began: parent.onDrag(p, .began)
             case .changed: parent.onDrag(p, .changed)
             default: parent.onDrag(p, .ended)
+            }
+        }
+    }
+}
+
+
+/// A picture of the scribble mark for each note type.
+struct MarkIcon: View {
+    let kind: NoteSketch.Kind
+
+    var body: some View {
+        Canvas { ctx, size in
+            let w = size.width, h = size.height
+            let ink = GraphicsContext.Shading.color(.primary)
+            let style = StrokeStyle(lineWidth: 2.6, lineCap: .round, lineJoin: .round)
+            func circle(_ cx: CGFloat, _ cy: CGFloat, _ r: CGFloat) -> Path {
+                Path(ellipseIn: CGRect(x: cx - r, y: cy - r, width: r * 2, height: r * 2))
+            }
+            switch kind {
+            case .quarter:
+                ctx.fill(circle(w / 2, h / 2, w * 0.14), with: ink)
+            case .eighth:
+                var p = Path()
+                p.move(to: CGPoint(x: w * 0.18, y: h * 0.5))
+                p.addLine(to: CGPoint(x: w * 0.42, y: h * 0.78))
+                p.addLine(to: CGPoint(x: w * 0.85, y: h * 0.2))
+                ctx.stroke(p, with: ink, style: style)
+            case .half:
+                ctx.stroke(circle(w / 2, h / 2, w * 0.3), with: ink, style: style)
+            case .dottedHalf:
+                ctx.stroke(circle(w * 0.38, h / 2, w * 0.26), with: ink, style: style)
+                ctx.fill(circle(w * 0.86, h / 2, w * 0.08), with: ink)
+            case .whole:
+                // A spiral: twice round.
+                var p = Path()
+                for i in 0...80 {
+                    let t = Double(i) / 80 * 4 * .pi
+                    let r = w * (0.36 - 0.12 * t / (4 * .pi))
+                    let pt = CGPoint(x: w / 2 + r * cos(t), y: h / 2 + r * sin(t))
+                    if i == 0 { p.move(to: pt) } else { p.addLine(to: pt) }
+                }
+                ctx.stroke(p, with: ink, style: style)
             }
         }
     }

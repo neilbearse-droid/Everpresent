@@ -209,3 +209,7 @@ Write notes on a grand staff with the Apple Pencil. Each note is read, redrawn n
 ## Skills check (placement)
 
 A new player chooses "I'm brand new" (start at the very beginning) or "I can play a bit", which runs a 3-minute ladder of 15 short "play me this" rungs in course order: keys, five-finger, treble and bass reading, rhythm, 3/4, hands together, intervals, sharps, chords, key signatures, dotted rhythms, scales, arpeggios, minor keys. No helpers are shown: reading is part of the test. Each rung gets two tries, forgives a slip or two and slow reading, and the rhythm rungs judge long and short notes at whatever tempo the kid picks. The kid starts at the first unit they didn't prove. Earlier lessons are open and marked as known, and the Studio treats them (and levels below) as done. It never awards stars or XP. Grown-ups can redo it.
+
+## Note Sketch: scribble marks
+
+Real notes are hard to read from ink (filled vs hollow heads, wandering stems), so Note Sketch has a scribble alphabet, on by default: tap a dot = quarter, tick ✓ = eighth, circle = half, circle then a dot = dotted half, round twice = whole. Where the mark sits is the pitch. A guide strip shows the marks; "Real notes" switches back to the original reader.
