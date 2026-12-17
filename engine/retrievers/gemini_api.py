@@ -132,11 +132,15 @@ def parse_gemini_payload(payload: dict[str, Any]) -> ParsedResponse:
 ANSWER_MAX_TOKENS = 1200
 PRO_THINKING_BUDGET = 128  # the minimum Pro accepts
 PRO_THINKING_HEADROOM = 1024
-# Stable model a retired/unknown configured model falls back to (2.5 Pro was
-# deprecated for 2026-10-16 and refuses new users; Gemini 4 isn't GA yet).
-FALLBACK_MODEL = "gemini-3.6-flash"
+# Stable model a retired or unavailable configured model falls back to, once,
+# tagged in the payload. Matters for the Gemini 4 pins: a project whose tier
+# can't call them still gets an answer, labelled with the model that gave it.
+# 3.8 Flash is the current Flash (3.6 Flash is listed for retirement on
+# 2027-01-28).
+FALLBACK_MODEL = "gemini-3.8-flash"
 # Gemini 3 replaces thinkingBudget with thinkingLevel (sending both is an
-# error). "low" matches the consumer app's fast path, like OpenAI effort=low.
+# error) and Gemini 4 requires it. "low" matches the consumer app's fast path,
+# like OpenAI effort=low; Gemini 4 has no "minimal".
 GEMINI3_THINKING_LEVEL = "low"
 _MODEL_GONE_STATUS = {400, 404}
 

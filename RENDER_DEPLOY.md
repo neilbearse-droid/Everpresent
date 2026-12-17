@@ -148,8 +148,9 @@ Render bills per service, monthly:
 Plus OpenAI usage (~$5–10/mo for weekly runs, hard-capped per tenant).
 
 **Cheaper options:**
-- Switch the model to `gpt-4o-mini` (`OPENAI_MODEL` on api + worker) — cuts AI
-  cost ~10×.
+- Switch the model to `gpt-6-luna` (`OPENAI_MODEL` on api + worker), the model
+  free ChatGPT serves. It cuts the ChatGPT token cost about 20×; the $0.01
+  search fee per answer stays.
 - The worker is the pricey service because it runs a browser for the
   ChatGPT/Perplexity/Google scraping. If you only need the API-based
   measurement (OpenAI) at first, you can put the worker on a smaller plan —

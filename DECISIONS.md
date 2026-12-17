@@ -3,6 +3,76 @@
 Spec §11.7: when the spec is ambiguous, choose the smaller interpretation and
 note it here.
 
+## M71 — The measured models are re-pinned to what each app serves now (2026-12-17)
+
+The pins were one to two generations old, and one was dead: `gpt-5-mini`
+(Monitor's ChatGPT model) was retired on 2026-12-11.
+
+1. **The pins.** Economy is the model the app's free tier serves, standard
+   the one a paying user gets by default, premium the same unless the app has
+   a dearer model for paid plans. The deployment default (the Custom plan,
+   which is every tenant's default) is the standard column.
+
+   | Engine | Economy | Standard and default | Premium |
+   |---|---|---|---|
+   | ChatGPT | `gpt-6-luna` (was `gpt-5-mini`) | `gpt-6.2-sol` (was `gpt-5.6-terra`) | `gpt-6.2-sol` (was `gpt-5.6-sol`) |
+   | Claude | `claude-haiku-5-5` (was Haiku 4.5) | `claude-sonnet-5-5` (was Sonnet 4.6) | `claude-sonnet-5-5` |
+   | Gemini | `gemini-3.5-flash-lite` (unchanged) | `gemini-4-hydrogen` (was `gemini-3.6-flash`) | `gemini-4-carbon` (was `gemini-3.1-pro-preview`) |
+
+   Perplexity (`perplexity/sonar`) and Meta (`muse-spark-1.3`) are unchanged:
+   both are still the current ids at the same prices.
+2. **How the ids were checked.** The providers' docs were unreachable from
+   the build session, so ids come from their own code: OpenAI's Python SDK
+   model list, Anthropic's model table, Google's Gemini CLI source, and
+   LiteLLM's price list for Gemini 4 and for every price (all read
+   2026-12-17). Which model each app serves is from third-party reports:
+   ChatGPT Free and Go on GPT-6 Luna since 2026-10-07, Plus and above on
+   GPT-6.2 Sol since 2026-11-23; claude.ai on Sonnet 5.5 since 2026-09-28;
+   the Gemini app's Free tier on an Auto setting that mostly serves
+   Flash-Lite, with Gemini 4 Hydrogen in Flash's place since 2026-11-12.
+   None of it was confirmed by a live call. **The engine check in Admin is
+   the first real test**, as it was for Meta (M51).
+3. **Premium stops short of the opt-in top models.** GPT-6.2 Astra
+   ($8 / $40) is a picker choice on the dearest ChatGPT plans, and Opus 5.5
+   as claude.ai's paid default is reported but unconfirmed. Premium measures
+   what a paying user gets without choosing. Gemini 4 Carbon is the least
+   certain pin: paid Gemini plans were reported on Gemini 4 Argon, Argon is
+   listed as retired on 2026-12-15, and Carbon is taken as its successor
+   because it carries the same price.
+4. **Claude 5 needs a different request.** These models think by default and
+   thinking counts toward `max_tokens`, so a 1,024 cap could return an empty
+   answer. Claude 5 ids get `output_config.effort: low` (the same "fast
+   default" pin as OpenAI and Gemini) and 1,024 tokens of headroom.
+   `thinking` is left unset because its off switch differs per model.
+   Answers can therefore run longer than on Sonnet 4.6. Older ids keep the
+   old body.
+5. **A Claude refusal is an error, and no fallback model is asked.** Claude 5
+   can decline with HTTP 200. That, and any answer with no text, now raises
+   `BilledFailure` (Claude was the one adapter M70 missed). Anthropic's
+   server-side fallback is not enabled: it would record another model's
+   answer as this engine's. A 4xx now carries Anthropic's message, so a wrong
+   model id reads "model: <id>".
+6. **The search tool version is unchanged** (`web_search_20250305`). The
+   newer versions filter results with code and change the response's blocks;
+   the parser is fixture-tested on the old shape and no live key was
+   available to capture the new one.
+7. **Gemini falls back to `gemini-3.8-flash`** (was 3.6 Flash, listed for
+   retirement 2027-01-28) when a project can't call the pinned model, tagged
+   in the payload as before.
+8. **Utility models are not moved.** Sonnet 4.6 and Haiku 4.5 are still
+   active, and they are approved per tenant in the database: changing the
+   default would silently switch extraction and drafting off until each
+   tenant is re-approved. Haiku 5.5 is a tenth of the price; moving to it
+   means dropping `temperature` (a 400 there) and re-approving tenants.
+9. **Effect on data.** Every client's series breaks at its next run; the
+   model-change notice flags it. Cached memory twins from the old models are
+   not reused, so the next run re-asks them once.
+10. **Effect on cost** (the go/no-go cost model, three runs a week): Monitor $41 to
+    $39 a month, Diagnose $263 to $239, Command $556 to $454.
+11. **Guard.** `tests/test_model_pins.py` fails when a pinned model has no
+    price row, when `render.yaml` and the code defaults disagree, or when a
+    Claude pin carries a date suffix.
+
 ## M70 — Cost sweep: nothing is paid for twice, and every paid call is booked (2026-11-14)
 
 A sweep for spend that buys nothing. Bugs first, then settings.

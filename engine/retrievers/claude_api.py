@@ -22,9 +22,11 @@ from typing import Any
 import httpx
 
 from engine.retrievers.openai_api import (
+    BilledFailure,
     ParsedCitation,
     ParsedResponse,
     RetrievalOutcome,
+    _error_message,
     should_retry_transport,
 )
 
@@ -33,7 +35,26 @@ ANTHROPIC_VERSION = "2023-06-01"
 # max_uses 3: web search bills per search performed ($10/1k); consumer-style
 # queries rarely need more, so this caps the fee tail without changing the
 # answer for the typical case.
+#
+# The basic search tool version is kept on purpose. The newer versions have
+# Claude filter results with code before it reads them, which changes the
+# blocks a response carries (searches, results, sources). The parser below is
+# fixture-tested against this shape, and no live key was available to capture
+# the new one (DECISIONS M71).
 WEB_SEARCH_TOOL = {"type": "web_search_20250305", "name": "web_search", "max_uses": 3}
+# Consumer answers run a few hundred tokens; the cap bounds cost.
+ANSWER_MAX_TOKENS = 1024
+# Claude 5 models think before answering unless told otherwise, and thinking
+# counts toward max_tokens even though its text isn't returned. Left alone, a
+# 1,024-token cap can end in a cut-off or empty answer. Low effort skips
+# thinking on most simple questions and matches the app's fast default (the
+# same pin as OpenAI's reasoning effort and Gemini's thinking level); the
+# headroom covers the cases where it does think. `thinking` itself is left
+# unset: the off switch differs per model (and is an error on some), while
+# every Claude 5 model accepts an effort level.
+EFFORT_MODEL_PREFIXES = ("claude-sonnet-5", "claude-haiku-5", "claude-opus-5")
+REASONING_EFFORT = "low"
+THINKING_HEADROOM = 1024
 # 529 is Anthropic's "overloaded"; common under load, always transient.
 RETRYABLE_STATUS = {429, 500, 502, 503, 504, 529}
 
@@ -114,9 +135,14 @@ def build_request_body(
 ) -> dict[str, Any]:
     body: dict[str, Any] = {
         "model": model,
-        "max_tokens": 1024,
+        "max_tokens": ANSWER_MAX_TOKENS,
         "messages": [{"role": "user", "content": query_text.strip()}],
     }
+    if model.startswith(EFFORT_MODEL_PREFIXES):
+        # Earlier models (Sonnet 4.6, Haiku 4.5) don't think unless asked and
+        # Haiku 4.5 rejects an effort level, so they keep the plain body.
+        body["output_config"] = {"effort": REASONING_EFFORT}
+        body["max_tokens"] = ANSWER_MAX_TOKENS + THINKING_HEADROOM
     # The generic baseline persona has no prompt; send no system field rather
     # than an empty one.
     if persona_prompt.strip():
@@ -158,7 +184,13 @@ async def retrieve(
             if resp.status_code in RETRYABLE_STATUS and attempt < max_attempts:
                 await asyncio.sleep(2**attempt)
                 continue
-            resp.raise_for_status()
+            if resp.status_code >= 400:
+                # Carry Anthropic's own message: "model: <id>" on a 404 is how
+                # a retired or mistyped model pin shows up.
+                raise httpx.HTTPStatusError(
+                    f"Claude {resp.status_code}: {_error_message(resp)}",
+                    request=resp.request, response=resp,
+                )
             try:
                 payload = resp.json()
             except ValueError:
@@ -167,9 +199,21 @@ async def retrieve(
                     await asyncio.sleep(2**attempt)
                     continue
                 raise
+            parsed = parse_claude_payload(payload)
+            stop_reason = payload.get("stop_reason") or "unknown"
+            if stop_reason == "refusal":
+                # Claude 5 models can decline a request (HTTP 200). That is an
+                # error to show, never an answer that "doesn't mention the
+                # brand". No fallback model is asked: the answer would then be
+                # another model's, recorded as this engine's.
+                category = (payload.get("stop_details") or {}).get("category") or "no category"
+                raise BilledFailure(f"Claude declined to answer ({category})", parsed)
+            if not parsed.text:
+                # e.g. the output budget ran out before any answer text.
+                raise BilledFailure(f"Claude returned no answer text ({stop_reason})", parsed)
             return RetrievalOutcome(
                 payload=payload,
-                parsed=parse_claude_payload(payload),
+                parsed=parsed,
                 latency_ms=int((time.monotonic() - started) * 1000),
             )
     raise RuntimeError("unreachable")  # pragma: no cover

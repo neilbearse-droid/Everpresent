@@ -21,8 +21,21 @@ OPENAI_TOKEN_PRICES: dict[str, tuple[float, float]] = {
     "gpt-5.6": (5.00, 30.00),
     "gpt-5.5": (5.00, 30.00),
     "gpt-5.4": (2.50, 15.00),
-    "gpt-5-mini": (0.25, 2.00),
+    "gpt-5-mini": (0.25, 2.00),  # retired 2026-12-11; kept so old runs still price
     "gpt-5": (1.25, 10.00),
+    # GPT-6 range (ids from OpenAI's Python SDK, prices from LiteLLM's price
+    # list, both read 2026-12-17; OpenAI's own pricing page couldn't be
+    # reached). Luna is the small tier, Sol the main one, Astra the top one.
+    "gpt-6-luna": (0.10, 0.50),
+    "gpt-6.1-terra": (1.00, 5.00),
+    "gpt-6-sol": (2.00, 10.00),
+    "gpt-6.1-sol": (2.00, 10.00),
+    "gpt-6.2-sol": (2.00, 10.00),
+    "gpt-6-astra": (10.00, 50.00),
+    "gpt-6.2-astra": (8.00, 40.00),
+    "gpt-6.3-astra": (8.00, 40.00),
+    # An unlisted GPT-6 id is priced as Astra, so the spend cap errs high.
+    "gpt-6": (10.00, 50.00),
 }
 OPENAI_WEB_SEARCH_PER_1K_CALLS = 10.00
 _FALLBACK_TOKEN_PRICE = (2.50, 10.00)  # unknown model: assume gpt-4o-class
@@ -87,6 +100,15 @@ ANTHROPIC_TOKEN_PRICES: dict[str, tuple[float, float]] = {
     "claude-haiku": (1.00, 5.00),
     "claude-opus": (15.00, 75.00),
     "claude-sonnet": (3.00, 15.00),
+    # Claude 5 family (Anthropic's model table, cached 2026-11-03). Longest
+    # prefix wins, so the 4.x rows above still price older runs. Haiku 5.5 is
+    # $0.50 / $2.50 for a prompt over 100K tokens; a measured answer with
+    # three searches stays under that, so the base rate is used. The same text
+    # is about 30% more tokens on these models than on Sonnet 4.6.
+    "claude-haiku-5": (0.10, 0.50),
+    "claude-sonnet-5": (2.00, 10.00),
+    "claude-opus-5": (5.00, 25.00),
+    "claude-opus-5-5": (4.00, 20.00),
 }
 ANTHROPIC_WEB_SEARCH_PER_1K = 10.00
 _ANTHROPIC_FALLBACK = (3.00, 15.00)
@@ -110,6 +132,16 @@ def estimate_anthropic_cost_usd(
 # is on Google's own pricing page (ai.google.dev/gemini-api/docs/pricing, read
 # Oct 2026). Verify the token prices against that page.
 GEMINI_TOKEN_PRICES: dict[str, tuple[float, float]] = {
+    # Gemini 4 and 3.8 Flash: ids and prices from LiteLLM's price list, read
+    # 2026-12-17 (3.8 Flash also in Google's Gemini CLI source). Gemini 4 Argon
+    # is listed as retired on 2026-12-15; Carbon is the model at its price.
+    "gemini-4-hydrogen": (1.50, 7.50),
+    "gemini-4-neon": (3.00, 15.00),
+    "gemini-4-carbon": (4.00, 20.00),
+    "gemini-4-argon": (4.00, 20.00),
+    # An unlisted Gemini 4 id is priced as Carbon, so the spend cap errs high.
+    "gemini-4": (4.00, 20.00),
+    "gemini-3.8-flash": (0.75, 3.75),
     "gemini-3.6-flash": (1.50, 7.50),
     "gemini-3.5-flash-lite": (0.30, 2.50),
     "gemini-3.1-pro": (2.00, 12.00),

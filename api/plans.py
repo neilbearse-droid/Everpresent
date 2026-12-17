@@ -127,24 +127,33 @@ def cap_engines(surfaces: list[str], max_engines: int | None) -> list[str]:
 # Per-surface model by tier. Overrides the configured default so a plan's
 # model_tier actually moves cost. 'configured' (custom plan) falls back to the
 # deployment's settings. All real consumer models — no build-time models.
+#
+# Re-pinned 2026-12-17 (DECISIONS M71). Economy is the model each app's free
+# tier serves; standard is the one a paying user gets by default; premium is
+# the same unless the app has a dearer model for its paid plans.
 MODEL_TIERS: dict[str, dict[str, str]] = {
-    "openai_api": {"economy": "gpt-5-mini", "standard": "gpt-5.6-terra", "premium": "gpt-5.6-sol"},
+    # ChatGPT: GPT-6 Luna on Free and Go since 2026-10-07, GPT-6.2 Sol on Plus
+    # and above since 2026-11-23 (third-party reports; ids from OpenAI's SDK).
+    # `gpt-5-mini`, the earlier economy pin, was retired on 2026-12-11.
+    "openai_api": {"economy": "gpt-6-luna", "standard": "gpt-6.2-sol", "premium": "gpt-6.2-sol"},
     # One Perplexity-native model on the Agent API: `sonar-pro` has no slug
     # there, and the "presets" run OpenAI models (wrong engine to measure).
     "perplexity_api": {
         "economy": "perplexity/sonar", "standard": "perplexity/sonar",
         "premium": "perplexity/sonar",
     },
+    # claude.ai serves Sonnet 5.5 by default since 2026-09-28; Haiku 5.5 is
+    # the small current model. Current ids carry no date suffix.
     "claude_api": {
-        "economy": "claude-haiku-4-5-20251001",
-        "standard": "claude-sonnet-4-6",
-        "premium": "claude-sonnet-4-6",
+        "economy": "claude-haiku-5-5",
+        "standard": "claude-sonnet-5-5",
+        "premium": "claude-sonnet-5-5",
     },
-    # Gemini 3.x (2.5 Pro is deprecated for 2026-10-16). Gemini 4 "Argon":
-    # announced 30 Sept; GA 13 Oct 2026 (API; AI Mode for paid tiers). The
-    # tier re-pin is a separate decision (not this week).
-    "gemini_api": {"economy": "gemini-3.5-flash-lite", "standard": "gemini-3.6-flash",
-                   "premium": "gemini-3.1-pro-preview"},
+    # Gemini app: Free is an Auto setting that mostly serves Flash-Lite (since
+    # 2026-10-09); Gemini 4 Hydrogen took Flash's place on 2026-11-12; Gemini 4
+    # Carbon is the paid plans' model (Argon was retired on 2026-12-15).
+    "gemini_api": {"economy": "gemini-3.5-flash-lite", "standard": "gemini-4-hydrogen",
+                   "premium": "gemini-4-carbon"},
     # Muse Spark is the model the Meta AI app serves, so every tier measures it.
     "meta_api": {"economy": "muse-spark-1.3", "standard": "muse-spark-1.3",
                  "premium": "muse-spark-1.3"},

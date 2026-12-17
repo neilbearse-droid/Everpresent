@@ -60,4 +60,6 @@ client.
 
 - Per-tenant monthly spend caps are enforced before every API call — you can't
   get a surprise bill.
-- Switch `OPENAI_MODEL` to `gpt-4o-mini` (api + worker) to cut AI cost ~10×.
+- Switch `OPENAI_MODEL` to `gpt-6-luna` (api + worker), the model free ChatGPT
+  serves, to cut the ChatGPT token cost about 20×. The $0.01 search fee per
+  answer stays.

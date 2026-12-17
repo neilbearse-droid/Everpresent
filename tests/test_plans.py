@@ -36,7 +36,7 @@ def test_plan_limits_and_helpers():
     ]
     assert cap_engines(A_SURFACES, None) == sorted(A_SURFACES, key=A_SURFACES.index) or A_SURFACES
     # Model tier overrides the configured default; 'configured' falls back.
-    assert model_for("openai_api", "economy", "x") == "gpt-5-mini"
+    assert model_for("openai_api", "economy", "x") == "gpt-6-luna"
     assert model_for("openai_api", "configured", "gpt-4o") == "gpt-4o"
 
 
