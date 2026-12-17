@@ -140,6 +140,8 @@ struct TeacherView: View {
         .onDisappear {
             flow?.cancel()
             tapTimer?.cancel()
+            // Finished, but left before the celebration: keep the result.
+            if run.isFinished && !didSave { save() }
             ear.cancelDemo()
             ear.release()
         }
@@ -1024,6 +1026,8 @@ struct TeacherView: View {
         }
     }
 
+    @State private var didSave = false
+
     private func finish() {
         ear.expect([])
         line = "You did it!"
@@ -1093,11 +1097,14 @@ struct TeacherView: View {
         chestUnit = nil
         run = custom.map { TeacherRun(lesson: lesson, challenges: $0) } ?? TeacherRun(lesson: lesson)
         earFirstTry = 0; greatRhythms = 0; duets = 0; spotDrills = 0; slips = []
+        didSave = false
         startedAt = Date()
         begin()
     }
 
     private func save() {
+        guard !didSave else { return }
+        didSave = true
         let result = LessonResult(lessonID: lesson.id, playedAt: Date(), stars: run.stars,
                                          accuracy: run.accuracy, wrongAttempts: run.mistakes,
                                          seconds: Date().timeIntervalSince(startedAt),

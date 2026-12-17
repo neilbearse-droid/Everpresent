@@ -9,6 +9,7 @@ struct LessonIntro: View {
     let go: () -> Void
 
     @State private var appeared = false
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         let unit = Course.unit(containing: lesson.id)
@@ -43,9 +44,12 @@ struct LessonIntro: View {
                     Text(lesson.summary).font(.title2).foregroundStyle(.secondary)
                     HStack(spacing: 14) {
                         chip("\(challenges) challenges", "square.stack.3d.up.fill")
-                        chip("About 2 minutes", "clock.fill")
-                        chip(lesson.hands == .both ? "Both hands" : (lesson.hands == .left ? "Left hand" : "Right hand"),
-                             "hand.raised.fill")
+                        // About 20 seconds a challenge, rounded to whole minutes.
+                        chip("About \(max(1, Int((Double(challenges) * 20 / 60).rounded()))) min", "clock.fill")
+                        if !lesson.events.isEmpty {
+                            chip(lesson.hands == .both ? "Both hands" : (lesson.hands == .left ? "Left hand" : "Right hand"),
+                                 "hand.raised.fill")
+                        }
                     }
                     Button(action: go) {
                         Label("Let's go!", systemImage: "play.fill")
@@ -62,6 +66,15 @@ struct LessonIntro: View {
                 .frame(maxWidth: 560, alignment: .leading)
             }
             .padding(56)
+        }
+        // The title bar is hidden behind this card, so it needs its own way out.
+        .overlay(alignment: .topLeading) {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark").font(.title2.bold()).padding(14)
+            }
+            .glassButton()
+            .accessibilityLabel("Close")
+            .padding(24)
         }
         .onAppear {
             withAnimation(.spring(duration: 0.7, bounce: 0.45)) { appeared = true }

@@ -104,6 +104,12 @@ public enum Theory {
     public static func check(_ q: Question, written: [Int]) -> Bool {
         guard case .write(_, let notes, let anyOctave) = q.answer else { return false }
         if anyOctave { return written.count == notes.count && Set(written.map { $0 % 12 }) == Set(notes.map { $0 % 12 }) }
+        // A triad written an octave higher or lower is still the same triad.
+        if notes.count == 3, written.count == 3 {
+            let w = written.sorted(), n = notes.sorted()
+            let shift = w[0] - n[0]
+            if shift % 12 == 0, zip(w, n).allSatisfy({ $0 - $1 == shift }) { return true }
+        }
         return Set(written) == Set(notes) && written.count == notes.count
     }
 
@@ -158,8 +164,11 @@ public enum Theory {
                       keySignature: key, hands: clef, events: events, kind: .practice, concept: nil)
     }
 
+    /// "an" before note names that start with a vowel sound (A, E, F).
+    static func article(_ name: String) -> String { ["A", "E", "F"].contains(String(name.prefix(1))) ? "an" : "a" }
+
     static func shuffledChoices(_ right: String, wrong: [String], rng: inout SplitMix) -> Answer {
-        var options = Array(Set(wrong.filter { $0 != right })).sorted().prefix(3).map { $0 }
+        var options = Array(Array(Set(wrong.filter { $0 != right })).sorted().shuffledStable(&rng).prefix(3))
         options.append(right)
         options = options.shuffledStable(&rng)
         return .choice(options: options, correct: options.firstIndex(of: right)!)
@@ -182,7 +191,7 @@ public enum Theory {
             let clef = pick([Hand.right, .left])
             let m = pick(whiteKeys(clef).filter { clef == .right ? $0 >= 62 && $0 <= 79 : $0 >= 43 && $0 <= 57 })
             let name = letter(m)
-            return Question(id: id, kind: kind, prompt: "Write a \(name) on the \(clef == .right ? "treble" : "bass") staff.",
+            return Question(id: id, kind: kind, prompt: "Write \(article(name)) \(name) on the \(clef == .right ? "treble" : "bass") staff.",
                             music: nil, answer: .write(clef: clef, notes: [m], anyOctave: true),
                             explanation: "Count up from a note you know. In the \(clef == .right ? "treble clef, the clef curls around the G line" : "bass clef, the two dots sit either side of the F line"). Any \(name) on the staff is right.")
         case .noteValue:
@@ -295,7 +304,7 @@ public enum Theory {
             let white = (55...96).filter { whiteOffsets.contains($0 % 12) }
             let i = white.firstIndex(of: root)!
             let notes = [white[i], white[i + 2], white[i + 4]]
-            return Question(id: id, kind: kind, prompt: "Write a \(letter(root)) triad: three notes stacked line-line-line or space-space-space.",
+            return Question(id: id, kind: kind, prompt: "Write \(article(letter(root))) \(letter(root)) triad: three notes stacked line-line-line or space-space-space.",
                             music: nil, answer: .write(clef: .right, notes: notes, anyOctave: false),
                             explanation: "Start on \(letter(root)), skip a letter, then skip again: \(notes.map(letter).joined(separator: " – ")). On the staff they sit all on lines or all in spaces, like a snowman.")
         case .rhythm:

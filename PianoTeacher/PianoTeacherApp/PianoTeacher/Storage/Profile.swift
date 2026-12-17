@@ -66,8 +66,19 @@ final class PlayerState {
             UserDefaults.standard.set(currentID?.uuidString, forKey: "currentProfileID")
             outfit = Self.loadOutfit(for: currentID)
             placement = Self.loadPlacement(for: currentID)
+            placementRequested = UserDefaults.standard.bool(forKey: Self.redoKey(currentID))
         }
     }
+    /// A grown-up asked for the skills check again: the home screen offers it.
+    private(set) var placementRequested = false
+
+    func requestPlacement() {
+        setPlacement(nil, for: currentID)
+        UserDefaults.standard.set(true, forKey: Self.redoKey(currentID))
+        placementRequested = true
+    }
+
+    private static func redoKey(_ id: UUID?) -> String { "placementRedo-\(id?.uuidString ?? "none")" }
     /// Where the skills check started this player (nil: not decided yet).
     private(set) var placement: Placement.Result?
 
@@ -77,6 +88,10 @@ final class PlayerState {
             UserDefaults.standard.set(data, forKey: key)
         } else {
             UserDefaults.standard.removeObject(forKey: key)
+        }
+        if result != nil {
+            UserDefaults.standard.removeObject(forKey: Self.redoKey(id))
+            if id == currentID { placementRequested = false }
         }
         if id == currentID { placement = result }
     }
@@ -119,6 +134,7 @@ final class PlayerState {
         currentID = UserDefaults.standard.string(forKey: "currentProfileID").flatMap(UUID.init(uuidString:))
         outfit = Self.loadOutfit(for: currentID)
         placement = Self.loadPlacement(for: currentID)
+        placementRequested = UserDefaults.standard.bool(forKey: Self.redoKey(currentID))
     }
 
     /// Results belong to the current player. Results saved before profiles

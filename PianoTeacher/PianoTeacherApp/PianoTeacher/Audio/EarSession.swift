@@ -74,6 +74,7 @@ final class EarSession {
     func release() {
         holders = max(0, holders - 1)
         if holders == 0 {
+            cancelDemo()
             expect([])
             stop()
         }
@@ -82,7 +83,9 @@ final class EarSession {
     /// Notes the lesson expects next. Pass `[]` to judge nothing.
     func expect(_ notes: Set<Int>) {
         lastExpected = notes
-        mic.pipeline.expect(notes)
+        expectSerial += 1
+        // During a demo the ear stays deaf; the demo's end applies this.
+        if !isDemonstrating { mic.pipeline.expect(notes) }
     }
 
     /// Records raw microphone samples (the microphone must be running).
@@ -117,6 +120,9 @@ final class EarSession {
     /// `demoStartedAt`.
     private(set) var demoStartedAt: Date?
     @ObservationIgnored private var demoSerial = 0
+    /// Bumped by every `expect`, so a demo can tell whether a screen asked
+    /// for something new while it played.
+    @ObservationIgnored private var expectSerial = 0
     /// When the last analysis frame arrived (the watchdog's heartbeat).
     @ObservationIgnored private var lastFrameAt = Date()
     @ObservationIgnored private var watchdog: Task<Void, Never>?
@@ -140,6 +146,7 @@ final class EarSession {
         // The ear is deaf while the iPad plays, but if the demo is cut short
         // (watchdog, route change) recovery must listen for what comes next.
         lastExpected = expected
+        let expectAtStart = expectSerial
         isDemonstrating = true
         let a4 = calibration?.tuning.a4Hz ?? 440
         let rate = mic.sampleRate
@@ -172,7 +179,8 @@ final class EarSession {
         guard serial == demoSerial else { return }
         isDemonstrating = false
         demoStartedAt = nil
-        expect(expected)
+        // A screen that arrived during the demo wins over the demo's `then`.
+        expect(expectSerial == expectAtStart ? expected : (lastExpected ?? []))
     }
 
     /// Plays a burst of applause (the mock-recital audience). The ear is
@@ -206,14 +214,19 @@ final class EarSession {
         guard serial == demoSerial else { return }
         isDemonstrating = false
         demoStartedAt = nil
+        // Listen for whatever was asked for while the audience clapped.
+        mic.pipeline.expect(lastExpected ?? [])
     }
 
     /// Stops a demonstration early (leaving the screen, skipping).
     func cancelDemo() {
+        let wasDemo = isDemonstrating
         demoSerial += 1
         mic.stopPlaying()
         isDemonstrating = false
         demoStartedAt = nil
+        // Back to listening for what the screen wants now.
+        if wasDemo { mic.pipeline.expect(lastExpected ?? []) }
     }
 
     // MARK: Internals
@@ -264,7 +277,9 @@ final class EarSession {
                     continue
                 }
                 let stale = Date().timeIntervalSince(self.lastFrameAt) > 1.2
-                if stale || !self.mic.engineIsRunning {
+                // At most one restart every 2 s, so a route change can't loop.
+                if (stale || !self.mic.engineIsRunning), Date().timeIntervalSince(self.lastRestartAttempt) > 2 {
+                    self.lastRestartAttempt = Date()
                     self.recover()
                 }
                 // A demo that outlives its own sound has got stuck: let go of it

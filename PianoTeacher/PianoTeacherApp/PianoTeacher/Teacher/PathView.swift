@@ -74,19 +74,20 @@ struct PathView: View {
                 }
                 .scrollIndicators(.hidden)
                 .onAppear {
-                    if let next { proxy.scrollTo(next, anchor: .center) }
+                    // A little below centre, so the stage banner above isn't tucked under the title bar.
+                    if let next { proxy.scrollTo(next, anchor: UnitPoint(x: 0.5, y: 0.6)) }
                 }
             }
         }
         .padding(.horizontal, 28)
-        .screenBackground(player.tint)
+        .screenBackground(player.tint, bar: .visible)
         .sheet(isPresented: $showCloset) { ClosetView() }
         .sheet(isPresented: $showTrophies) { TrophyRoomView(earned: earnedBadges(mine)) }
         .sheet(isPresented: $showTimeMachine) {
             TimeMachineView(finished: Set(mine.filter { $0.stars > 0 }.map(\.lessonID)))
         }
         .overlay { ConfettiBurst(trigger: claimBurst).allowsHitTesting(false) }
-        .navigationTitle("Your Path")
+        .navigationTitle("Lessons")
         .navigationBarTitleDisplayMode(.inline)
     }
 
@@ -230,7 +231,7 @@ struct PathView: View {
     /// The start of a stage: "First Steps", "Prep A", … "Level 3".
     private func stageBanner(_ stage: CourseStage, progress: [String: LessonProgress]) -> some View {
         let ids = stage.units.flatMap(\.lessonIDs)
-        let done = ids.filter { (progress[$0]?.bestStars ?? 0) > 0 }.count
+        let done = ids.filter { (progress[$0]?.bestStars ?? 0) > 0 || player.skipped.contains($0) }.count
         return VStack(spacing: 8) {
             Text(stage.name.uppercased())
                 .font(.system(size: 44, weight: .black, design: .rounded))
@@ -254,7 +255,7 @@ struct PathView: View {
                     Text(unit.subtitle).font(.headline).opacity(0.85)
                 }
                 Spacer()
-                let done = unit.lessonIDs.filter { (progress[$0]?.bestStars ?? 0) > 0 }.count
+                let done = unit.lessonIDs.filter { (progress[$0]?.bestStars ?? 0) > 0 || player.skipped.contains($0) }.count
                 Text("\(done)/\(unit.lessonIDs.count)")
                     .font(.title2.bold().monospacedDigit())
                     .padding(.horizontal, 16).padding(.vertical, 8)

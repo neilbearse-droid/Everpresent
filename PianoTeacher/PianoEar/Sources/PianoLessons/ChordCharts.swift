@@ -126,7 +126,7 @@ public struct ChordSymbol: Sendable, Equatable, Hashable {
             ("maj7", .major7), ("M7", .major7), ("ma7", .major7),
             ("m7", .minor7), ("min7", .minor7), ("-7", .minor7),
             ("sus2", .sus2), ("sus4", .sus4), ("sus", .sus4), ("7sus4", .sus4),
-            ("dim", .diminished), ("dim7", .diminished), ("m7b5", .diminished),
+            ("dim", .diminished),
             ("aug", .augmented), ("+", .augmented),
             ("5", .power),
         ]
@@ -136,6 +136,7 @@ public struct ChordSymbol: Sendable, Equatable, Hashable {
             ("maj9", .major7), ("maj13", .major7), ("M9", .major7),
             ("m9", .minor7), ("m11", .minor7), ("min9", .minor7), ("m6", .minor), ("madd9", .minor), ("m(add9)", .minor),
             ("add9", .major), ("add2", .major), ("(add9)", .major), ("6", .major), ("69", .major), ("6/9", .major),
+            ("dim7", .diminished), ("m7b5", .diminished),
             ("9", .dominant7), ("11", .dominant7), ("13", .dominant7), ("7b9", .dominant7), ("7#9", .dominant7),
         ]
         if let hit = fallbacks.first(where: { $0.0 == lower }) { return (hit.1, true) }

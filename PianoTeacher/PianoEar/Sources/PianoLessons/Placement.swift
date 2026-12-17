@@ -5,7 +5,9 @@ import Foundation
 //
 // A ladder of short checkpoints, one per skill the course teaches, in the
 // course's own order. The kid climbs until a checkpoint beats them twice,
-// and starts at the first unit they didn't prove. Every checkpoint is a
+// and starts in the unit after the last one they proved. A few units have
+// no rung of their own (Motifs, the Pop Studio, 6/8): a kid who proves a
+// later skill skips them too, and can open them from the path any time. Every checkpoint is a
 // tiny lesson the ear already knows how to check (wait mode), with no
 // helpers on screen: reading the music is part of the test. Rhythm
 // checkpoints also look at the gaps between notes, at whatever speed the
@@ -77,9 +79,11 @@ public enum Placement {
         /// lessons count as learned, and the levels below as passed. Never
         /// saved, never worth XP: they only steer the Studio's plan.
         public func studioRecords() -> [PlayRecord] {
-            var out = skipped.map { PlayRecord(lessonID: $0, date: date, stars: 1, mode: "placed") }
+            // Dated long ago, so this week's homework (worked out from what
+            // was done before the week began) already sees them.
+            var out = skipped.map { PlayRecord(lessonID: $0, date: .distantPast, stars: 1, mode: "placed") }
             for l in ExamLevel.allCases where l < level {
-                out.append(PlayRecord(lessonID: MockExam.id(l), date: date, mode: "placed", score: 60))
+                out.append(PlayRecord(lessonID: MockExam.id(l), date: .distantPast, mode: "placed", score: 60))
             }
             return out
         }

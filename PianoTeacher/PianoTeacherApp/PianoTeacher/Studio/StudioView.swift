@@ -210,7 +210,7 @@ struct StudioView: View {
 
     private func homeworkCard(_ snap: StudioSnapshot) -> some View {
         let items = snap.homework.items
-        let done = items.filter { Studio.isDone($0, records: snap.records) }.count
+        let done = items.filter { Studio.isDone($0, records: snap.records, weekStart: snap.homework.weekStart) }.count
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
                 Text("This week's homework").font(.display(28))
@@ -218,7 +218,7 @@ struct StudioView: View {
                 Text("Week \(snap.week + 1) · \(done) of \(items.count) done").font(.headline).foregroundStyle(.secondary)
             }
             ForEach(items) { item in
-                let ok = Studio.isDone(item, records: snap.records)
+                let ok = Studio.isDone(item, records: snap.records, weekStart: snap.homework.weekStart)
                 HStack(spacing: 12) {
                     Image(systemName: ok ? "checkmark.circle.fill" : "circle")
                         .font(.title2)

@@ -83,12 +83,11 @@ struct FixItView: View {
         }
         .animation(.spring(duration: 0.35), value: squashed)
         .onAppear {
-            UIApplication.shared.isIdleTimerDisabled = true
             ear.acquire()
             ear.expect(session.expected)
         }
         .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
+            ear.cancelDemo()
             ear.release()
         }
         .onChange(of: ear.verdictSerial) { handle(ear.lastVerdict) }

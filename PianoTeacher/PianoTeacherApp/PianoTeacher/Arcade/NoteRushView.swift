@@ -91,6 +91,8 @@ struct NoteRushView: View {
         }
         .onDisappear {
             clock?.cancel()
+            // Stop the next-note task from re-arming the ear after we leave.
+            if phase == .playing || phase == .countdown { phase = .ready }
             ear.release()
         }
         .countsAsPractice("arcade-rush")

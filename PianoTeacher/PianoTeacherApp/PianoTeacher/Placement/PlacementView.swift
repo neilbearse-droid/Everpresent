@@ -49,7 +49,12 @@ struct PlacementView: View {
             if let n = Self.samplePassed { passed = n; phase = .result; mood = .cheering; line = resultLine }
             else if let r = Self.sampleRung { begin(at: r) }
         }
-        .onDisappear { timer?.cancel(); ear.expect([]); ear.release() }
+        .onDisappear {
+            // Stop the ladder for good: a pending rung mustn't take over the next screen's ear.
+            timer?.cancel()
+            if phase == .checking { phase = .result }
+            ear.release()
+        }
         .onChange(of: ear.verdictSerial) { handle(ear.lastVerdict) }
         .countsAsPractice("placement")
     }
@@ -192,9 +197,9 @@ struct PlacementView: View {
             if rung + 1 >= Placement.checkpoints.count { return finish() }
             let next = rung + 1
             line = "\(praise.randomElement()!) \(Placement.checkpoints[next].ask)"
-            Task {
+            timer = Task {
                 try? await Task.sleep(for: .seconds(1.2))
-                guard phase == .checking else { return }
+                guard !Task.isCancelled, phase == .checking else { return }
                 rung = next
                 attempt = 1
                 startRung(intro: line)

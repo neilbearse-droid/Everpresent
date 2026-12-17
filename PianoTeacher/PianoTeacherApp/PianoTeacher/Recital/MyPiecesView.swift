@@ -14,6 +14,8 @@ struct MyPiecesView: View {
     @State private var previewTitle = ""
     @State private var error: String?
     @State private var showHow = false
+    /// A recital plan for a different piece, waiting for "switch?".
+    @State private var switchTo: RecitalPlan?
 
     private static let types: [UTType] = [
         UTType(filenameExtension: "musicxml"), UTType(filenameExtension: "mxl"),
@@ -21,6 +23,23 @@ struct MyPiecesView: View {
     ].compactMap { $0 }
 
     var body: some View {
+        content
+            .confirmationDialog("You're already getting another piece ready for a recital.",
+                                isPresented: Binding(get: { switchTo != nil }, set: { if !$0 { switchTo = nil } }),
+                                titleVisibility: .visible) {
+                Button("Switch my recital to \(switchTo.flatMap { LessonLibrary.lesson($0.pieceID)?.title } ?? "this piece")") {
+                    if let plan = switchTo { RecitalStore.save(plan, for: player.currentID) }
+                    switchTo = nil
+                    path.append(.recital)
+                }
+                Button("Keep my current piece") {
+                    switchTo = nil
+                    path.append(.recital)
+                }
+            }
+    }
+
+    private var content: some View {
         HStack(alignment: .top, spacing: 28) {
             VStack(spacing: 18) {
                 Pip(mood: .talking, size: 130)
@@ -149,8 +168,12 @@ struct MyPiecesView: View {
             Button("Recital prep", systemImage: "star.fill") {
                 let plan = RecitalPlan(pieceID: piece.id, event: "Recital",
                                        date: Calendar.current.date(byAdding: .day, value: 21, to: Date())!, started: Date())
-                if RecitalStore.load(player.currentID) == nil { RecitalStore.save(plan, for: player.currentID) }
-                path.append(.recital)
+                if let existing = RecitalStore.load(player.currentID), existing.pieceID != piece.id {
+                    switchTo = plan        // ask before replacing another piece's plan
+                } else {
+                    if RecitalStore.load(player.currentID) == nil { RecitalStore.save(plan, for: player.currentID) }
+                    path.append(.recital)
+                }
             }
             .glassButton(prominent: true, tint: player.tint)
             Menu {
@@ -165,6 +188,7 @@ struct MyPiecesView: View {
         .font(.headline)
         .padding(18)
         .glassPanel(cornerRadius: 24)
+        }
     }
 }
 

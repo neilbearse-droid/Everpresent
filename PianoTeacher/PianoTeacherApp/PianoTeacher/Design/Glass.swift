@@ -151,15 +151,22 @@ struct AuroraBackground: View {
 /// Puts the aurora behind a screen and keeps navigation bars clear.
 struct ScreenBackground: ViewModifier {
     var tint: Color
+    /// The title bar's own background: hidden over most screens; visible
+    /// where content scrolls underneath it.
+    var bar: Visibility = .hidden
     func body(content: Content) -> some View {
         content
-            .background { AuroraBackground(tint: tint) }
-            .toolbarBackground(.hidden, for: .navigationBar)
+            // Fill the whole screen, so the colour never stops short of the edges.
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { AuroraBackground(tint: tint).ignoresSafeArea() }
+            .toolbarBackground(bar, for: .navigationBar)
     }
 }
 
 extension View {
-    func screenBackground(_ tint: Color = .blue) -> some View { modifier(ScreenBackground(tint: tint)) }
+    func screenBackground(_ tint: Color = .blue, bar: Visibility = .hidden) -> some View {
+        modifier(ScreenBackground(tint: tint, bar: bar))
+    }
 }
 
 // MARK: - Type

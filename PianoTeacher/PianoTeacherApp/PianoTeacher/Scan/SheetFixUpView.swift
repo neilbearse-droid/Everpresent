@@ -15,6 +15,7 @@ struct SheetFixUpView: View {
     @State private var score: SheetScore
     @State private var selected: SheetScore.Ref?
     @State private var history: [SheetScore] = []
+    @State private var confirmStartOver = false
     @State private var page = 0
     @State private var zoom = false
     @State private var askingClaude = false
@@ -49,7 +50,7 @@ struct SheetFixUpView: View {
         }
         .padding(24)
         .onAppear { ear.acquire() }
-        .onDisappear { ear.release() }
+        .onDisappear { ear.cancelDemo(); ear.release() }
         .alert("Claude couldn't read it", isPresented: Binding(get: { claudeError != nil }, set: { if !$0 { claudeError = nil } })) {
             Button("OK") { claudeError = nil }
         } message: { Text(claudeError ?? "") }
@@ -93,7 +94,15 @@ struct SheetFixUpView: View {
             TextField("Name of the piece", text: $score.title).font(.display(30))
             Button("Undo", systemImage: "arrow.uturn.backward") { undo() }
                 .glassButton().disabled(history.isEmpty)
-            Button("Start over", systemImage: "camera") { startOver() }.glassButton()
+            Button("Start over", systemImage: "camera") {
+                if history.isEmpty || saved { startOver() } else { confirmStartOver = true }
+            }
+            .glassButton()
+            .confirmationDialog("Start over? Your fixes to this page will be lost.", isPresented: $confirmStartOver,
+                                titleVisibility: .visible) {
+                Button("Start over", role: .destructive) { startOver() }
+                Button("Keep fixing", role: .cancel) {}
+            }
             Button(saved ? "Saved" : "Save piece", systemImage: saved ? "checkmark.circle.fill" : "checkmark") { save() }
                 .glassButton(prominent: true, tint: .green)
                 .disabled(saved || !hasNotes)

@@ -52,8 +52,8 @@ struct MelodyMakerView: View {
         .padding(28)
         .screenBackground(player.tint)
         .navigationTitle("Melody Maker")
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true; ear.acquire(); ear.expect([]) }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false; ear.release() }
+        .onAppear { ear.acquire(); ear.expect([]) }
+        .onDisappear { ear.cancelDemo(); ear.release() }
         .onChange(of: ear.recentNotes.last?.onsetTime) { collect() }
         .countsAsPractice("compose")
     }

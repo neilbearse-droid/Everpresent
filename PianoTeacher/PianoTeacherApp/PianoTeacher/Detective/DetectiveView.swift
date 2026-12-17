@@ -38,9 +38,8 @@ struct DetectiveView: View {
         .padding(28)
         .screenBackground(player.tint)
         .navigationTitle("Ear Detective")
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true; ear.acquire() }
+        .onAppear { ear.acquire() }
         .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
             demoTask?.cancel()
             ear.cancelDemo()
             ear.release()

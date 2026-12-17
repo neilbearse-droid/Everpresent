@@ -87,12 +87,10 @@ struct LearnView: View {
         }
         .animation(.spring(duration: 0.35), value: showFinish)
         .onAppear {
-            UIApplication.shared.isIdleTimerDisabled = true
             ear.acquire()
             ear.expect(session.expected)
         }
         .onDisappear {
-            UIApplication.shared.isIdleTimerDisabled = false
             ear.release()
         }
         .onChange(of: ear.verdictSerial) { handle(ear.lastVerdict) }

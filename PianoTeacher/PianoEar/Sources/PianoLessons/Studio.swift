@@ -520,6 +520,8 @@ public enum Studio {
         public var week: Int
         public var level: ExamLevel
         public var items: [Item]
+        /// When this homework week began ("listen" counts only from then).
+        public var weekStart: Date? = nil
     }
 
     /// This week's homework. Worked out from what was done *before* the
@@ -566,17 +568,21 @@ public enum Studio {
             items.append(.init(kind: .listen, lessonID: s.lessonIDs.first ?? s.id, title: s.name,
                                tempoPercent: nil, goal: "Read the story, then find a recording and listen"))
         }
-        return Homework(week: week, level: level, items: items)
+        return Homework(week: week, level: level, items: items, weekStart: weekStart)
     }
 
     /// Whether a homework item is done (by now).
-    public static func isDone(_ item: Homework.Item, records: [PlayRecord], calendar: Calendar = .current) -> Bool {
+    public static func isDone(_ item: Homework.Item, records: [PlayRecord], weekStart: Date? = nil,
+                              calendar: Calendar = .current) -> Bool {
+        if item.kind == .listen {
+            return records.contains { $0.lessonID == item.lessonID && $0.date >= (weekStart ?? .distantPast) && $0.mode != "placed" }
+        }
         let p = progress(records, calendar: calendar)[item.lessonID]
         switch item.kind {
         case .newLesson: return p?.learned == true
         case .polish, .technique:
             return (item.tempoPercent ?? 100) >= 100 ? (p?.bestPlay100 ?? 0) >= 2 : (p?.bestPlay75 ?? 0) >= 2
-        case .listen: return p?.learned == true || (p?.lastPlayed != nil)
+        case .listen: return false
         }
     }
 
@@ -698,14 +704,14 @@ public enum Studio {
         }
 
         // 3. Polish this week's piece.
-        if let polish = homework.items.first(where: { $0.kind == .polish && !isDone($0, records: records, calendar: calendar) })
+        if let polish = homework.items.first(where: { $0.kind == .polish && !isDone($0, records: records, weekStart: homework.weekStart, calendar: calendar) })
             ?? homework.items.first(where: { $0.kind == .polish }) {
             add(.polish, polish.title, "\(polish.goal). Slow and steady wins.", 3,
                 .play(polish.lessonID, polish.tempoPercent ?? 75))
         }
 
         // 4. Review an old piece so it stays in the fingers (spaced repetition).
-        if let review = reviewPick(prog: prog, now: now, calendar: calendar,
+        if let review = reviewPick(prog: progress(before, calendar: calendar), now: today, calendar: calendar,
                                    excluding: Set(homework.items.map(\.lessonID))) {
             let title = LessonLibrary.all.first { $0.id == review }?.title ?? review
             add(.review, title, "An old favourite, to keep it sharp.", 2, .play(review, 100))
@@ -756,7 +762,7 @@ public enum Studio {
         // Today plus the six days before it: seven days, not eight.
         let weekAgo = calendar.date(byAdding: .day, value: -6, to: calendar.startOfDay(for: now))!
         let days = Set(records.filter { $0.date >= weekAgo && $0.isPlaying }.map { calendar.startOfDay(for: $0.date) }).count
-        let hwDone = homework.items.filter { isDone($0, records: records, calendar: calendar) }.count
+        let hwDone = homework.items.filter { isDone($0, records: records, weekStart: homework.weekStart, calendar: calendar) }.count
         let left = plan.filter { !$0.done }.count
         let who = name.map { ", \($0)" } ?? ""
         if left == 0 && !plan.isEmpty {

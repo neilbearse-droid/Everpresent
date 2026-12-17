@@ -399,7 +399,9 @@ struct RecitalSetup: View {
         .onAppear {
             mine = MyPieces.shared.all
             if let existing {
-                pieceID = existing.pieceID; event = existing.event; date = existing.date
+                // A deleted piece mustn't come back pre-selected.
+                if LessonLibrary.lesson(existing.pieceID) != nil { pieceID = existing.pieceID }
+                event = existing.event; date = existing.date
             }
         }
     }

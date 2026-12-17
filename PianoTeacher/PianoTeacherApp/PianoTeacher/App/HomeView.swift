@@ -55,12 +55,19 @@ struct HomeView: View {
     @State private var path: [Route] = []
     @State private var editing: ProfileEditor.Target?
 
+    /// A player who hasn't chosen a starting point or played anything yet.
+    private var needsPlacement: Bool {
+        player.placement == nil && player.currentID != nil
+            && (player.placementRequested || !results.contains(where: { $0.profileID == player.currentID }))
+    }
+
     var body: some View {
         NavigationStack(path: $path) {
-            VStack(spacing: 22) {
-                VStack(spacing: 6) {
+            ScrollView {
+            VStack(spacing: 20) {
+                VStack(spacing: 4) {
                     Text("Piano Teacher")
-                        .font(.display(64))
+                        .font(.display(52))
                         .foregroundStyle(LinearGradient(colors: [.primary, player.tint], startPoint: .leading, endPoint: .trailing))
                         // EarLab is a grown-up tool: long-press the title to open it.
                         .onLongPressGesture(minimumDuration: 1.2) { path.append(.earLab) }
@@ -70,15 +77,24 @@ struct HomeView: View {
                         .contentTransition(.opacity)
                 }
 
-                GlassGroup(spacing: 16) {
-                    HStack(spacing: 16) {
-                        PlayerPicker(profiles: profiles, editing: $editing)
-                        if let current = profiles.first(where: { $0.profileID == player.currentID }) {
-                            StreakBadge(profile: current, logs: logs)
+                // Players, plus the grown-up corner, all in one row at the top.
+                HStack(spacing: 16) {
+                    GlassGroup(spacing: 16) {
+                        HStack(spacing: 16) {
+                            PlayerPicker(profiles: profiles, editing: $editing)
+                            if let current = profiles.first(where: { $0.profileID == player.currentID }) {
+                                StreakBadge(profile: current, logs: logs)
+                            }
                         }
                     }
+                    Spacer(minLength: 0)
+                    Button("Set up piano", systemImage: "slider.horizontal.3") { path.append(.calibration) }
+                        .font(.subheadline.weight(.semibold))
+                        .glassButton()
+                    GrownUpsButton { path.append(.parent) }
                 }
 
+                // One first step at a time: set up the piano, then find a starting point.
                 if ear.calibration == nil {
                     Button { path.append(.calibration) } label: {
                         Label("Set up the piano first so I can hear it properly", systemImage: "exclamationmark.circle.fill")
@@ -89,8 +105,7 @@ struct HomeView: View {
                     .buttonStyle(.plain)
                 }
 
-                if player.placement == nil, player.currentID != nil,
-                   !results.contains(where: { $0.profileID == player.currentID }) {
+                if ear.calibration != nil, needsPlacement {
                     Button { path.append(.placement) } label: {
                         HStack(spacing: 14) {
                             Text("🎯").font(.system(size: 34))
@@ -109,7 +124,9 @@ struct HomeView: View {
                     .voiceButton("Find my starting point") { path.append(.placement) }
                 }
 
-                ContinueHero(results: results) { route in path.append(route) }
+                if !needsPlacement {
+                    ContinueHero(results: results) { route in path.append(route) }
+                }
 
                 if Carols.inSeason(Date()) {
                     Button { path.append(.carols) } label: {
@@ -144,17 +161,12 @@ struct HomeView: View {
                         }
                     }
                 }
-                .frame(maxHeight: 260)
-
-                HStack(spacing: 14) {
-                    Spacer()
-                    Button("Set up piano", systemImage: "slider.horizontal.3") { path.append(.calibration) }
-                        .font(.subheadline.weight(.semibold))
-                        .glassButton()
-                    GrownUpsButton { path.append(.parent) }
-                }
+                .frame(height: 230)
             }
-            .padding(36)
+            .padding(.horizontal, 36).padding(.vertical, 24)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .scrollIndicators(.hidden)
             .screenBackground(player.tint)
             .toolbar(.hidden, for: .navigationBar)
             .navigationDestination(for: Route.self) { route in
@@ -645,7 +657,7 @@ private struct ContinueHero: View {
                     Text("WEEK \(snap.week + 1) · \(snap.level.name.uppercased())")
                         .font(.caption.weight(.heavy))
                         .foregroundStyle(player.tint)
-                    Text(snap.records.isEmpty ? "Your first lesson with \(player.buddy.name)" : "Today's practice with \(player.buddy.name)")
+                    Text(snap.records.allSatisfy { $0.mode == "placed" } ? "Your first lesson with \(player.buddy.name)" : "Today's practice with \(player.buddy.name)")
                         .font(.display(38))
                     Text(allDone ? "All done today. See you tomorrow!" : "Next: \(next?.title ?? "")")
                         .font(.title3.weight(.semibold)).foregroundStyle(.secondary)

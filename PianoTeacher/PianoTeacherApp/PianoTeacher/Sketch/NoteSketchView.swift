@@ -29,6 +29,8 @@ struct NoteSketchView: View {
     @State private var title = ""
     /// Edit mode: notes jiggle, each with a ✕, tap one to swap its type.
     @State private var jiggle = false
+    /// The My Pieces id once saved: later saves update the same piece.
+    @State private var savedID: String?
     /// The jiggling note whose type menu is open.
     @State private var picker: UUID?
     /// A palette note being dragged onto the staff.
@@ -52,7 +54,7 @@ struct NoteSketchView: View {
     static var sampleEdit = false
 
     /// One staff space, in points.
-    static let space: CGFloat = 17
+    static let space: CGFloat = 19
     /// Staff spaces above the treble's top line (room for high notes).
     static let top: CGFloat = 4
     static let height: CGFloat = (top + 10 + 5) * space
@@ -73,7 +75,8 @@ struct NoteSketchView: View {
                               onNote: { strokes in recognised(strokes, layout: layout) },
                               onTap: { p in tap(p, layout: layout) },
                               onDrag: { p, phase in drag(p, phase, layout: layout) },
-                              onLongPress: { p in longPress(p, layout: layout) })
+                              onLongPress: { p in longPress(p, layout: layout) },
+                              pause: quickMarks ? 0.9 : 1.2)
                     if let id = picker, let i = tune.firstIndex(where: { $0.id == id }) {
                         typeMenu(i, layout: layout)
                     }
@@ -219,6 +222,7 @@ struct NoteSketchView: View {
     }
 
     private func add(_ note: SketchNote, at index: Int) {
+        guard !layout.isFull else { return staffFull() }
         remember()
         tune.insert(note, at: min(index, tune.count))
         selected = note.id
@@ -274,13 +278,15 @@ struct NoteSketchView: View {
                     .glassButton().disabled(tune[i].kind.shorter == nil)
                 Button("Longer", systemImage: "plus") { change(i) { $0.kind = $0.kind.longer ?? $0.kind } }
                     .glassButton().disabled(tune[i].kind.longer == nil)
-                Button("Delete", systemImage: "trash", role: .destructive) { remember(); tune.remove(at: i); selected = nil }
+                Button("Delete", systemImage: "trash", role: .destructive) { remember(); tune.remove(at: i); selected = nil; saved = false }
                     .glassButton()
             }
             Spacer()
-            Button("Undo", systemImage: "arrow.uturn.backward") { if let last = undo.popLast() { tune = last; selected = nil } }
+            Button("Undo", systemImage: "arrow.uturn.backward") {
+                if let last = undo.popLast() { tune = last; selected = nil; picker = nil; saved = false }
+            }
                 .glassButton().disabled(undo.isEmpty)
-            Button("Clear", systemImage: "xmark") { remember(); tune = []; selected = nil; harmonyOn = false }
+            Button("Clear", systemImage: "xmark") { remember(); tune = []; selected = nil; picker = nil; harmonyOn = false; saved = false }
                 .glassButton().disabled(tune.isEmpty)
             Button(saved ? "Saved" : "Save", systemImage: saved ? "checkmark" : "square.and.arrow.down") { save() }
                 .glassButton(tint: .blue).disabled(tune.isEmpty || saved)
@@ -309,6 +315,7 @@ struct NoteSketchView: View {
             }
             reading = (r.x, r.step, r.kind)
         }
+        guard !layout.isFull else { return staffFull() }
         let note = SketchNote(step: reading.step, kind: reading.kind)
         remember()
         let index = layout.insertionIndex(atX: reading.x * Self.space)
@@ -424,11 +431,11 @@ struct NoteSketchView: View {
         Task { await ear.demo(notes, then: []) }
     }
 
-    private func play() {
+    private func play(message: String? = nil) {
         stop()
         let demo = TuneSmith.demo(tune, harmony: harmony)
         mood = .listening
-        line = harmonyOn ? "Here's your tune, with harmony in the left hand." : "Here's your tune so far!"
+        line = message ?? (harmonyOn ? "Here's your tune, with harmony in the left hand." : "Here's your tune so far!")
         let times = demo.filter { $0.step >= 0 }.map { ($0.step, $0.start) }
         playTask = Task {
             let sound = Task { await ear.demo(demo, then: []) }
@@ -444,6 +451,11 @@ struct NoteSketchView: View {
         }
     }
 
+    private func staffFull() {
+        mood = .thinking
+        line = "The staff is full! Save your tune, or delete some notes to make room."
+    }
+
     private func stop() {
         playTask?.cancel()
         playTask = nil
@@ -456,9 +468,7 @@ struct NoteSketchView: View {
         let (fixed, changes) = TuneSmith.fix(tune)
         tune = fixed
         saved = false
-        mood = .cheering
-        line = changes.joined(separator: " ")
-        play()
+        play(message: changes.joined(separator: " "))
     }
 
     private func toggleHarmony() {
@@ -466,8 +476,7 @@ struct NoteSketchView: View {
         saved = false
         if harmonyOn {
             let names = TuneSmith.harmony(tune).map(\.name).joined(separator: " → ")
-            line = "I added chords under your tune: \(names). Listen!"
-            play()
+            play(message: "I added chords under your tune: \(names). Listen!")
         } else {
             line = "Harmony off. Just your tune now."
         }
@@ -475,12 +484,21 @@ struct NoteSketchView: View {
 
     private func save() {
         let name = player.name.map { "\($0)'s Pencil Tune" } ?? "My Pencil Tune"
-        let id = Composer.prefix + UUID().uuidString.prefix(8).lowercased()
+        // Saving again overwrites the same piece, so edits don't pile up copies.
+        let first = savedID == nil
+        let id = savedID ?? Composer.prefix + UUID().uuidString.prefix(8).lowercased()
         let lesson = TuneSmith.lesson(tune, harmony: harmony, id: id, title: name)
-        do { try PieceStore.save(lesson) } catch { return }
-        modelContext.insert(LessonResult(lessonID: lesson.id, playedAt: Date(), stars: 1, accuracy: 1, wrongAttempts: 0,
-                                         seconds: 0, profileID: player.currentID, mode: "compose", xp: 15))
-        try? modelContext.save()
+        do { try PieceStore.save(lesson) } catch {
+            mood = .oops
+            line = "Oops, I couldn't save that. Try again?"
+            return
+        }
+        savedID = id
+        if first {
+            modelContext.insert(LessonResult(lessonID: lesson.id, playedAt: Date(), stars: 1, accuracy: 1, wrongAttempts: 0,
+                                             seconds: 0, profileID: player.currentID, mode: "compose", xp: 15))
+            try? modelContext.save()
+        }
         saved = true
         line = "Saved to My Pieces as “\(name)”. Now you can learn to play it!"
     }
@@ -495,6 +513,9 @@ struct SketchLayout {
     var sp: CGFloat { NoteSketchView.space }
     var left: CGFloat { sp * 7 }                       // clefs and 4/4
     var staffTop: CGFloat { NoteSketchView.top * sp }
+
+    /// No room for another note before the right edge.
+    var isFull: Bool { x(of: tune.count) > width - sp * 2.5 }
 
     /// Room for one more note at the end, where the next one is drawn.
     var gap: CGFloat {
@@ -733,6 +754,8 @@ struct PencilPad: UIViewRepresentable {
     let onTap: (CGPoint) -> Void
     let onDrag: (CGPoint, Phase) -> Void
     let onLongPress: (CGPoint) -> Void
+    /// Seconds of stillness before the ink is read as one note.
+    var pause: Double = 0.9
 
     func makeCoordinator() -> Coordinator { Coordinator(self) }
 
@@ -798,14 +821,21 @@ struct PencilPad: UIViewRepresentable {
             guard !ignoring, !canvas.drawing.strokes.isEmpty else { return }
             // Wait for a short pause: a note can take several strokes.
             pending?.cancel()
+            let pause = parent.pause
             pending = Task { [weak self, weak canvas] in
-                try? await Task.sleep(for: .milliseconds(650))
+                try? await Task.sleep(for: .seconds(pause))
                 guard !Task.isCancelled, let self, let canvas else { return }
                 let strokes = canvas.drawing.strokes.map { stroke in
                     stroke.path.interpolatedPoints(by: .distance(2)).map { $0.location.applying(stroke.transform) }
                 }
                 self.parent.onNote(strokes)
             }
+        }
+
+        // Starting another stroke means the note isn't finished yet: a slow
+        // dot after a circle, or a stem after a head, stays part of it.
+        func canvasViewDidBeginUsingTool(_ canvas: PKCanvasView) {
+            pending?.cancel()
         }
 
         @objc func held(_ g: UILongPressGestureRecognizer) {

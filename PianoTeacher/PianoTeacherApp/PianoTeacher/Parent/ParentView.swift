@@ -41,7 +41,7 @@ struct ParentView: View {
                     }
                     .glassButton(prominent: true, tint: .indigo)
                     NavigationLink(value: Route.concert) {
-                        Label("Family Concert Night", systemImage: "music.mic").font(.title3.bold())
+                        Label("Family Concert", systemImage: "music.mic").font(.title3.bold())
                             .frame(maxWidth: .infinity)
                     }
                     .glassButton(prominent: true, tint: .purple)
@@ -54,9 +54,11 @@ struct ParentView: View {
                         LabeledContent("Starting point (\(player.name ?? "this player"))",
                                        value: player.placement?.unit?.title ?? "Not set yet")
                         Button("Redo the skills check for \(player.name ?? "this player")", systemImage: "scope") {
-                            player.setPlacement(nil, for: player.currentID)
+                            player.requestPlacement()
                         }
-                        Text("Clears the starting point. The home screen then offers the skills check again. Stars already earned are kept.")
+                        Text(player.placementRequested
+                             ? "Done: go back to the home screen and tap “Find your starting point”. Stars already earned are kept."
+                             : "Clears the starting point, and the home screen offers the skills check again. Stars already earned are kept.")
                             .font(.footnote).foregroundStyle(.secondary)
                         Toggle("Show note names and keyboard (helpers)", isOn: $showHelpers)
                         Toggle("Victory chimes", isOn: $chimes)

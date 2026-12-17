@@ -221,6 +221,7 @@ struct PlayView: View {
 
     private func restart() {
         finishTask?.cancel()
+        ear.cancelDemo()
         showFinish = false
         songStart = nil
         session = PlayModeSession(lesson: lesson, tempoScale: Double(tempoPercent) / 100)

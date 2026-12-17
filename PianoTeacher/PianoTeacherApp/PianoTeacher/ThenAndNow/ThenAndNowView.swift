@@ -20,6 +20,8 @@ struct ThenAndNowView: View {
     @State private var line = ""
     @State private var playback = TakePlayer()
     @State private var justSaved: UUID?
+    /// A recording waiting for "delete it?".
+    @State private var deleting: Take?
 
     private var takes: [Take] { allTakes.filter { player.owns($0.profileID) } }
     private var records: [PlayRecord] { results.filter { player.owns($0.profileID) }.map(\.record) }
@@ -38,6 +40,24 @@ struct ThenAndNowView: View {
     }
 
     var body: some View {
+        content
+            .confirmationDialog("Delete this recording? You can't get it back.",
+                                isPresented: Binding(get: { deleting != nil }, set: { if !$0 { deleting = nil } }),
+                                titleVisibility: .visible) {
+                Button("Delete recording", role: .destructive) {
+                    if let take = deleting {
+                        playback.stop()
+                        TakeStore.delete(take)
+                        modelContext.delete(take)
+                        try? modelContext.save()
+                    }
+                    deleting = nil
+                }
+                Button("Keep it", role: .cancel) { deleting = nil }
+            }
+    }
+
+    @ViewBuilder private var content: some View {
         let suggestion = ThenAndNow.suggestion(records: records, takes: takeInfos)
         let pairs = ThenAndNow.pairs(takeInfos)
         HStack(alignment: .top, spacing: 24) {
@@ -195,12 +215,7 @@ struct ThenAndNowView: View {
             }
             if justSaved == take.id { Text("NEW").font(.caption.bold()).foregroundStyle(.orange) }
             Spacer()
-            Button(role: .destructive) {
-                playback.stop()
-                TakeStore.delete(take)
-                modelContext.delete(take)
-                try? modelContext.save()
-            } label: { Image(systemName: "trash") }
+            Button(role: .destructive) { deleting = take } label: { Image(systemName: "trash") }
             .buttonStyle(.borderless)
         }
         .padding(12)
