@@ -58,6 +58,11 @@ def test_portraits_follow_the_roster(live, tmp_path, monkeypatch, no_real_art):
     Image.new("RGB", (64, 64), (0, 255, 0)).save(no_real_art / "nobody.png")  # not in roster
     session, charm = paired(live, tmp_path, monkeypatch)
     session.handle(protocol.Parser().feed(protocol.message("HELLO", "0.1.0", "v1"))[0])
+    # Only the first frame goes out until the charm asks for more.
+    assert [m[0] for m in charm.seen].count("ART") == 1 and charm.pictures == []
+    nxt = protocol.Parser().feed(protocol.message("ARTNEXT"))[0]
+    for _ in range(100):
+        session.handle(nxt)
     kinds = [m[0] for m in charm.seen]
     assert kinds.index("ROSTER") < kinds.index("ART") < kinds.index("ARTEND")
     assert charm.last("ART") == ["ART", "splinter", "160", "160"]
@@ -72,3 +77,15 @@ def test_no_art_folder_changes_nothing(live, tmp_path, monkeypatch):
     session.handle(protocol.Parser().feed(protocol.message("HELLO", "0.1.0", "v1"))[0])
     assert "ROSTER" in [m[0] for m in charm.seen]
     assert charm.pictures == [] and "ART" not in [m[0] for m in charm.seen]
+
+
+def test_art_stops_when_the_charm_never_asks(live, tmp_path, monkeypatch, no_real_art):
+    Image.new("RGB", (64, 64), (0, 0, 255)).save(no_real_art / "splinter.png")
+    session, charm = paired(live, tmp_path, monkeypatch)
+    now = [0.0]
+    session.clock = lambda: now[0]
+    session.handle(protocol.Parser().feed(protocol.message("HELLO", "0.1.0", "v1"))[0])
+    assert session.art_queue
+    now[0] = 10.0
+    session.tick()
+    assert session.art_queue == []

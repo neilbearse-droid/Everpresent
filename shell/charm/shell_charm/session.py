@@ -43,6 +43,7 @@ from .client import ApiError, ServiceClient, ServiceDown
 log = logging.getLogger("shell.charm")
 
 MAX_STEREO_BYTES = 90 * 16_000 * 4 + 64_000  # 90 s, with a little slack
+ART_TIMEOUT = 3.0  # no ARTNEXT this long: older firmware, or unplugged. Stop sending art.
 POLL_SECONDS = 0.25  # the service is on this Mac: checking often is cheap
 WAIT_BUDGET = 180.0
 UNREACHABLE = "Can't reach the Shell service on the Mac. Retry when it's running."
@@ -75,6 +76,8 @@ class Session:
         self.started = 0.0
         self.thread: str | None = None  # thread this recording continues, if any
         self.last_thread: str | None = None  # thread of the answer on screen
+        self.art_queue: list[bytes] = []  # portrait frames not yet sent
+        self.art_deadline = 0.0
 
     # --- output ----------------------------------------------------------
     def tell(self, *fields: str) -> None:
@@ -128,8 +131,21 @@ class Session:
             fields += [a["id"], a["display_name"], a.get("accent") or "#8FB339"]
         self.tell(*fields)
         self.tell("LINK", "ok", "")
-        for frame in self.portraits.frames_for([a["id"] for a in agents]):
-            self.send(frame)
+        # Portraits go one frame at a time: the charm asks for the next with
+        # ARTNEXT once it has handled the last. Sent all at once (~50 KB each),
+        # they overran its USB buffer and the garbled tail swallowed the roster.
+        self.art_queue = list(self.portraits.frames_for([a["id"] for a in agents]))
+        self.send_next_art()
+
+    def send_next_art(self) -> None:
+        if not self.art_queue:
+            self.art_deadline = 0.0
+            return
+        self.send(self.art_queue.pop(0))
+        self.art_deadline = self.clock() + ART_TIMEOUT
+
+    def on_artnext(self, *args: str) -> None:
+        self.send_next_art()
 
     def on_rec(self, agent: str = "splinter", follow: str = "0", *rest: str) -> None:
         thread = self.last_thread if follow == "1" else None
@@ -264,6 +280,9 @@ class Session:
 
     def tick(self) -> None:
         """Call often. Polls the current job while something is pending."""
+        if self.art_queue and self.clock() > self.art_deadline:
+            log.info("event=art_stopped left=%d", len(self.art_queue))
+            self.art_queue = []
         if not self.waiting_for or self.clock() < self.next_poll:
             return
         self.next_poll = self.clock() + POLL_SECONDS

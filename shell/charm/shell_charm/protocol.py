@@ -12,7 +12,8 @@ Types:
   M  message: UTF-8 fields joined by 0x1F. The first field names the message.
   A  audio (charm to Mac only): 16 kHz, 16-bit little-endian stereo frames.
   P  picture bytes (Mac to charm only): 4-byte little-endian offset, then
-     RGB565 pixels. Sent between the messages ART and ARTEND.
+     RGB565 pixels. Sent between the messages ART and ARTEND, one frame per
+     ARTNEXT from the charm (flow control: bursts overran its USB buffer).
 
 firmware/shell_charm/protocol.h is the C++ side of this file. The tests check
 the two against each other.

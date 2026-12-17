@@ -29,7 +29,7 @@
 #include "font_body.h"
 #include "font_bold.h"
 
-static const char* kFirmware = "0.1.0";
+static const char* kFirmware = "0.2.0";
 
 // --- limits (same as the watch) -------------------------------------------
 static const uint32_t kWarnMs = 80000;
@@ -604,9 +604,11 @@ static void onMessage(uint8_t* payload, size_t n) {
     dirty = true;
   } else if (cmd == "ART" && c >= 4) {
     startPortrait(f[1], atoi(f[2]), atoi(f[3]));
+    sendMsg({"ARTNEXT"});  // the bridge sends one frame per ask, so USB never overflows
   } else if (cmd == "ARTEND" && c >= 2) {
     endPortrait(f[1]);
     if (screen == HOME && current().id == f[1]) dirty = true;
+    sendMsg({"ARTNEXT"});
   } else if (cmd == "LINK" && c >= 2) {
     linkOk = String(f[1]) == "ok";
     linkNote = c >= 3 ? f[2] : "";
@@ -655,7 +657,10 @@ static void pumpSerial() {
       lastRx = millis();
       auto& fr = const_cast<charm::Frame&>(parser.frame());
       if (fr.type == charm::kMessage) onMessage(fr.payload, fr.length);
-      else if (fr.type == charm::kPicture) portraitBytes(fr.payload, fr.length);
+      else if (fr.type == charm::kPicture) {
+        portraitBytes(fr.payload, fr.length);
+        sendMsg({"ARTNEXT"});
+      }
     }
   }
 }

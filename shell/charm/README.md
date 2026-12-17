@@ -122,7 +122,7 @@ The fonts are u8g2 subsets of Adobe's Helvetica BDFs from X11.
 - `M` — a message: UTF-8 fields separated by `0x1F`, e.g. `REC donatello`.
 - `A` — audio: 16 kHz, 16-bit, stereo (the bridge keeps the louder channel).
 - `P` — portrait bytes, Mac to charm: a 4-byte offset, then RGB565 pixels,
-  between the messages `ART id w h` and `ARTEND id`.
+  between the messages `ART id w h` and `ARTEND id`. The bridge sends one frame at a time and waits for the charm to answer `ARTNEXT`, so a 50 KB portrait never overruns the charm's USB buffer.
 
 Payloads are at most 4096 bytes. Bad frames are skipped and the parser resyncs
 on the next `A5 5A`.
