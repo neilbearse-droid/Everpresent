@@ -407,24 +407,39 @@ struct RecitalSetup: View {
     }
 
     private func pieceGrid(_ lessons: [Lesson]) -> some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 220), spacing: 12)], spacing: 12) {
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 250), spacing: 14)], spacing: 14) {
             ForEach(lessons) { l in
+                let picked = pieceID == l.id
                 Button {
                     withAnimation(.snappy) { pieceID = l.id }
                 } label: {
-                    HStack {
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(l.title).font(.headline).lineLimit(1)
+                    HStack(alignment: .center, spacing: 10) {
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(l.title)
+                                .font(.headline)
+                                .lineLimit(2)
+                                .multilineTextAlignment(.leading)
+                                .fixedSize(horizontal: false, vertical: true)
                             Text("\(l.barCount) bars · \(l.hands == .both ? "both hands" : "\(l.hands.rawValue) hand")")
-                                .font(.caption).foregroundStyle(.secondary)
+                                .font(.subheadline).foregroundStyle(.secondary)
                         }
-                        Spacer()
-                        if pieceID == l.id { Image(systemName: "checkmark.circle.fill").foregroundStyle(.green).font(.title2) }
+                        Spacer(minLength: 0)
+                        Image(systemName: picked ? "checkmark.circle.fill" : "circle")
+                            .font(.title2)
+                            .foregroundStyle(picked ? Color.green : Color.secondary.opacity(0.4))
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.vertical, 4)
+                    .padding(.horizontal, 18)
+                    .padding(.vertical, 14)
+                    .frame(maxWidth: .infinity, minHeight: 78, alignment: .leading)
+                    .contentShape(.rect(cornerRadius: 20))
+                    .glassPanel(cornerRadius: 20, tint: picked ? player.tint : nil, interactive: true)
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 20)
+                            .strokeBorder(picked ? player.tint : .clear, lineWidth: 2.5)
+                    }
                 }
-                .glassButton(tint: pieceID == l.id ? player.tint : nil)
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(picked ? .isSelected : [])
             }
         }
     }

@@ -355,7 +355,7 @@ extension HomeView {
             try? modelContext.save()
         }
         if spec == "scanFix" { ScanMusicView.smokeSample = true }
-        if spec == "recital" || spec == "myPieces" {
+        if spec == "recital" || spec == "myPieces" || spec == "recitalSetup" {
             // A sample imported piece (a course song under another name) and a plan.
             if var sample = LessonLibrary.lesson("12-ode-to-joy-together") {
                 sample.id = MyPieces.idPrefix + "sample"
@@ -372,6 +372,7 @@ extension HomeView {
                     }
                     try? modelContext.save()
                 }
+                if spec == "recitalSetup" { RecitalStore.save(nil, for: player.currentID) }
             }
         }
         if spec == "bugs" {
@@ -435,7 +436,7 @@ extension HomeView {
         case "lessons": .lessons
         case "path": .path
         case "studio": .studio
-        case "recital": .recital
+        case "recital", "recitalSetup": .recital
         case "myPieces": .myPieces
         case "breathe": .breathe
         case "bugs": .bugs
