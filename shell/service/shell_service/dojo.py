@@ -17,6 +17,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT_FILES = ("SPLINTER.md", "OPERATIONS.md")
+# Neil's own current notes ("what's live this week"). Optional; every agent
+# reads it when present. roster.json "shared_files" can add more.
+NOTES_FILES = ("NOW.md",)
 SPLINTER_LIBRARY = "SPLINTER-LIBRARY.md"
 SPLINTER_LIBRARY_TOPICS = (
     "coach",
@@ -77,6 +80,7 @@ class Dojo:
     manifest: dict[str, FileRecord]
     conflicts: list[str]
     missing_root: list[str]
+    shared_files: list[str] = field(default_factory=list)
 
     @property
     def revision(self) -> str:
@@ -144,6 +148,9 @@ class Dojo:
     def files_for(self, agent_id: str, text: str) -> list[str]:
         """Load order: SPLINTER.md, OPERATIONS.md, then the library or the specialist."""
         files = [f for f in ROOT_FILES if f in self.manifest]
+        for f in (*NOTES_FILES, *self.shared_files):
+            if f in self.manifest and f not in files:
+                files.append(f)
         if agent_id == "splinter":
             folded = _fold(text)
             if SPLINTER_LIBRARY in self.manifest and any(
@@ -205,4 +212,5 @@ def load_dojo(workspace_id: str, directory: Path, demo: bool) -> Dojo:
         agents[agent.id] = agent
     if "splinter" not in agents:
         raise ValueError("roster.json must include splinter")
-    return Dojo(workspace_id, directory, demo, agents, manifest, conflicts, missing_root)
+    shared = [str(f) for f in roster.get("shared_files", [])]
+    return Dojo(workspace_id, directory, demo, agents, manifest, conflicts, missing_root, shared)

@@ -347,3 +347,33 @@ def test_example_config_parses_for_tailscale(tmp_path: Path, capsys):
     out = capsys.readouterr().out
     assert "Watch address: https://mac.example.ts.net" in out
     assert "Pairing code:" in out
+
+
+def test_now_notes_reach_every_agent(tmp_path: Path):
+    import json
+
+    d = tmp_path / "dojo"
+    d.mkdir()
+    for f in (FIXTURES_DIR / "dojo").iterdir():
+        (d / f.name).write_bytes(f.read_bytes())
+    assert "NOW.md" not in load_dojo("x", d, demo=False).files_for("donatello", "hi")
+    (d / "NOW.md").write_text("# Now (Dec 16)\n- Client A launch Friday")
+    (d / "CLIENTS.md").write_text("shared")
+    roster = json.loads((d / "roster.json").read_text())
+    roster["shared_files"] = ["CLIENTS.md"]
+    (d / "roster.json").write_text(json.dumps(roster))
+    dj = load_dojo("x", d, demo=False)
+    assert dj.files_for("donatello", "what's live?") == [
+        "SPLINTER.md",
+        "OPERATIONS.md",
+        "NOW.md",
+        "CLIENTS.md",
+        "DONATELLO.md",
+    ]
+    assert dj.files_for("splinter", "hi")[:4] == [
+        "SPLINTER.md",
+        "OPERATIONS.md",
+        "NOW.md",
+        "CLIENTS.md",
+    ]
+    assert "NOW.md" in llm_mod.HOUSE_RULES

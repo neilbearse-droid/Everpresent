@@ -63,6 +63,8 @@ if d.missing_root:
     print("  Missing for everyone:", ", ".join(d.missing_root))
 if d.conflicts:
     print("  Duplicate copies (rename or remove one):", ", ".join(d.conflicts))
+notes = [f for f in ("NOW.md", *d.shared_files) if f in d.manifest]
+print("  Notes for every agent:", ", ".join(notes) if notes else "none (add a NOW.md with what's live, then run this again)")
 for a in d.agents.values():
     if a.patrol:
         continue
