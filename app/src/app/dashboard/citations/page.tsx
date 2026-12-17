@@ -1,7 +1,7 @@
 import { apiFetch, rangeQuery, type CitationsPayload, type Me } from "@/lib/api";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
-import { PageLead } from "@/components/page-lead";
+import { ScreenLead } from "@/components/screen-lead";
 import { AIOTile } from "@/components/aio-tile";
 import { surfaceLabel } from "@/lib/viz";
 import { EngineMark, ExtLink } from "@/components/ui";
@@ -70,11 +70,13 @@ export default async function CitationsPage({
               : `Your site gets ${yours} of ${totalCites} citations; rivals' sites get ${rivals}.`,
           act: pitch
             ? pitch.competitors_on_page.length > 0
-              ? `Pitch ${pitch.domain}; it names ${pitch.competitors_on_page[0]}, not you.`
-              : `Pitch ${pitch.domain}; it names nobody yet.`
+              ? `See what is realistic on ${pitch.domain}; it names ${pitch.competitors_on_page[0]}, not you.`
+              : `See what is realistic on ${pitch.domain}; it names nobody yet.`
             : consulted.length > 0
-              ? `Pitch ${consulted[0].domain}; engines already read it.`
+              ? `See what is realistic on ${consulted[0].domain}; engines already read it.`
               : "Hold what's winning.",
+          href: pitch || consulted.length > 0 ? "/dashboard/action-plan" : undefined,
+          hrefLabel: "Action Plan",
           tone: (yours === 0 && totalCites > 0
             ? "bad"
             : !pitch && yours > 0
@@ -85,7 +87,7 @@ export default async function CitationsPage({
   return (
     <main className="mx-auto max-w-[1400px] px-6 pb-16">
       <DashNav active="Citations" isSuperadmin={me.data?.is_superadmin} withDateRange />
-      <PageLead {...lead} />
+      <ScreenLead screen="citations" {...lead} />
 
       {!data ? (
         <p className="text-sm text-[var(--text-2)]">{payload.error}</p>

@@ -1,7 +1,7 @@
 import { apiFetch, rangeQuery, type BrandReport, type Me } from "@/lib/api";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
-import { PageLead } from "@/components/page-lead";
+import { ScreenLead } from "@/components/screen-lead";
 import { Bullets, EngineMark } from "@/components/ui";
 import { AddToPlan } from "@/components/plan-buttons";
 
@@ -39,7 +39,7 @@ export default async function BrandPage({
       : {
           tells:
             d.accuracy_issues > 0
-              ? `Engines state ${d.accuracy_issues} wrong ${d.accuracy_issues === 1 ? "fact" : "facts"} about ${d.brand_name}.`
+              ? `${d.accuracy_issues} ${d.accuracy_issues === 1 ? "answer states" : "answers state"} a wrong fact about ${d.brand_name}.`
               : negative > 0
                 ? `Engines describe ${d.brand_name} negatively ${negative} ${negative === 1 ? "time" : "times"} in ${d.measured} answers.`
                 : `Asked by name, engines name ${d.brand_name} in ${d.presence_rate}% of answers.`,
@@ -59,7 +59,7 @@ export default async function BrandPage({
   return (
     <main className="mx-auto max-w-[1400px] px-6 pb-16">
       <DashNav active="Branded questions" isSuperadmin={me.data?.is_superadmin} withDateRange />
-      <PageLead {...lead} />
+      <ScreenLead screen="brand" {...lead} />
 
       {!d?.observed ? null : (
         <>

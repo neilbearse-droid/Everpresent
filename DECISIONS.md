@@ -3,6 +3,60 @@
 Spec §11.7: when the spec is ambiguous, choose the smaller interpretation and
 note it here.
 
+## M72 — One ranked list, one card per job, a varied top, on every screen (2026-12-17)
+
+A sweep of all 17 client screens against three tests: is the advice
+actionable, varied and ranked. Found: every screen wrote its own "Priority
+action" from its own logic, so screens disagreed with the ranked list
+(Citations said "Pitch g2.com" where the list said to claim the profile;
+Engines said "named on every question" beside a 17% rate). The list itself
+said one job twice (a wrong price in answers, and the page that states it)
+and, on a larger client, fifteen copies of one card.
+
+1. **One card per job** (`_merge_jobs`, m45 `merged_into`). Plays about the
+   same job fold into one card: a wrong fact AI repeats and the brand's own
+   page that states it ("Correct Starter plan on /help/plans"); everything
+   wrong with one page (facts, noindex, errors, not in Brave, a lost
+   citation). What is wrong decides which play carries the card, never the
+   score, so a card keeps its identity from run to run. The card ranks at the
+   larger stake. A folded play keeps its row and status, is left out of every
+   list while both are open, closes with its card (one logged fix), and
+   stands alone again if the card goes away. The catch-all "fix N pages" play
+   leaves out pages that have a card.
+2. **Every title is an instruction.** "Claude-SearchBot hasn't visited in 30
+   days" is now "Let Claude-SearchBot in: ..."; the rest likewise.
+3. **A varied top** (`start_here`, mirrored in `lib/recs.ts`). The first
+   picks are the biggest job in each area that carries real impact (high or
+   medium), then the next biggest with at most two from one area. Areas
+   usually have different owners, so these run side by side. Used by the
+   Overview's "This week" (3), the Recommendations page's "Start here" (5)
+   and the PDF (6). The full list stays in strict order of projected impact.
+4. **Repeats fold in the list.** Past the third card of one kind, the rest
+   sit in one expandable row, still ranked. Work in progress never folds.
+5. **Bands follow the list as it stands.** They are set after the upsert,
+   over every open card, including ones kept open from an earlier run (which
+   carried stale bands), and equal scores share a band.
+6. **Every screen takes its priority action from the list** (`ScreenLead`):
+   the highest-ranked open recommendation whose evidence is on that screen,
+   with its rank, band and a link to the card, then the next two. A screen's
+   own wording shows only when nothing ranked belongs there. Fixed on the
+   way: Engines' false "named on every question"; Citations' "Pitch";
+   Branded questions counting answers as facts; the Action Plan saying "no
+   content gaps" while the list ranked pages to build (briefs need the
+   memory twin, which the Monitor plan doesn't buy); a reason repeated in the
+   Overview's "Why", and three lost citations filling three of its lines.
+7. **New area: "How AI describes you".** The caveat engines attach when they
+   name the brand ("...but support can be slow") was on two screens and never
+   ranked. It is now a play: the sentences quoted, the third-party pages
+   cited beside them, ranked on the answers that say it; "emerging", "you can
+   influence it". An objection is read off the half of the sentence that
+   carries it (the old detector blamed "ease of use" for "easy for beginners,
+   but support is slow"); two themes off the same sentences are one play.
+   No study measures how fast a caveat fades, and the card says so.
+8. **Not done.** Agent-task picks and persona gaps still have no play: there
+   is no tactic for them that we can evidence. Questions are not yet
+   clustered into shared pages; the fold covers the volume meanwhile.
+
 ## M71 — The measured models are re-pinned to what each app serves now (2026-12-17)
 
 The pins were one to two generations old, and one was dead: `gpt-5-mini`

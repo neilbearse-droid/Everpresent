@@ -7,7 +7,7 @@ import {
 } from "@/lib/api";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
-import { PageLead } from "@/components/page-lead";
+import { ScreenLead } from "@/components/screen-lead";
 import { ImportFirstParty } from "./import-form";
 import { fmtDate } from "@/lib/viz";
 import { AddToPlan } from "@/components/plan-buttons";
@@ -175,7 +175,7 @@ export default async function YourPagesPage() {
   return (
     <main className="mx-auto max-w-[1400px] px-6 pb-16">
       <DashNav active="Your Pages" isSuperadmin={me.data?.is_superadmin} />
-      <PageLead {...lead} />
+      <ScreenLead screen="pages" {...lead} />
 
       {!d ? (
         <p className="text-sm text-[var(--text-2)]">{res.error}</p>

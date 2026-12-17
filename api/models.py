@@ -788,8 +788,8 @@ class Recommendation(SQLModel, table=True):
     # Kind of play: web_search | aio (one per question) | training | accuracy |
     # crawler_access | broken_page | refresh | subquery | reviews | earned |
     # press | community | video | reference | listing | owned | own_page |
-    # evidence | meta | read_not_cited | connect_logs | model_change |
-    # strategy | manual
+    # evidence | meta | objection | read_not_cited | connect_logs |
+    # model_change | strategy | manual
     branch: str = ""
     action_text: str
     # Playbook fields (m31), refreshed on every regeneration while open.
@@ -816,6 +816,12 @@ class Recommendation(SQLModel, table=True):
     # What a fix for this play would be measured on (m43): {"questions":
     # [...], "families": [...]}; an empty list means all of them.
     scope: dict = Field(default_factory=dict, sa_column=Column(JSON))
+    # One card per job (m45). A play that describes the same job as another
+    # (the same page, the same wrong fact) carries that play's gap_ref here:
+    # its text and steps are on that card, and it is left out of every list
+    # while both are open. It keeps its own row so its status and history
+    # survive, and it shows again by itself if the other play goes away.
+    merged_into: str = ""
     status: RecommendationStatus = Field(default=RecommendationStatus.open, index=True)
     created_at: datetime = Field(default_factory=utcnow)
     updated_at: datetime = Field(default_factory=utcnow)

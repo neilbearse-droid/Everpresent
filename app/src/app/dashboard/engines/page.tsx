@@ -10,7 +10,7 @@ import {
 import { AdsSection } from "./ads";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
-import { PageLead } from "@/components/page-lead";
+import { ScreenLead } from "@/components/screen-lead";
 import { HBars } from "@/components/charts";
 import { EngineStrip } from "@/components/engine-modes";
 import { EngineMark, Linkify } from "@/components/ui";
@@ -70,9 +70,19 @@ export default async function EnginesPage({
       ? { tells: "No engine answers yet.", act: "Nothing to do until the first run.", tone: "neutral" as const }
       : gaps === 0
         ? {
-            tells: `${brand} is named on every question, on every engine.`,
-            act: "Hold what's winning.",
-            tone: "good" as const,
+            tells:
+              worst.brand_rate >= 100
+                ? `${brand} is named on every question, on every engine.`
+                : engines.length > 1
+                  ? `${brand} is named most on ${surfaceLabel(best.surface)} (${best.brand_rate}%), least on ${surfaceLabel(worst.surface)} (${worst.brand_rate}%).`
+                  : `${brand} is named on ${best.brand_rate}% of questions on ${surfaceLabel(best.surface)}.`,
+            act:
+              worst.brand_rate >= 100
+                ? "Hold what's winning."
+                : `Open ${surfaceLabel(worst.surface)}'s answers and see who it names instead.`,
+            href: worst.brand_rate >= 100 ? undefined : "/dashboard/queries",
+            hrefLabel: "Queries",
+            tone: (worst.brand_rate >= 100 ? "good" : "neutral") as "good" | "bad" | "neutral",
           }
         : {
             tells:
@@ -91,7 +101,7 @@ export default async function EnginesPage({
   return (
     <main className="mx-auto max-w-[1400px] px-6 pb-16">
       <DashNav active="Engines" isSuperadmin={me.data?.is_superadmin} withDateRange />
-      <PageLead {...lead} />
+      <ScreenLead screen="engines" {...lead} />
 
       {modes.data?.observed && (
         <section className="mb-6">

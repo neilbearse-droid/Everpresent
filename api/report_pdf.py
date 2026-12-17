@@ -12,10 +12,10 @@ from typing import Any
 
 from jinja2 import ChainableUndefined, Environment, FileSystemLoader, select_autoescape
 from markupsafe import Markup
-from sqlmodel import Session, col, select
+from sqlmodel import Session, select
 
 from api.dashboards.common import _surface_label
-from api.models import Query, Recommendation, RecommendationStatus, Run, Tenant
+from api.models import Query, Recommendation, Run, Tenant
 
 log = logging.getLogger(__name__)
 
@@ -257,16 +257,11 @@ def _drivers(session: Session, tenant_id: int) -> dict:
 def _playbook(session: Session, tenant_id: int) -> list[Recommendation]:
     """The top open recommendations by projected impact. The pinned focus
     line and the measurement notices aren't tasks, so they stay out."""
-    return list(session.exec(
-        select(Recommendation)
-        .where(Recommendation.tenant_id == tenant_id,
-               col(Recommendation.status).in_([RecommendationStatus.open,
-                                               RecommendationStatus.in_progress]),
-               col(Recommendation.branch) != "strategy",
-               col(Recommendation.category) != "setup")
-        .order_by(col(Recommendation.priority).desc(), col(Recommendation.gap_ref))
-        .limit(6)
-    ).all())
+    from api.recommendations_service import ranked_open, start_here
+
+    # Varied like the dashboard's own top of the list: the biggest job in
+    # each area of work before a second job in any one.
+    return start_here(ranked_open(session, tenant_id), 6)
 
 
 def _proof(session: Session, tenant_id: int) -> dict:

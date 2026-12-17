@@ -9,7 +9,7 @@ import {
 import { ActiveToggle, PersonaPicker } from "./query-controls";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
-import { PageLead } from "@/components/page-lead";
+import { ScreenLead } from "@/components/screen-lead";
 import { LIKELIHOOD_COLORS, LIKELIHOOD_LABELS, surfaceLabel, humanize } from "@/lib/viz";
 import { EngineMark } from "@/components/ui";
 import { AddToPlan } from "@/components/plan-buttons";
@@ -127,7 +127,7 @@ export default async function QueriesPage({
   return (
     <main className="mx-auto max-w-[1400px] px-6 pb-16">
       <DashNav active="Queries" isSuperadmin={me.data?.is_superadmin} withDateRange />
-      <PageLead {...lead} />
+      <ScreenLead screen="queries" {...lead} />
 
       <section className="card p-4">
         <h2 className="mb-3 text-sm font-medium text-[var(--text-2)]">

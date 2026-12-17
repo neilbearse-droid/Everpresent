@@ -1,7 +1,7 @@
 import { apiFetch, type AgentAnalytics, type Me } from "@/lib/api";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
-import { PageLead } from "@/components/page-lead";
+import { ScreenLead } from "@/components/screen-lead";
 import { UploadLogs } from "./upload-form";
 import { AddToPlan } from "@/components/plan-buttons";
 import { Linkify } from "@/components/ui";
@@ -69,7 +69,7 @@ export default async function AgentsPage() {
   return (
     <main className="mx-auto max-w-[1400px] px-6 pb-16">
       <DashNav active="AI bots on your site" isSuperadmin={me.data?.is_superadmin} />
-      <PageLead {...lead} />
+      <ScreenLead screen="agents" {...lead} />
 
       <section className="blueprint mb-6 grid-cols-1 md:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <div className="p-5">

@@ -31,14 +31,23 @@ def test_every_story_beat_becomes_a_specific_play(demo):
     out, tenant, plays = demo
     assert out["answers"] > 500 and tenant.monthly_spend_cap_usd == 0
     acc = plays["accuracy:" + next(k.split(":")[1] for k in plays if k.startswith("accuracy:"))]
-    assert "$19; it's $12" in acc.action_text
-    assert "https://northpeak.example/help/plans" in acc.steps[0]
-    assert "domainly.example" not in acc.steps[0]  # only pages that could carry the price
+    # The wrong price and the page that states it are one job: the card names
+    # the page to correct, and the page's own play is folded into it.
+    assert acc.title == "Correct Starter plan on /help/plans"
+    assert "/help/plans says Starter plan is $19" in acc.action_text and "$12" in acc.action_text
+    assert acc.steps[0].startswith("Correct the statement on /help/plans")
+    assert "smallbizstack.example" in acc.steps[1]
+    assert not any("domainly.example" in s for s in acc.steps)  # only pages that carry the price
+    assert plays["own_page:facts:/help/plans"].merged_into == acc.gap_ref
     assert "says Starter plan is $19" in plays["own_page:facts:/help/plans"].action_text
     assert "crawler:Claude-SearchBot:absent" in plays
     assert "crawler:PerplexityBot:errors" in plays
-    assert "refresh:https://northpeak.example/blog/website-cost-guide" in plays
-    assert "at_risk:/blog/website-cost-guide" in plays
+    # A cited page that errors has also lost its citation: one card.
+    lost = plays["refresh:https://northpeak.example/blog/website-cost-guide"]
+    erroring = plays["at_risk:/blog/website-cost-guide"]
+    assert lost.merged_into == erroring.gap_ref and not erroring.merged_into
+    assert "stopped being cited" in erroring.action_text
+    assert "own_page:health" not in plays  # both of its pages have a card already
     assert "/old-pricing" in plays["broken_pages"].action_text
     assert "/features/ecommerce" in plays["read_not_cited"].action_text
     # Third-party sources are one play per cited site, with the pages named.

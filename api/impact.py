@@ -55,6 +55,8 @@ CATEGORIES: dict[str, dict[str, str]] = {
                 "asks": "Do your pages answer what buyers ask?"},
     "accuracy": {"label": "Facts and accuracy",
                  "asks": "Is what AI says about you right?"},
+    "positioning": {"label": "How AI describes you",
+                    "asks": "When AI names you, what caveat does it add?"},
     "third_party": {"label": "Third-party mentions",
                     "asks": "Are you on the pages AI cites?"},
     "reviews": {"label": "Reviews and ratings",
@@ -326,12 +328,13 @@ def assign_bands(impacts: list[dict]) -> None:
     ranked = sorted((i for i in impacts if i.get("score")), key=lambda i: -i["score"])
     total = sum(i["score"] for i in ranked)
     seen = 0.0
+    tier, tier_score = "low", None
     for i in ranked:
-        if seen < BAND_HIGH_MASS * total:
-            b = "high" if i.get("measured") else "medium"
-        elif seen < BAND_MEDIUM_MASS * total:
-            b = "medium"
-        else:
-            b = "low"
-        i["band"] = b
+        # Equal scores are one step on the list: they share a band, decided
+        # where the first of them sits, so a tie never straddles a boundary.
+        if tier_score is None or i["score"] < tier_score - 1e-9:
+            tier_score = i["score"]
+            tier = ("high" if seen < BAND_HIGH_MASS * total
+                    else "medium" if seen < BAND_MEDIUM_MASS * total else "low")
+        i["band"] = "medium" if tier == "high" and not i.get("measured") else tier
         seen += i["score"]

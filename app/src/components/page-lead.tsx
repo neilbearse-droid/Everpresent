@@ -16,6 +16,8 @@ export function PageLead({
   href,
   hrefLabel,
   tone = "neutral",
+  meta,
+  more = [],
 }: {
   tells: ReactNode;
   act: ReactNode;
@@ -23,6 +25,10 @@ export function PageLead({
   href?: string;
   hrefLabel?: string;
   tone?: "good" | "bad" | "neutral";
+  /** Where the action sits on the ranked list ("#3 of 17 · High impact"). */
+  meta?: string;
+  /** The next ranked recommendations for this screen, after the action. */
+  more?: { rank: number; title: string; href: string }[];
 }) {
   return (
     <div className="mb-6 space-y-2" aria-label="Summary">
@@ -43,11 +49,27 @@ export function PageLead({
         <span className="bp-label shrink-0">Priority action</span>
         <p className="min-w-0 flex-1 text-[14px] leading-snug text-[var(--text)]">
           {typeof act === "string" ? <Emph text={act} /> : act}
+          {meta && (
+            <span className="ml-2 whitespace-nowrap text-[12px] text-[var(--text-3)]">{meta}</span>
+          )}
         </p>
         {href && (
           <Link href={href} className="btn btn-primary shrink-0 px-3 text-[12.5px]">
             {hrefLabel ?? "Go"} →
           </Link>
+        )}
+        {more.length > 0 && (
+          <p className="w-full text-[12.5px] leading-snug text-[var(--text-2)]">
+            <span className="text-[var(--text-3)]">Next on this screen:</span>{" "}
+            {more.map((m, i) => (
+              <span key={m.href}>
+                {i > 0 && " · "}
+                <Link href={m.href} className="hover:underline">
+                  <span className="tabular-nums text-[var(--text-3)]">#{m.rank}</span> {m.title}
+                </Link>
+              </span>
+            ))}
+          </p>
         )}
       </section>
     </div>

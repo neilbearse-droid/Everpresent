@@ -53,6 +53,77 @@ _NEGATIVE = (
     "higher renewal", "jumps", "increase",
 )
 _SENT = re.compile(r"[^.!?\n]+[.!?]?")
+# Words that turn a sentence: what follows them is usually the caveat.
+_CONTRAST = re.compile(r"\b(?:but|however|though|although)\b")
+_CAVEAT_WORDS = tuple(w for w in _NEGATIVE if w.strip() not in ("but", "however"))
+_SPEED_ONLY = ("speed", "fast", "slow")
+
+
+def objection_themes(sentence: str) -> list[str]:
+    """The themes a sentence objects on, or none. Only the half of the
+    sentence that carries the caveat counts: "easy for beginners, but support
+    can be slow" is an objection about support, not about ease of use."""
+    low = f" {sentence.lower().strip()} "
+    turn = _CONTRAST.search(low)
+    if turn is None:
+        if not any(w in low for w in _CAVEAT_WORDS):
+            return []
+        caveat = low
+    else:
+        before, after = low[:turn.start()], low[turn.end():]
+        if not before.strip():
+            # "Although it is pricey, support is good": the caveat comes first.
+            before, _, after = after.partition(",")
+            caveat = before
+        elif (any(w in before for w in _CAVEAT_WORDS)
+              and not any(w in after for w in _CAVEAT_WORDS)):
+            caveat = before  # "It is pricey, but support is good"
+        else:
+            caveat = after
+    caveat = f" {caveat} "
+    themes = [t for t, words in THEMES.items() if any(w in caveat for w in words)]
+    if "Support" in themes and "Performance" in themes and not any(
+            w in caveat for w in THEMES["Performance"] if w not in _SPEED_ONLY):
+        themes.remove("Performance")  # slow support is about support
+    return themes
+
+
+def objections_by_theme(
+    session: Session, tenant_id: int, conds: list[Any]
+) -> dict[str, dict[str, Any]]:
+    """theme -> {"ids": answers that raise the objection, "examples": up to
+    three sentences}, from the stored sentences that name the brand."""
+    from api.models import BrandProfile
+
+    profile = session.exec(
+        select(BrandProfile).where(BrandProfile.tenant_id == tenant_id)
+    ).first()
+    names = [n for n in ([profile.brand_name, *profile.aliases] if profile else []) if n]
+    if not names:
+        return {}
+    name_re = re.compile(r"\b(?:" + "|".join(re.escape(n) for n in names) + r")\b",
+                         re.IGNORECASE)
+    out: dict[str, dict[str, Any]] = {}
+    for rid, snippet in session.exec(
+        select(col(Mention.result_id), col(Mention.context_snippet))
+        .join(Result, col(Result.id) == col(Mention.result_id))
+        .where(*conds, Mention.entity_type == "brand")
+    ).all():
+        for sent in _SENT.findall(snippet or ""):
+            if not name_re.search(sent):
+                continue
+            for theme in objection_themes(sent):
+                hit = out.setdefault(theme, {"ids": set(), "examples": {}})
+                hit["ids"].add(rid)
+                # Stored snippets cut the same sentence at different lengths:
+                # keep the longest copy of each, not three cuts of one.
+                text = sent.strip().rstrip("…").strip()
+                key = text[:40].lower()
+                if len(text) > len(hit["examples"].get(key, "")):
+                    hit["examples"][key] = text[:240]
+    for hit in out.values():
+        hit["examples"] = sorted(hit["examples"].values(), key=len, reverse=True)[:3]
+    return out
 
 
 def _since(days: int) -> datetime:
@@ -252,13 +323,13 @@ def _perception(
                 continue
             low = f" {sent.lower()} "
             sentences += 1
-            neg = any(w in low for w in _NEGATIVE)
+            objected = set(objection_themes(sent))
             for theme, words in THEMES.items():
                 if any(w in low for w in words):
                     t = themes[theme]
                     t["mentions"] += 1
                     t[kind.get(rid, "search")] += 1
-                    if neg:
+                    if theme in objected:
                         t["objections"] += 1
                         if len(t["examples"]) < 3 and sent.strip() not in t["examples"]:
                             t["examples"].append(sent.strip()[:240])

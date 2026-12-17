@@ -15,6 +15,7 @@ Areas (api.impact.CATEGORIES), each a different kind of work:
                per site, with the pages named and what is realistic for each
   reviews      review platforms cited for the brand's questions
   community    threads and videos AI quotes
+  positioning  the caveat engines attach when they do name the brand
   platforms    store listings and engine platforms (Meta)
   setup        what would let us measure more; not ranked
 
@@ -66,6 +67,79 @@ from api.source_routes import is_list_page, source_kind
 log = logging.getLogger(__name__)
 
 HAND_STATUSES = {RecommendationStatus.done, RecommendationStatus.dismissed}
+_LIVE = (RecommendationStatus.open, RecommendationStatus.in_progress)
+
+
+def is_listed(rec: Recommendation) -> bool:
+    """Whether a play shows as a card of its own: one folded into another
+    play's card (merged_into) doesn't while it is open."""
+    return not (rec.merged_into and rec.status in _LIVE)
+
+
+def ranked_open(session: Session, tenant_id: int) -> list[Recommendation]:
+    """The ranked list as every screen shows it: open plays that are tasks,
+    one card per job, highest projected impact first. The focus line and the
+    measurement notices aren't tasks and stay out."""
+    rows = [
+        r for r in session.exec(
+            select(Recommendation).where(
+                Recommendation.tenant_id == tenant_id,
+                col(Recommendation.status).in_(_LIVE),
+                Recommendation.branch != "strategy",
+                Recommendation.category != "setup")
+        ).all() if not r.merged_into
+    ]
+    rows.sort(key=lambda r: (-r.priority, -float((r.impact or {}).get("score") or 0), r.gap_ref))
+    return rows
+
+
+def start_here(ranked: list[Recommendation], n: int = 5) -> list[Recommendation]:
+    """The top of the list, varied. Each area of work usually has a different
+    owner, so the first picks are the biggest play in each area that carries
+    real impact (high or medium on the list); then the next biggest overall,
+    at most two from one area; then whatever is left. Always in rank order.
+    Mirrored in app/src/lib/recs.ts (startHere)."""
+    def area(r: Recommendation) -> str:
+        return r.category or r.branch
+
+    picked: list[Recommendation] = []
+    per_area: Counter[str] = Counter()
+
+    def take(r: Recommendation) -> None:
+        picked.append(r)
+        per_area[area(r)] += 1
+
+    for r in ranked:
+        if len(picked) >= n:
+            break
+        band = (r.impact or {}).get("band")
+        if not per_area[area(r)] and (band in ("high", "medium") or r.branch == "manual"):
+            take(r)
+    for cap in (2, n):
+        for r in ranked:
+            if len(picked) >= n:
+                break
+            if r not in picked and per_area[area(r)] < cap:
+                take(r)
+    order = {id(r): i for i, r in enumerate(ranked)}
+    return sorted(picked, key=lambda r: order[id(r)])
+
+
+def set_status(session: Session, rec: Recommendation, status: RecommendationStatus) -> None:
+    """Set a play's status, and the same status on the plays folded into its
+    card: they are the same job. Does not commit."""
+    rows = [rec]
+    if rec.status in _LIVE:
+        rows += list(session.exec(
+            select(Recommendation).where(
+                Recommendation.tenant_id == rec.tenant_id,
+                Recommendation.merged_into == rec.gap_ref,
+                col(Recommendation.status).in_(_LIVE))
+        ).all())
+    for row in rows:
+        row.status = status
+        row.updated_at = utcnow()
+        session.add(row)
 
 
 @dataclass
@@ -89,6 +163,17 @@ class Play:
     # What a fix for this play is measured on: {"questions": [...],
     # "families": [...]}; an empty list means every question / every engine.
     scope: dict = field(default_factory=dict)
+    # One card per job (see _merge_jobs). `page` is the brand's own page the
+    # play is about and `kind` what is wrong with it; `also` is the sentence
+    # and `also_steps` the steps it adds to another play's card when the two
+    # are the same job. `merged_into` is then that play's gap_ref.
+    page: str = ""
+    kind: str = ""  # facts | noindex | error | brave | lost
+    fact_id: int | None = None
+    also: str = ""
+    also_steps: list[str] = field(default_factory=list)
+    data: dict = field(default_factory=dict)
+    merged_into: str = ""
 
 
 MAX_SCOPE_QUESTIONS = 60
@@ -275,6 +360,11 @@ WHY = {
     "model_change": (
         "A new model can change how often an engine searches and what it cites overnight. "
         "Compare periods on the same model rather than across the switch."
+    ),
+    "objection": (
+        "What an answer says about a brand comes from the pages it reads: reviews, "
+        "comparisons and the brand's own site. No study has measured how quickly a caveat "
+        "fades once those pages change, so treat this as a direction, not a proven tactic."
     ),
     "strategy": (
         "A May 2026 audit found many specialist brands never appear in answers and "
@@ -678,6 +768,10 @@ def _accuracy_plays(
             effort="hours", speed="weeks",
             targets=[{"kind": "Source cited", "label": _short_path(u), "url": u,
                       "detail": f"{urls[u]}×"} for u in top])
+        p.fact_id = fact_id
+        p.data = {"subject": f.subject, "expected": f.expected, "engines": engines,
+                  "others": [u for u in top
+                             if not domain_is_owned(urlsplit(u).hostname or "", owned)]}
         ids = wrong.get(fact_id) or set(rids)
         base = about_you if any(i in about_you.answers for i in ids) else uni_all
         reach = base.reach(ids, problem=lambda _a: True)
@@ -748,7 +842,7 @@ def _agent_plays(
             if b is None:
                 p = Play(
                     f"crawler:{bot}:absent", "crawler_access",
-                    f"{bot} hasn't visited in {a['days']} days",
+                    f"Let {bot} in: it hasn't visited in {a['days']} days",
                     f"Without {bot}, {engine} can't show your pages.",
                     0, "official", WHY["crawler"],
                     [f"Check robots.txt allows {bot} (you can still block training-only "
@@ -768,7 +862,7 @@ def _agent_plays(
                 pct = round(100 * share)
                 p = Play(
                     f"crawler:{bot}:errors", "crawler_access",
-                    f"{bot} is refused on {pct}% of requests",
+                    f"Stop turning {bot} away: {pct}% of its requests are refused",
                     f"{engine} is being turned away from much of your site.",
                     0, "official", WHY["crawler"],
                     ["Check firewall, bot-challenge and rate-limit rules for "
@@ -784,13 +878,16 @@ def _agent_plays(
             path = at_risk["path"]
             p = Play(
                 f"at_risk:{path}", "broken_page",
-                f"A cited page is erroring for AI bots: {path}",
+                f"Fix the errors AI bots get on {path}",
                 f"AI answers cite {path} ({at_risk['cited']}×), but it returned "
                 f"{at_risk['reason']}.",
                 0, "moderate", WHY["broken"],
                 ["Fix the error or 301 it to the live page", _RECRAWL],
                 link="/dashboard/agents", category="structure", control="own",
-                effort="hours", speed="days")
+                effort="hours", speed="days", page=_path_of(path), kind="error",
+                also=f"AI bots also get {at_risk['reason']} on it.",
+                also_steps=["Fix the error AI bots get on the page, or 301 it to the "
+                            "live page"])
             reach = (uni_all.reach(cited_by.get(path, ()), problem=lambda _a: True)
                      if uni_all is not None else None)
             basis = (f"{reach.answers} answers in the last 28 days cite this page; they lose "
@@ -821,7 +918,8 @@ def _agent_plays(
         paths = [f"{pg['path']} ({pg['search'] + pg['user']:,} reads)" for pg in rnc]
         p = Play(
             "read_not_cited", "read_not_cited",
-            f"{len(rnc)} page{'s' if len(rnc) != 1 else ''} AI reads but never cites",
+            (f"Rework {rnc[0]['path']}: AI reads it but never cites it" if len(rnc) == 1
+             else f"Rework {len(rnc)} pages AI reads but never cites"),
             f"AI search keeps fetching {_join(paths, 5)}, but no measured answer cites "
             f"{'it' if len(rnc) == 1 else 'them'}.",
             0, "moderate", WHY["read_not_cited"],
@@ -859,7 +957,12 @@ def _refresh_plays(
             link="/dashboard/action-plan", category="content", control="own",
             effort="hours", speed="weeks",
             targets=[{"kind": "Your page", "label": _short_path(url), "url": url},
-                     *({"kind": "Lost on", "label": q} for q in queries[:5])])
+                     *({"kind": "Lost on", "label": q} for q in queries[:5])],
+            page=_path_of(url), kind="lost",
+            also=f"It also stopped being cited for {_join([f'“{q}”' for q in queries], 3)}.",
+            also_steps=["Update the numbers, examples and dates; show 'Updated <month "
+                        "year>'",
+                        "Check it still answers the questions it lost, near the top"])
         reach, basis = None, ""
         if uni is not None:
             asked = set(queries)
@@ -1189,7 +1292,7 @@ def _site_search_play(
     asks = [a for t in rivals for a in t["top_asks"]][:4]
     p = Play(
         "site_search:rivals", "owned",
-        "Engines check facts on your rivals' sites far more than on yours",
+        "Answer on your site what engines look up on rivals' sites",
         f"While answering your questions, engines searched inside "
         f"{_join([t['name'] for t in rivals])}'s sites {s['rivals']} times and inside yours "
         f"{s['owned']} "
@@ -1365,6 +1468,89 @@ def _owned_docs_play(
     return [_rank(p, uni, uni.for_families(("chatgpt",)), directness=0.2, floor=0.4)]
 
 
+OBJECTION_MIN_ANSWERS = 5  # fewer answers than this is a turn of phrase, not a pattern
+MAX_OBJECTION_PLAYS = 2
+_GENERAL_THEMES = ("Price", "Features", "Reputation")
+
+
+def _objection_plays(
+    session: Session, tenant_id: int, uni_all: Universe | None = None
+) -> list[Play]:
+    """The caveat engines attach when they do name the brand ("...but support
+    can be slow"). Being named with a caveat is not being recommended, and
+    the caveat has sources that can be found and answered."""
+    from api.answer_shape_service import objections_by_theme
+    from api.dashboards_service import _owned_domains
+    from engine.processing.citations import domain_is_owned
+
+    if uni_all is None:
+        return []
+    found = {
+        theme: {**hit, "ids": {i for i in hit["ids"] if i in uni_all.answers}}
+        for theme, hit in objections_by_theme(session, tenant_id, uni_all.conds).items()
+    }
+    # Most answers first; at equal counts the specific theme ("renewals")
+    # before the general one it is usually read off the same sentence with
+    # ("price").
+    order = sorted((t for t, h in found.items() if len(h["ids"]) >= OBJECTION_MIN_ANSWERS),
+                   key=lambda t: (-len(found[t]["ids"]), t in _GENERAL_THEMES, t))
+    themes: list[str] = []
+    for theme in order:
+        ids = found[theme]["ids"]
+        same = any(len(ids & found[kept]["ids"]) >= 0.8 * min(len(ids), len(found[kept]["ids"]))
+                   for kept in themes)
+        if not same and len(themes) < MAX_OBJECTION_PLAYS:
+            themes.append(theme)
+    if not themes:
+        return []
+    owned = _owned_domains(session, tenant_id)
+    named = sum(1 for a in uni_all.answers.values() if a.named)
+    plays = []
+    for theme in themes:
+        ids: set[int] = found[theme]["ids"]
+        examples: list[str] = found[theme]["examples"]
+        # Where the caveat is likely to come from: the pages those answers cite.
+        cited: Counter[str] = Counter()
+        own_cited: Counter[str] = Counter()
+        for rid, domain, url, cat in _citations(session, uni_all):
+            if rid not in ids or not url:
+                continue
+            if domain_is_owned(domain, owned):
+                own_cited[url] += 1
+            elif cat == "other":  # a rival's own site won't take a correction
+                cited[url] += 1
+        sources = [u for u, _n in cited.most_common(3)]
+        what = theme.lower()
+        p = Play(
+            f"objection:{theme}", "objection",
+            f"Answer the {what} caveat AI attaches to your name",
+            f"When engines name you, {len(ids)} answers add a caveat about {what}"
+            + (f", for example: “{examples[0]}”" if examples else "") + ".",
+            0, "emerging", WHY["objection"],
+            ["Read the answers that say it (the examples are quoted here) and open the pages "
+             "they cite: that is where the wording comes from",
+             "If it is out of date, publish the current fact on your own page, with a number "
+             "and a date, and ask the cited page for a correction",
+             "If it is true, say so on your own page: who it matters for and what you do "
+             "about it. Otherwise the reviewers' wording is the only one engines can quote",
+             "Ask customers whose experience was different to say so in a review on the "
+             "sites cited (never reward a positive one)"],
+            link="/dashboard/answers", category="positioning", control="influence",
+            effort="days", speed="months",
+            targets=[*({"kind": "AI says", "label": e} for e in examples),
+                     *({"kind": "Cited beside it", "label": _short_path(u), "url": u,
+                        "detail": f"{cited[u]}×"} for u in sources),
+                     *({"kind": "Your page", "label": _short_path(u), "url": u,
+                        "detail": f"{n}×", "note": "cited in those answers"}
+                       for u, n in own_cited.most_common(1))])
+        reach = uni_all.reach(ids, problem=lambda _a: True)
+        basis = (f"Said in {reach.answers} of the {named:,} answers that name you in the last "
+                 f"28 days ({engines_phrase(reach.families)}).") if reach.answers else ""
+        plays.append(_rank(p, uni_all, reach=reach, directness=0.5, basis=basis,
+                           at_stake=True))
+    return plays
+
+
 def _strategy_play(session: Session, tenant_id: int) -> list[Play]:
     """One pinned line of framing, not a ranked task: what to concentrate on
     given how often the brand is named at all."""
@@ -1406,12 +1592,16 @@ def _strategy_play(session: Session, tenant_id: int) -> list[Play]:
 
 def _own_page_plays(
     session: Session, tenant_id: int, uni: Universe | None = None,
-    uni_all: Universe | None = None,
+    uni_all: Universe | None = None, claimed: frozenset[str] = frozenset(),
 ) -> list[Play]:
+    """Plays about the brand's own pages. `claimed` are pages another play
+    already covers (a lost citation, errors for bots): they are left out of
+    the catch-all health play so a page is never two cards."""
     from api.own_pages_service import own_pages
 
     rep = own_pages(session, tenant_id)
     plays: list[Play] = []
+    own_play: set[str] = set(claimed)
     cited_by = _own_page_answers(session, uni_all) if uni_all is not None else {}
 
     def citing(path: str) -> Reach | None:
@@ -1436,16 +1626,22 @@ def _own_page_plays(
             else f"{c['subject']} is {c['expected']}")
         said = (f"“{c['stated']}”" if _is_disallowed(c)
                 else f"{c['subject']} is {c['stated']}")
+        fix = (f"Remove “{c['stated']}” from {r['path']}" if _is_disallowed(c)
+               else f"Correct {c['subject']} on {r['path']}")
         p = Play(
-            f"own_page:facts:{r['path']}", "own_page",
-            f"Your own page contradicts your fact sheet: {r['path']}",
+            f"own_page:facts:{r['path']}", "own_page", fix,
             f"{r['path']} says {said}; your fact sheet: {rule}. AI answers read this page"
             + (f" (cited {r['cited']}× lately)." if r["cited"] else "."),
             0, "moderate", WHY["own_pages"],
             ["Correct the statement on the page (or the fact sheet, if the page is right)",
              "Show an 'Updated <month year>' date on the page", _RECRAWL],
             link="/dashboard/pages", category="accuracy", control="own", effort="hours",
-            speed="weeks")
+            speed="weeks", page=_path_of(r["path"]), kind="facts", fact_id=c.get("fact_id"),
+            also=f"{r['path']} itself says {said}.",
+            also_steps=[f"Correct the statement on {r['path']} and show an 'Updated "
+                        "<month year>' date"],
+            data={"path": r["path"], "said": said, "rule": rule, "fix": fix})
+        own_play.add(p.page)
         reach = citing(r["path"])
         plays.append(_rank(p, uni_all, reach=reach, severity=1.5, floor=1.2, at_stake=True,
                            basis=basis(reach, "Your own page states something your fact "
@@ -1462,7 +1658,12 @@ def _own_page_plays(
                 ["Remove the noindex meta tag or X-Robots-Tag header from the page",
                  "Check the page's canonical points at itself", _RECRAWL],
                 link="/dashboard/pages", category="structure", control="own",
-                effort="hours", speed="days")
+                effort="hours", speed="days", page=_path_of(r["path"]), kind="noindex",
+                also="It also carries a noindex tag, which keeps it out of every search "
+                     "index.",
+                also_steps=["Remove the noindex meta tag or X-Robots-Tag header from the "
+                            "page"])
+            own_play.add(p.page)
             reach = citing(r["path"])
             plays.append(_rank(p, uni_all, reach=reach, floor=0.8, at_stake=True,
                                basis=basis(reach, "No engine that searches can retrieve "
@@ -1481,20 +1682,27 @@ def _own_page_plays(
                  "Link to the page from related product and resource pages",
                  "Re-check with site:yourdomain \"page title\" on search.brave.com after a week"],
                 link="/dashboard/pages", category="structure", control="own",
-                effort="hours", speed="weeks")
+                effort="hours", speed="weeks", page=_path_of(r["path"]), kind="brave",
+                also="Brave Search, which Claude's search runs on, doesn't hold it either.",
+                also_steps=["Submit the exact URL on Brave's 'Brave Search crawler' help "
+                            "page"])
+            own_play.add(p.page)
             # One page on one engine: Claude's answers, lightly.
             ids = uni.for_families(("claude",)) if uni is not None else None
             plays.append(_rank(p, uni, ids, directness=0.1, floor=0.4,
                                basis="Claude can't cite this page until Brave holds it."))
     weak = [r for r in rep["pages"]
-            if {"unreachable", "stale", "errors for AI bots"} & set(r["flags"])]
+            if {"unreachable", "stale", "errors for AI bots"} & set(r["flags"])
+            and _path_of(r["path"]) not in own_play]
     if weak:
         paths = [r["path"] for r in weak]
         p = Play(
             "own_page:health", "own_page",
-            f"Fix {len(weak)} of your own pages AI answers rely on",
+            (f"Fix {paths[0]}: AI answers rely on it" if len(weak) == 1
+             else f"Fix {len(weak)} of your own pages AI answers rely on"),
             f"{_join(paths, 4)}" + (f" and {len(paths) - 4} more" if len(paths) > 4 else "")
-            + " are unreachable, erroring for AI bots, or show no sign of being current.",
+            + (" is" if len(weak) == 1 else " are")
+            + " unreachable, erroring for AI bots, or showing no sign of being current.",
             0, "moderate", WHY["own_pages"],
             ["Fix errors and redirects first: an engine can't quote a page it can't load",
              "Refresh numbers and examples; add a visible 'Updated <month year>'",
@@ -1544,6 +1752,104 @@ def _model_change_plays(session: Session, tenant_id: int) -> list[Play]:
 _SETUP_PRIORITY = 0
 
 
+# ------------------------------------------------------- one card per job ----
+#
+# Several signals can point at the same job: answers repeat a wrong price and
+# the brand's own help page is where it is written; a page errors for bots
+# and has lost its citation. Each signal still generates its own play (so its
+# status and history survive), but one of them carries the card and the rest
+# are folded into it. Which one carries is decided by what is wrong, never by
+# score, so the card doesn't change identity from run to run.
+_KIND_ORDER = {"facts": 0, "noindex": 1, "error": 2, "brave": 3, "lost": 4}
+_EFFORT_ORDER = {"": 0, "hours": 1, "days": 2, "weeks": 3}
+
+
+def _is_tail(step: str) -> bool:
+    """Steps that close a job: the recrawl request and the re-check."""
+    return step == _RECRAWL or step.startswith("Re-check")
+
+
+def _absorb(head: Play, member: Play, steps: list[str] | None = None) -> None:
+    """Fold `member` into `head`: its sentence, its steps, its targets. The
+    card ranks at the larger of the two stakes."""
+    member.merged_into = head.gap_ref
+    if member.also:
+        head.action_text = f"{head.action_text.rstrip()} {member.also}"
+    body = [s for s in head.steps if not _is_tail(s)]
+    tail = [s for s in head.steps if _is_tail(s)]
+    for step in (steps if steps is not None else member.also_steps or member.steps):
+        if step not in body and step not in tail:
+            (tail if _is_tail(step) else body).append(step)
+    head.steps = body + tail
+    seen = {(t.get("kind"), t.get("label")) for t in head.targets}
+    head.targets = head.targets + [t for t in member.targets
+                                   if (t.get("kind"), t.get("label")) not in seen]
+    if (member.impact or {}).get("score", 0) > (head.impact or {}).get("score", 0):
+        head.impact, head.priority = dict(member.impact), member.priority
+    if _EFFORT_ORDER.get(member.effort, 0) > _EFFORT_ORDER.get(head.effort, 0):
+        head.effort = member.effort
+    if member.scope and not head.scope:
+        head.scope = dict(member.scope)
+    elif member.scope:
+        # An empty list means "all of them", so it wins a union.
+        head.scope = {
+            key: ([] if not head.scope.get(key) or not member.scope.get(key)
+                  else sorted({*head.scope[key], *member.scope[key]}))
+            for key in ("questions", "families")
+        }
+
+
+def _merge_jobs(plays: list[Play]) -> dict[str, Play]:
+    """Fold plays that are the same job into one card. Returns the play that
+    carries each of the brand's pages, by path."""
+    heads: dict[str, Play] = {}
+    # A wrong fact AI repeats, and the brand's own page that states it: one
+    # job, and the card names the page to correct.
+    by_fact = {p.fact_id: p for p in plays if p.branch == "accuracy" and p.fact_id is not None}
+    for p in plays:
+        acc = (by_fact.get(p.fact_id)
+               if p.kind == "facts" and p.fact_id is not None else None)
+        if acc is None:
+            continue
+        d, a = p.data, acc.data
+        if not acc.page:
+            acc.page = p.page
+            acc.title = d["fix"]
+            acc.action_text = (f"{d['path']} says {d['said']}; your fact sheet: {d['rule']}. "
+                               f"{_join(a['engines'], 4)} repeat it in their answers.")
+            acc.control = "own"
+            acc.link = "/dashboard/pages"
+            acc.steps = [
+                f"Correct the statement on {d['path']} (or the fact sheet, if the page is "
+                "right) and show an 'Updated <month year>' date",
+                *([f"Then ask for a correction on the other pages those answers cite: "
+                   f"{_join(a['others'], 3)}"] if a.get("others") else []),
+                *[s for s in acc.steps if _is_tail(s)],
+            ]
+            acc.targets = [{"kind": "Your page", "label": d["path"], "note": f"says {d['said']}"},
+                           *[t for t in acc.targets if not str(t.get("label", "")).endswith(
+                               d["path"])]]
+            p.also = ""
+            _absorb(acc, p, steps=[])
+        else:
+            _absorb(acc, p)
+        heads.setdefault(p.page, acc)
+    # Everything else about one page, in order of what is wrong with it.
+    by_page: dict[str, list[Play]] = defaultdict(list)
+    for p in plays:
+        if p.page and p.kind and not p.merged_into:
+            by_page[p.page].append(p)
+    for path, group in by_page.items():
+        group.sort(key=lambda p: (_KIND_ORDER.get(p.kind, 9), p.gap_ref))
+        head = heads.get(path)
+        if head is None:
+            head = heads[path] = group[0]
+        for member in group:
+            if member is not head:
+                _absorb(head, member)
+    return heads
+
+
 class _KeepExisting(Exception):  # noqa: N818 — a signal, not an error
     """Raised by a play source that can't judge its plays right now (data
     missing or stale): its `plays` are added, and the plays it already had
@@ -1570,6 +1876,7 @@ _SOURCE_BRANCHES = {
     "site_search": {"owned"},
     "research": {"evidence"},
     "meta": {"meta"},
+    "objection": {"objection"},
 }
 
 
@@ -1635,12 +1942,16 @@ def generate_recommendations(session: Session, tenant: Tenant) -> int:
         ("site_search", lambda: _site_search_play(session, tenant_id, uni)),
         ("research", lambda: _research_play(session, tenant_id, uni)),
         ("meta", lambda: _meta_play(session, tenant_id, uni)),
+        ("objection", lambda: _objection_plays(session, tenant_id, uni_all)),
         ("strategy", lambda: _strategy_play(session, tenant_id)),
-        ("own_pages", lambda: _own_page_plays(session, tenant_id, uni, uni_all)),
+        ("own_pages", lambda: _own_page_plays(
+            session, tenant_id, uni, uni_all,
+            claimed=frozenset(p.page for p in plays if p.page))),
         ("model_change", lambda: _model_change_plays(session, tenant_id)),
     ]
     for name, fn in sources:
         plays += _run_source(session, name, fn, frozen)
+    heads = _merge_jobs(plays)
 
     # A lost citation stays a to-do until the page is cited again, not just
     # until it drops out of the latest two-run comparison.
@@ -1667,10 +1978,6 @@ def generate_recommendations(session: Session, tenant: Tenant) -> int:
             .order_by(col(Recommendation.id))
         ).all()
     }
-    # Bands are relative to the live list: plays a person already closed by
-    # hand don't take a share of it.
-    hand_closed = {ref for ref, r in existing.items() if r.status in HAND_STATUSES}
-    assign_bands([p.impact for p in plays if p.impact and p.gap_ref not in hand_closed])
     open_count = 0
     seen: set[str] = set()
     for p in plays:
@@ -1690,9 +1997,10 @@ def generate_recommendations(session: Session, tenant: Tenant) -> int:
         rec.category, rec.control, rec.effort, rec.speed = (
             p.category, p.control, p.effort, p.speed)
         rec.impact, rec.targets, rec.scope = dict(p.impact), list(p.targets), dict(p.scope)
+        rec.merged_into = p.merged_into
         rec.updated_at = utcnow()
         session.add(rec)
-        if rec.status in (RecommendationStatus.open, RecommendationStatus.in_progress):
+        if rec.status in _LIVE and not rec.merged_into:
             open_count += 1
 
     # Anything left no longer matches a live gap: auto-resolve unless a human
@@ -1703,11 +2011,41 @@ def generate_recommendations(session: Session, tenant: Tenant) -> int:
             continue
         # Plays a person added by hand have no signal to resolve them.
         if rec.branch == "manual" or rec.branch in frozen or rec.gap_ref in still_lost:
-            open_count += 1
+            # A citation lost in an earlier run stays a to-do. If the page now
+            # has a card of its own (it errors, it is noindexed), the loss is
+            # that card's business, not a second one.
+            head = (heads.get(_path_of(rec.gap_ref.removeprefix("refresh:")))
+                    if rec.branch == "refresh" else None)
+            rec.merged_into = head.gap_ref if head is not None else ""
+            session.add(rec)
+            if not rec.merged_into:
+                open_count += 1
             continue
         rec.status = RecommendationStatus.resolved
         rec.updated_at = utcnow()
         session.add(rec)
+    # A folded play whose card is no longer open stands on its own again.
+    session.flush()
+    rows = session.exec(
+        select(Recommendation).where(Recommendation.tenant_id == tenant_id)).all()
+    carrying = {r.gap_ref for r in rows if r.status in _LIVE and not r.merged_into}
+    for r in rows:
+        if r.merged_into and r.merged_into not in carrying:
+            r.merged_into = ""
+            session.add(r)
+            if r.status in _LIVE:
+                open_count += 1
+    # Bands are relative to the list as it now stands: every open card,
+    # including ones kept open from an earlier run (a citation still lost),
+    # and none that a person closed or that is folded into another card.
+    listed = [r for r in rows if r.status in _LIVE and not r.merged_into
+              and (r.impact or {}).get("score")]
+    impacts = [dict(r.impact) for r in listed]
+    assign_bands(impacts)
+    for r, banded in zip(listed, impacts, strict=True):
+        if banded != r.impact:
+            r.impact = banded
+            session.add(r)
     session.commit()
     return open_count
 

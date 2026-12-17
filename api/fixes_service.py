@@ -194,9 +194,11 @@ def mark_done(
 ) -> Intervention | None:
     """Mark a recommendation done and log the fix as an experiment. Setup
     items and notices are closed without one. Does not commit."""
-    rec.status = RecommendationStatus.done
-    rec.updated_at = utcnow()
-    session.add(rec)
+    from api.recommendations_service import set_status
+
+    # The plays folded into this card are the same job: they close with it,
+    # and the one fix logged below is measured for all of them.
+    set_status(session, rec, RecommendationStatus.done)
     if rec.branch in NOT_A_FIX or rec.category == "setup":
         return None
     return log_fix(session, rec.tenant_id, rec=rec, description=description, url=url,

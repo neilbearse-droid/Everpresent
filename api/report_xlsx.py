@@ -207,14 +207,15 @@ def _full_citations(session: Session, tenant_id: int) -> dict:
 
     ci = citations_intel(session, tenant_id)
     pages = own_pages(session, tenant_id)
-    plays = list(session.exec(
+    # One row per job: a play folded into another play's card isn't listed.
+    plays = [p for p in session.exec(
         select(Recommendation)
         .where(Recommendation.tenant_id == tenant_id,
                col(Recommendation.status).in_([RecommendationStatus.open,
                                                RecommendationStatus.in_progress]),
                col(Recommendation.branch) != "strategy")
         .order_by(col(Recommendation.priority).desc(), col(Recommendation.gap_ref))
-    ).all())
+    ).all() if not p.merged_into]
     return {
         "domains": ci.get("domains") or [],
         "power_pages": ci.get("power_pages") or [],

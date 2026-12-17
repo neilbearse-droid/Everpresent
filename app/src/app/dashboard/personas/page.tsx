@@ -1,7 +1,7 @@
 import { apiFetch, rangeQuery, type Me, type PersonasPayload } from "@/lib/api";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
-import { PageLead } from "@/components/page-lead";
+import { ScreenLead } from "@/components/screen-lead";
 import { HBars } from "@/components/charts";
 import { SERIES_COLORS, humanize } from "@/lib/viz";
 import { Delta } from "@/components/ui";
@@ -51,18 +51,21 @@ export default async function PersonasPage({
       : {
           tells:
             behind.length > 0
-              ? `${behind[0].rival} leads you with ${humanize(behind[0].segment)} by ${behind[0].gap}.`
+              ? `${behind[0].rival} leads you by ${Math.round(behind[0].gap)} points with the ${humanize(behind[0].segment)} persona.`
               : `Strongest with ${humanize(best!.segment)}${segs.length > 1 ? `, weakest with ${humanize(worst!.segment)}` : ""}; no rival leads.`,
-          act: behind.length > 0 ? `Write for what ${humanize(behind[0].segment)} asks about.` : "Nothing to fix by persona.",
-          href: behind.length > 0 ? "/dashboard/action-plan" : undefined,
-          hrefLabel: "Action Plan",
+          act:
+            behind.length > 0
+              ? `Open this persona's questions and read the answers that name ${behind[0].rival} and not you.`
+              : "Nothing to fix by persona.",
+          href: behind.length > 0 ? "/dashboard/queries" : undefined,
+          hrefLabel: "Queries",
           tone: (behind.length === 0 ? "good" : behind.length >= segs.length ? "bad" : "neutral") as "good" | "bad" | "neutral",
         };
 
   return (
     <main className="mx-auto max-w-[1400px] px-6 pb-16">
       <DashNav active="Personas" isSuperadmin={me.data?.is_superadmin} withDateRange />
-      <PageLead {...lead} />
+      <ScreenLead screen="personas" {...lead} />
 
       {!data || data.segments.length === 0 ? (
         personas.error ? <p className="text-sm text-[var(--text-3)]">{personas.error}</p> : null

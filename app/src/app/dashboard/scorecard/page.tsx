@@ -13,6 +13,7 @@ import { GenerateDraft } from "./generate-draft";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
 import { PageLead } from "@/components/page-lead";
+import { ScreenLead } from "@/components/screen-lead";
 import { HBars } from "@/components/charts";
 import { entityColors, OTHER_COLOR, surfaceLabel } from "@/lib/viz";
 import { Delta, EngineMark, Linkify, Mark } from "@/components/ui";
@@ -383,7 +384,7 @@ export default async function ScorecardPage({
   return (
     <main className="mx-auto max-w-[1400px] px-6 pb-16">
       <DashNav active="Scorecard" isSuperadmin={me.data?.is_superadmin} withDateRange />
-      <PageLead {...lead} />
+      <ScreenLead screen="scorecard" {...lead} />
 
       {d.mention_rates && d.mention_rates.overall.answers > 0 && (
         <MentionRatePanel m={d.mention_rates} brand={d.brand_name} />

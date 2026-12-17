@@ -2,7 +2,7 @@ import { apiFetch, type AgentPicks, type AnswerShape, type Me, type RateSummary 
 import { AgentPicksSection } from "./agent-picks";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
-import { PageLead } from "@/components/page-lead";
+import { ScreenLead } from "@/components/screen-lead";
 import { EngineMark } from "@/components/ui";
 import { AddToPlan } from "@/components/plan-buttons";
 
@@ -93,7 +93,7 @@ export default async function AnswerShapePage() {
   return (
     <main className="mx-auto max-w-[1400px] px-6 pb-16">
       <DashNav active="How engines answer" isSuperadmin={me.data?.is_superadmin} />
-      <PageLead {...lead} />
+      <ScreenLead screen="answers" {...lead} />
 
       {!d ? (
         <p className="text-sm text-[var(--text-2)]">{res.error}</p>

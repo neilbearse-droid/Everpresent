@@ -7,7 +7,7 @@ import {
 } from "@/lib/api";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
-import { PageLead } from "@/components/page-lead";
+import { ScreenLead } from "@/components/screen-lead";
 import { Delta, EngineMark } from "@/components/ui";
 import { AddToPlan } from "@/components/plan-buttons";
 import { GenerateBrief } from "./generate-brief";
@@ -92,7 +92,7 @@ export default async function FanoutPage({
   return (
     <main className="mx-auto max-w-[1400px] px-6 pb-16">
       <DashNav active="Sub-questions" isSuperadmin={me.data?.is_superadmin} withDateRange />
-      <PageLead {...lead} />
+      <ScreenLead screen="fanout" {...lead} />
 
       {replay.data && replay.data.prompts.length > 0 && <FanoutSimulator data={replay.data} />}
 

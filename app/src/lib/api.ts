@@ -1035,8 +1035,12 @@ export type Briefing = {
     top_rival: { name: string; share: number } | null;
   };
   why: { kind: string; tone: string; text: string }[];
+  /** How many recommendations are open on the ranked list. */
+  open?: number;
   this_week: {
     id: number;
+    /** The job's place on the ranked list (the picks are varied, so not 1-2-3). */
+    rank?: number;
     title: string;
     kind: string;
     category: string;

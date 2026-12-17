@@ -9,8 +9,13 @@ import {
   CONTROL_LABEL,
   EFFORT_LABEL,
   EVIDENCE,
+  KIND_PLURAL,
   OFF_SITE_AREAS,
   SPEED_LABEL,
+  isActive,
+  rankedList,
+  recHref,
+  startHere,
 } from "@/lib/recs";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
@@ -53,15 +58,46 @@ const OFF_SITE_NOTE =
   "is realistic there: a profile you can claim, a thread you can answer, a list with a way in, " +
   "or an article that won't change.";
 
-const isActive = (r: Recommendation) => r.status === "open" || r.status === "in_progress";
-const score = (r: Recommendation) => r.impact?.score ?? 0;
+// The list is for triage. Past the third card of one kind (the fourth page
+// that lost a citation, the fourth question that needs a page) the rest fold
+// into one row, still ranked and one click away.
+const FOLD_AFTER = 3;
+const foldKey = (r: Recommendation) => (r.branch === "aio" ? "web_search" : r.branch);
+
+type Block =
+  | { type: "card"; rec: Recommendation }
+  | { type: "fold"; kind: string; recs: Recommendation[] };
+
+function foldRepeats(recs: Recommendation[]): Block[] {
+  const seen = new Map<string, number>();
+  const folds = new Map<string, Recommendation[]>();
+  const blocks: Block[] = [];
+  for (const rec of recs) {
+    const kind = foldKey(rec);
+    const n = (seen.get(kind) ?? 0) + 1;
+    seen.set(kind, n);
+    // Work already started, and plays added by hand, are never folded away.
+    if (n <= FOLD_AFTER || rec.status === "in_progress" || rec.branch === "manual") {
+      blocks.push({ type: "card", rec });
+      continue;
+    }
+    let fold = folds.get(kind);
+    if (!fold) {
+      fold = [];
+      folds.set(kind, fold);
+      blocks.push({ type: "fold", kind, recs: fold });
+    }
+    fold.push(rec);
+  }
+  return blocks;
+}
 
 export default async function RecommendationsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ area?: string }>;
+  searchParams: Promise<{ area?: string; rec?: string }>;
 }) {
-  const [{ area }, me, recs] = await Promise.all([
+  const [{ area, rec: openRec }, me, recs] = await Promise.all([
     searchParams,
     apiFetch<Me>("/api/me"),
     apiFetch<Recommendation[]>("/api/tenant/recommendations"),
@@ -80,11 +116,11 @@ export default async function RecommendationsPage({
   const setup = items.filter((r) => r.category === "setup" && isActive(r));
   // The ranked list: everything open that is a task. Highest projected
   // impact first; plays added by hand carry no projection and keep the
-  // place their priority gives them.
-  const ranked = items
-    .filter((r) => isActive(r) && r.branch !== "strategy" && r.category !== "setup")
-    .sort((a, b) => b.priority - a.priority || score(b) - score(a));
+  // place their priority gives them. The same list, in the same order, that
+  // every other screen takes its priority action from.
+  const ranked = rankedList(items);
   const rankOf = new Map(ranked.map((r, i) => [r.id, i + 1]));
+  const picks = startHere(ranked, 5);
   const closed = items.filter((r) => !isActive(r));
 
   const activeArea = AREAS.find((a) => a.key === area)?.key ?? null;
@@ -115,9 +151,9 @@ export default async function RecommendationsPage({
             act:
               top.status === "in_progress"
                 ? "Finish the one you started, then mark it done."
-                : "Start the top one.",
-            href: top.link || undefined,
-            hrefLabel: "See the data",
+                : ranked.length > picks.length
+                  ? "Start with the jobs under Start here: one per area, so they can run side by side."
+                  : "Start the top one.",
             tone: "neutral" as const,
           };
 
@@ -134,7 +170,7 @@ export default async function RecommendationsPage({
       )}
 
       {ranked.length > 0 && (
-        <nav aria-label="Areas" className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-4">
+        <nav aria-label="Areas" className="mb-6 grid grid-cols-2 gap-2 sm:grid-cols-3">
           <AreaCard
             href="/dashboard/recommendations"
             label="All areas"
@@ -158,6 +194,51 @@ export default async function RecommendationsPage({
             );
           })}
         </nav>
+      )}
+
+      {!activeArea && ranked.length > picks.length && (
+        <section className="blueprint mb-8 grid-cols-1" aria-label="Start here">
+          <div>
+            <div className="bp-bar">
+              <span>Start here</span>
+              <span>The biggest job in each area of work</span>
+            </div>
+            <ol>
+              {picks.map((rec) => {
+                const facts = [
+                  rec.impact?.band && BAND_LABEL[rec.impact.band],
+                  rec.effort && EFFORT_LABEL[rec.effort],
+                  rec.control && CONTROL_LABEL[rec.control],
+                ].filter(Boolean);
+                return (
+                  <li
+                    key={rec.id}
+                    className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-[var(--line)] px-4 py-3 first:border-t-0"
+                  >
+                    <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--plane-2)] text-[11.5px] font-semibold tabular-nums text-[var(--text-2)]">
+                      {rankOf.get(rec.id)}
+                    </span>
+                    <span className="min-w-0 flex-1 basis-[16rem]">
+                      {(AREA_LABEL[rec.category] || rec.branch === "manual") && (
+                        <span className="chip mr-2 align-middle">
+                          {AREA_LABEL[rec.category] ?? "Added by you"}
+                        </span>
+                      )}
+                      <Link href={recHref(rec.id)} className="align-middle text-[14px] font-semibold hover:underline">
+                        {rec.title}
+                      </Link>
+                    </span>
+                    <span className="text-[12px] text-[var(--text-3)]">{facts.join(" · ")}</span>
+                  </li>
+                );
+              })}
+            </ol>
+            <p className="border-t border-[var(--line)] px-4 py-2.5 text-[12px] leading-snug text-[var(--text-3)]">
+              Each area usually has a different owner, so these can run side by side. The full list
+              below is in strict order of projected impact.
+            </p>
+          </div>
+        </section>
       )}
 
       {shown.length > 0 && (
@@ -194,9 +275,41 @@ export default async function RecommendationsPage({
             </p>
           )}
           <ol className="space-y-4">
-            {shown.map((rec) => (
-              <PlayCard key={rec.id} rec={rec} rank={rankOf.get(rec.id) ?? 0} />
-            ))}
+            {foldRepeats(shown).map((block) =>
+              block.type === "card" ? (
+                <PlayCard
+                  key={block.rec.id}
+                  rec={block.rec}
+                  rank={rankOf.get(block.rec.id) ?? 0}
+                  linked={String(block.rec.id) === openRec}
+                />
+              ) : (
+                <li key={`fold-${block.kind}`}>
+                  <details
+                    className="card px-4 py-3 sm:px-5"
+                    open={block.recs.some((r) => String(r.id) === openRec)}
+                  >
+                    <summary className="cursor-pointer text-[13.5px] font-medium text-[var(--text)]">
+                      {block.recs.length} more {KIND_PLURAL[block.kind] ?? "of the same kind"}
+                      <span className="ml-2 font-normal text-[var(--text-3)]">
+                        ranked #{rankOf.get(block.recs[0].id)} to #
+                        {rankOf.get(block.recs[block.recs.length - 1].id)}: same steps as the ones above
+                      </span>
+                    </summary>
+                    <ol className="mt-4 space-y-4">
+                      {block.recs.map((rec) => (
+                        <PlayCard
+                          key={rec.id}
+                          rec={rec}
+                          rank={rankOf.get(rec.id) ?? 0}
+                          linked={String(rec.id) === openRec}
+                        />
+                      ))}
+                    </ol>
+                  </details>
+                </li>
+              ),
+            )}
           </ol>
         </section>
       )}
@@ -342,7 +455,7 @@ function Meter({ band }: { band: NonNullable<RecImpact["band"]> }) {
   );
 }
 
-function PlayCard({ rec, rank }: { rec: Recommendation; rank: number }) {
+function PlayCard({ rec, rank, linked = false }: { rec: Recommendation; rank: number; linked?: boolean }) {
   const areaLabel = AREA_LABEL[rec.category] ?? (rec.branch === "manual" ? "Added by you" : "");
   const band = rec.impact?.band;
   const evidence = EVIDENCE[rec.evidence];
@@ -357,7 +470,10 @@ function PlayCard({ rec, rank }: { rec: Recommendation; rank: number }) {
     evidence && { label: "Evidence", value: evidence.label, help: evidence.help },
   ].filter(Boolean) as { label: string; value: string; help?: string }[];
   return (
-    <li className="card p-4 sm:p-5">
+    <li
+      id={`rec-${rec.id}`}
+      className={`card scroll-mt-4 p-4 sm:p-5 ${linked ? "border-[var(--text)]" : ""}`}
+    >
       <div className="flex items-start gap-3">
         <span className="mt-0.5 grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--plane-2)] text-[11.5px] font-semibold tabular-nums text-[var(--text-2)]">
           {rank}

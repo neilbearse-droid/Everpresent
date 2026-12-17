@@ -29,7 +29,7 @@ def test_report_html_carries_every_section(db_session, demo_tenant):
     for heading in ("Where Northpeak stands", "Each engine", "Why the numbers",
                     "What to do next", "Fixes, before and after"):
         assert heading in html
-    assert "Fix a wrong fact: Starter plan" in html       # the playbook
+    assert "Correct Starter plan on /help/plans" in html  # the playbook
     assert "/help/plans" in html                          # the fact conflict
     assert "<svg" in html                                 # the trend chart
     assert "Down " in html and "pill-bad" in html  # Claude's drop, bad news in ink

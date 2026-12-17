@@ -486,16 +486,19 @@ def delete_intervention(intervention_id: int, ctx: Ctx, session: Db) -> None:
 
 @router.get("/recommendations")
 def recommendations(ctx: Ctx, session: Db) -> list[Recommendation]:
-    return list(
-        session.exec(
+    from api.recommendations_service import is_listed
+
+    # One card per job: a play folded into another play's card isn't listed.
+    return [
+        rec for rec in session.exec(
             select(Recommendation)
             .where(Recommendation.tenant_id == ctx.tenant_id)
             .order_by(
                 col(Recommendation.priority).desc(),
                 col(Recommendation.gap_ref),
             )
-        ).all()
-    )
+        ).all() if is_listed(rec)
+    ]
 
 
 class FixDetails(BaseModel):
@@ -569,9 +572,9 @@ def update_recommendation(
         except fixes_service.FixError as exc:
             raise HTTPException(status_code=422, detail=str(exc)) from exc
     else:
-        rec.status = payload.status
-        rec.updated_at = utcnow()
-        session.add(rec)
+        from api.recommendations_service import set_status
+
+        set_status(session, rec, payload.status)
     session.commit()
     session.refresh(rec)
     return rec

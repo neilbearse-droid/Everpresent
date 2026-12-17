@@ -2,7 +2,7 @@ import Link from "next/link";
 import type { Briefing, OverviewPayload } from "@/lib/api";
 import { Bullets, type Tone } from "@/components/ui";
 import { StatusButtons } from "@/components/plan-buttons";
-import { BAND_LABEL } from "@/lib/recs";
+import { BAND_LABEL, recHref } from "@/lib/recs";
 
 type Alert = NonNullable<OverviewPayload["alerts"]>[number];
 
@@ -13,9 +13,15 @@ function tone(t: string): Tone {
 /** Why, and this week: bullets with a lead-in on the left; the top three
  * recommendations by projected impact, with their buttons, on the right. */
 export function BriefingBlock({ b, alerts = [] }: { b: Briefing; alerts?: Alert[] }) {
+  // The briefing's reasons already include the top alerts, one per kind: an
+  // alert is added only when it is a kind of thing the reasons don't mention.
+  const said = new Set(b.why.map((r) => r.kind));
   const why = [
     ...b.why.slice(0, 4).map((r) => ({ text: r.text, tone: tone(r.tone) })),
-    ...alerts.slice(0, 2).map((a) => ({ text: a.text, tone: tone(a.severity) })),
+    ...alerts
+      .filter((a) => !said.has(a.kind))
+      .slice(0, 2)
+      .map((a) => ({ text: a.text, tone: tone(a.severity) })),
   ].slice(0, 5);
   return (
     <section className="blueprint mb-6 grid-cols-1 lg:grid-cols-5">
@@ -35,7 +41,7 @@ export function BriefingBlock({ b, alerts = [] }: { b: Briefing; alerts?: Alert[
         <div className="bp-bar">
           <span>This week</span>
           <Link href="/dashboard/recommendations" className="hover:underline">
-            All recommendations →
+            {b.open ? `All ${b.open} recommendations` : "All recommendations"} →
           </Link>
         </div>
         {b.this_week.length === 0 ? (
@@ -48,13 +54,13 @@ export function BriefingBlock({ b, alerts = [] }: { b: Briefing; alerts?: Alert[
                 className="flex flex-wrap items-center gap-x-4 gap-y-2 border-t border-[var(--line)] px-5 py-3 first:border-t-0"
               >
                 <span className="grid h-6 w-6 shrink-0 place-items-center rounded-full bg-[var(--plane-2)] text-[11.5px] font-semibold tabular-nums text-[var(--text-2)]">
-                  {i + 1}
+                  {p.rank ?? i + 1}
                 </span>
                 <span className="min-w-0 flex-1">
                   {(p.area || p.kind === "manual") && (
                     <span className="chip mr-2 align-middle">{p.area || "Added by you"}</span>
                   )}
-                  <Link href={p.link || "/dashboard/recommendations"} className="align-middle text-[14px] font-semibold hover:underline">
+                  <Link href={recHref(p.id)} className="align-middle text-[14px] font-semibold hover:underline">
                     {p.title}
                   </Link>
                   {p.impact && (

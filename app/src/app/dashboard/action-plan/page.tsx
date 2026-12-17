@@ -1,11 +1,12 @@
-import { apiFetch, type ActionPlan, type InterventionsReport, type Me } from "@/lib/api";
+import Link from "next/link";
+import { apiFetch, type ActionPlan, type InterventionsReport, type Me, type Recommendation } from "@/lib/api";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
-import { PageLead } from "@/components/page-lead";
+import { ScreenLead } from "@/components/screen-lead";
 import { surfaceLabel } from "@/lib/viz";
 import { Bullets, Delta, EngineMark, ExtLink, Linkify, shortUrl } from "@/components/ui";
 import { AddToPlan } from "@/components/plan-buttons";
-import { CONTROL_LABEL } from "@/lib/recs";
+import { CONTROL_LABEL, rankedList, recHref } from "@/lib/recs";
 import { MarkShipped } from "./mark-shipped";
 
 // Format a backend YYYY-MM-DD into the app's friendly date style, matching the
@@ -40,10 +41,11 @@ const CONTEST_CHIP: Record<string, string> = {
 };
 
 export default async function ActionPlanPage() {
-  const [me, plan, proof] = await Promise.all([
+  const [me, plan, proof, recs] = await Promise.all([
     apiFetch<Me>("/api/me"),
     apiFetch<ActionPlan>("/api/tenant/action-plan"),
     apiFetch<InterventionsReport>("/api/tenant/interventions"),
+    apiFetch<Recommendation[]>("/api/tenant/recommendations"),
   ]);
   if (plan.status === 403) {
     return <NoOrgNotice active="Action Plan" isSuperadmin={me.data?.is_superadmin} detail={plan.error} />;
@@ -51,6 +53,11 @@ export default async function ActionPlanPage() {
   const data = plan.data;
   const targets = data?.targets ?? [];
   const briefs = data?.briefs ?? [];
+  // The questions the ranked list says need a page, with their rank: shown
+  // when no brief is ready, so this screen never disagrees with the list.
+  const pagePlays = rankedList(recs.data ?? [])
+    .map((rec, i) => ({ rec, rank: i + 1 }))
+    .filter(({ rec }) => rec.branch === "web_search" || rec.branch === "aio");
 
   // The lead: how many places to earn a citation, how many pages to write,
   // what you've lost, and the single highest-value move. Lost citations come
@@ -72,7 +79,7 @@ export default async function ActionPlanPage() {
       : {
           tells:
             lost > 0
-              ? `${lost} of your ${lost === 1 ? "page" : "pages"} lost a citation since the last run.`
+              ? `${lost} of your pages lost a citation since the last run.`
               : briefs.length > 0
                 ? `${briefs.length} ${briefs.length === 1 ? "question needs" : "questions need"} a page${winnable > 0 ? `, ${winnable} winnable now` : ""}.`
                 : openTargets.length > 0
@@ -94,7 +101,7 @@ export default async function ActionPlanPage() {
   return (
     <main className="mx-auto max-w-[1400px] px-6 pb-16">
       <DashNav active="Action Plan" isSuperadmin={me.data?.is_superadmin} />
-      <PageLead {...lead} />
+      <ScreenLead screen="action-plan" {...lead} />
 
       {targets.length === 0 && briefs.length === 0 ? null : (
         <div className="space-y-8">
@@ -255,7 +262,25 @@ export default async function ActionPlanPage() {
                   ))}
               </div>
             )}
-            {briefs.length === 0 && (
+            {briefs.length === 0 && pagePlays.length > 0 && (
+              <div className="card p-5 text-sm text-[var(--text-2)]">
+                <p>
+                  No brief is ready yet (a brief needs the memory-versus-search comparison), but{" "}
+                  {pagePlays.length === 1 ? "one question is" : `${pagePlays.length} questions are`} ranked
+                  for a page:
+                </p>
+                <ul className="mt-2 space-y-1">
+                  {pagePlays.slice(0, 5).map(({ rec, rank }) => (
+                    <li key={rec.id}>
+                      <Link href={recHref(rec.id)} className="font-medium text-[var(--text)] hover:underline">
+                        <span className="tabular-nums text-[var(--text-3)]">#{rank}</span> {rec.title}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+            {briefs.length === 0 && pagePlays.length === 0 && (
               <p className="card p-5 text-sm text-[var(--text-2)]">No content gaps right now.</p>
             )}
             <div className="space-y-5">

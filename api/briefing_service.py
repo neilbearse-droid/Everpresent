@@ -9,12 +9,13 @@
 
 Pure composition of existing reads; nothing new is measured here."""
 
+from collections import Counter
 from typing import Any
 
-from sqlmodel import Session, col, select
+from sqlmodel import Session, select
 
 from api.impact import category_label
-from api.models import Recommendation, RecommendationStatus
+from api.models import Recommendation
 
 
 def briefing(session: Session, tenant_id: int) -> dict[str, Any]:
@@ -53,10 +54,22 @@ def briefing(session: Session, tenant_id: int) -> dict[str, Any]:
                 line += f" You lead share of voice ({mine}% vs {name} {theirs}%)."
 
     reasons: list[dict[str, str]] = []
-    top_alerts = alerts(session, tenant_id)[:3]
+    # One reason per kind of alert: three lost citations are one reason with
+    # a count, not three of the four lines.
+    every = alerts(session, tenant_id)
+    of_kind = Counter(a.get("kind", "") for a in every if a.get("kind"))
+    top_alerts: list[dict] = []
+    for a in every:
+        if a.get("kind") and any(t.get("kind") == a["kind"] for t in top_alerts):
+            continue
+        top_alerts.append(a)
+        if len(top_alerts) == 3:
+            break
     for a in top_alerts:
+        more = of_kind.get(a.get("kind", ""), 1) - 1
         reasons.append({"kind": a.get("kind", ""), "tone": a.get("severity", "medium"),
-                        "text": a.get("text", "")})
+                        "text": a.get("text", "") + (f" {more} more like this." if more > 0
+                                                     else "")})
     shape = answer_shape(session, tenant_id)
     if shape.get("has_data"):
         for ch in shape["model_changes"][:1]:
@@ -88,14 +101,13 @@ def briefing(session: Session, tenant_id: int) -> dict[str, Any]:
             reasons.insert(len(top_alerts), {"kind": "agent_pick", "tone": "high",
                             "text": f"When asked to do the job, AI picks {rival['name']} first "
                                     f"in {rival['rate']}% of answers; you {mine['rate']}%."})
-    plays = session.exec(
-        select(Recommendation).where(
-            Recommendation.tenant_id == tenant_id,
-            col(Recommendation.status).in_([RecommendationStatus.open,
-                                            RecommendationStatus.in_progress]),
-            Recommendation.branch != "strategy",
-        ).order_by(col(Recommendation.priority).desc(), col(Recommendation.gap_ref)).limit(3)
-    ).all()
+    from api.recommendations_service import ranked_open, start_here
+
+    # The same ranked list as the Recommendations page, and the same varied
+    # top of it: three jobs for three different owners where the list allows.
+    ranked = ranked_open(session, tenant_id)
+    rank_of = {p.id: i + 1 for i, p in enumerate(ranked)}
+    plays = start_here(ranked, 3)
     focus = session.exec(
         select(Recommendation).where(Recommendation.tenant_id == tenant_id,
                                      Recommendation.branch == "strategy")
@@ -106,7 +118,9 @@ def briefing(session: Session, tenant_id: int) -> dict[str, Any]:
                     "low": o.get("low"), "high": o.get("high"), "answers": o.get("answers", 0),
                     "change": o.get("change"), "top_rival": top_rival},
         "why": reasons[:4],
-        "this_week": [{"id": p.id, "title": p.title or p.action_text[:80], "kind": p.branch,
+        "open": len(ranked),
+        "this_week": [{"id": p.id, "rank": rank_of[p.id],
+                       "title": p.title or p.action_text[:80], "kind": p.branch,
                        "category": p.category, "area": category_label(p.category),
                        "impact": (p.impact or {}).get("band", ""),
                        "evidence": p.evidence, "why": p.why, "link": p.link,

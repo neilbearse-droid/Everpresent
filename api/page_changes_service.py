@@ -294,6 +294,13 @@ def _recommendation_for_page(session: Session, tenant_id: int, url: str,
         elif rec.gap_ref == f"source:{host}":
             best = rec
             break
+    if best is not None and best.merged_into:
+        # The page's play is folded into another play's card: the change
+        # belongs to the card the client sees.
+        best = session.exec(
+            select(Recommendation).where(Recommendation.tenant_id == tenant_id,
+                                         Recommendation.gap_ref == best.merged_into)
+        ).first() or best
     return best
 
 
