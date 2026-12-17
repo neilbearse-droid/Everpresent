@@ -45,7 +45,6 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Shell
         INFOPLIST_KEY_WKWatchOnly: YES
-        INFOPLIST_KEY_WKRunsIndependentlyOfCompanionApp: YES
         INFOPLIST_KEY_NSMicrophoneUsageDescription: "Shell records only while you tap the microphone, so your Mac can transcribe it for you to check before anything is sent."
         SKIP_INSTALL: NO
   ShellTests:
