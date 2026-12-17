@@ -162,7 +162,7 @@ case "$cmd" in
         case "$msg" in *"not running"*) say "" "(that's fine until you start the service or $0 demo)";; esac
       done
     else say "Bridge" "not installed yet; the first $0 command installs it."; fi
-    if [ "$ok" = 1 ]; then echo "Ready. Next: $0 demo"; else echo "Fix the lines above, then run $0 doctor again."; exit 1; fi
+    if [ "$ok" = 1 ]; then echo "Ready. Next: $0 flash (once, to put Shell on the board), then $0 demo"; else echo "Fix the lines above, then run $0 doctor again."; exit 1; fi
     ;;
   *)
     sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'; exit 1
