@@ -31,8 +31,10 @@ JOB_ERROR_TEXT: dict[str, tuple[str, bool]] = {
     "unconfirmed": ("Couldn't confirm completion. Retry to send it again.", True),
     "provider_unavailable": ("Claude isn't reachable right now. Retry shortly.", True),
     "provider_rejected": ("Claude couldn't take that request. Edit it, then ask again.", False),
+    "agent_app_missing": ("Claude Code isn't installed on the Mac, or Shell can't find it.", False),
+    "agent_too_long": ("That needed too many lookups. Ask something narrower.", False),
     "provider_auth": (
-        "The Mac's Claude sign-in didn't work. Run setup-claude.sh on the Mac.",
+        "The Mac's Claude sign-in didn't work. Run setup-claude.sh, or for Claude Code run claude and /login.",
         False,
     ),
     "provider_billing": (

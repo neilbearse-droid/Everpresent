@@ -46,6 +46,7 @@ Last updated 14 December 2026. These were built and tested in a Linux container 
 | Service | Example config parses for Tailscale (loopback, no TLS, public URL); `pair` prints it | **Passed** |
 | Network | Tailscale Funnel commands | **Untested** (checked against Tailscale's CLI source; not run on a Mac) |
 | Network | Physical Ultra reaches the Mac over trusted HTTPS, at home and on the iPhone hotspot | **Untested** |
+| Agents with tools | `claude_code` provider: Claude Code on the Mac with the claude.ai login (API keys stripped), Dojo folder as working dir, JSON schema, read-only hook (lookups allowed; send/edit/delete/Bash/writes denied) | **Passed** (stand-in `claude`). Real Claude Code and real connectors **untested** |
 | Claude setup | `setup-claude.sh` finds a key (env, Keychain, sign-in), switches only `[llm] provider` after a typed yes with a backup; `try-claude` makes one call end to end | **Passed** (stand-in Keychain and mock Claude). Real call **untested** |
 | Service | Bad or missing Claude credentials show "sign-in didn't work" (not "edit your question"); 402 shows a billing message | **Passed** (fake client) |
 | Voice setup | `setup-voice.sh` writes a config the service loads (real paths, whisper_server, mock Claude), never edits an existing one | **Passed** (stand-in whisper programs) |

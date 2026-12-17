@@ -6,6 +6,17 @@
 | --- | --- |
 | `mock` (default) | Deterministic, offline and free. Every reply carries `provider: "mock"`, and the watch shows a **Demo reply** label. It never passes for a live answer. |
 | `anthropic` | The Messages API through the official `anthropic` Python SDK (pinned in `requirements.lock`). This is paid. |
+| `claude_code` | Claude Code on this Mac (`claude -p`), signed in with Neil's claude.ai account, so his claude.ai connectors (Asana, Gmail, Drive, Granola, ...) come with it. Read-only: see below. Set up with `scripts/setup-agents.sh`. |
+
+## Claude Code provider (`claude_code`)
+
+Each Ask runs `claude -p` in the workspace's Dojo folder with: the house rules plus tool rules and the agent's Dojo files appended to the system prompt; the last exchanges of the thread in the prompt; `--json-schema` for the answer shape; `--permission-mode dontAsk`; `--no-session-persistence`; `--max-turns 12`; and a `PreToolUse` hook (`shell_service/hooks/readonly.py`) that allows only lookups (Read, Glob, Grep, web search and fetch, and connector tools whose names start with get, list, search, read, ...) and denies anything whose name contains a changing verb (send, create, update, delete, move, ...), Bash, file writes and any unknown tool.
+
+- `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `CLAUDE_CODE_OAUTH_TOKEN` are removed from the child's environment: any of them would make Claude Code skip the claude.ai login, and with it the connectors.
+- It can't read the claude.ai Project's chats or memory; only the Dojo files, `NOW.md` and live lookups.
+- Answers can take a few minutes with lookups: the charm, Desk and watch wait up to 5 minutes (`[llm] claude_timeout_seconds`, default 240).
+- Errors: not signed in -> `provider_auth`; `claude` not found -> `agent_app_missing`; too many turns -> `agent_too_long`; timeout -> `unconfirmed`.
+- Phase 2 (not built): actions the agent proposes, shown on the wrist and run only after a tap on **Do it**.
 
 ## Credentials (stay on the Mac)
 

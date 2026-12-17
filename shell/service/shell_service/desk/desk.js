@@ -7,7 +7,7 @@ const AGENT_KEY = "shell.desk.agent";
 const RATE = 16000;
 const MAX_SECONDS = 90;
 const WARN_SECONDS = 80;
-const WAIT_BUDGET_MS = 180000;
+const WAIT_BUDGET_MS = 300000;  // Claude Code with lookups can take a few minutes
 
 const $ = (id) => document.getElementById(id);
 const views = ["home", "recording", "waiting", "review", "conflict", "ready", "failed"];

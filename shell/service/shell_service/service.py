@@ -11,7 +11,7 @@ from .app import create_app
 from .config import Settings
 from .db import Database
 from .jobs import JobService, Worker
-from .llm import LLM, AnthropicLLM, MockLLM
+from .llm import LLM, AnthropicLLM, ClaudeCodeLLM, MockLLM
 from .transcribe import (
     FixtureTranscriber,
     Transcriber,
@@ -65,6 +65,14 @@ def make_llm(settings: Settings) -> LLM:
     if c.provider == "anthropic":
         return AnthropicLLM(
             c.model, c.effort, c.max_tokens, c.timeout_seconds, c.fallbacks, cache_ttl=c.cache_ttl
+        )
+    if c.provider == "claude_code":
+        ws = settings.workspaces.get(settings.default_workspace)
+        return ClaudeCodeLLM(
+            c.model,
+            c.claude_timeout_seconds,
+            c.claude_bin or None,
+            cwd=ws.dojo_dir if ws else None,
         )
     if c.provider == "mock":
         return MockLLM()

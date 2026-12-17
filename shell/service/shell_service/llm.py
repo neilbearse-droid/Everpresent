@@ -1,6 +1,7 @@
-"""Answer providers: a deterministic mock and the Anthropic Messages API.
+"""Answer providers: a deterministic mock, the Anthropic Messages API, and
+Claude Code on the Mac (read-only tools through Neil's claude.ai connectors).
 
-One call per answer, one specialist, no tools. The model must reply with JSON
+One call per answer, one specialist. The API provider sends no tools. The model must reply with JSON
 matching ANSWER_SCHEMA; the reply is validated and normalised before anyone
 sees it. A malformed reply is an error, never rendered.
 """
@@ -9,8 +10,15 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import re
+import shlex
+import shutil
+import subprocess
+import sys
+import time
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field, ValidationError
@@ -66,6 +74,7 @@ class LLMRequest:
     history: list[Exchange]
     user_text: str
     files: list[str] = field(default_factory=list)
+    cwd: Path | None = None  # the workspace's Dojo folder (claude_code runs there)
 
 
 class LLM(Protocol):
@@ -162,8 +171,33 @@ Rules:
 """
 
 
-def build_system(dojo_text: list[tuple[str, str]], agent_name: str, demo: bool) -> str:
-    parts = [HOUSE_RULES, f"You are {agent_name}. You lead this answer alone."]
+# With the claude_code provider the agent runs in Claude Code on Neil's Mac,
+# with his claude.ai connectors and a hook that blocks anything but lookups.
+TOOL_RULES = """\
+Tools: you are running in Claude Code on Neil's Mac with read-only access to
+his connected tools (for example Asana, Gmail, Calendar, Drive, Granola, ad
+data) and the Dojo folder. Use them to check facts before you answer. Prefer
+one or two targeted lookups; the answer goes to a watch, so be quick.
+- Say what you looked at ("Asana, Botnia project") and give dates for figures.
+- You cannot make changes: tools that send, edit, delete, move or run are
+  blocked. If something should be done, say exactly what, as a draft for Neil.
+- Never claim you did something you did not. If a lookup fails or is blocked,
+  say so and list it in data_gaps.
+- Reply with the JSON object only, no other text.
+"""
+
+
+def build_system(
+    dojo_text: list[tuple[str, str]], agent_name: str, demo: bool, tools: bool = False
+) -> str:
+    rules = HOUSE_RULES
+    if tools:
+        rules = rules.replace(
+            "- You have no tools and no connected data in this release.",
+            "- You have read-only tools (below), no others.",
+        )
+        rules += "\n" + TOOL_RULES
+    parts = [rules, f"You are {agent_name}. You lead this answer alone."]
     if demo:
         parts.append("These are synthetic demo profiles. Use only synthetic examples.")
     for name, body in dojo_text:
@@ -344,3 +378,133 @@ def _log_usage(job_id: str, usage: object | None) -> None:
         n("cache_creation_input_tokens"),
         n("output_tokens"),
     )
+
+
+class ClaudeCodeLLM:
+    """Runs the agent in Claude Code (`claude -p`) on this Mac.
+
+    Claude Code signed in with Neil's claude.ai account brings his claude.ai
+    connectors. Any API key in the environment would switch that off, so it is
+    removed for the child process. A PreToolUse hook (hooks/readonly.py) allows
+    lookups only. Each call starts fresh; the thread history is in the prompt.
+    """
+
+    name = "claude_code"
+    has_tools = True
+
+    def __init__(
+        self,
+        model: str = "claude-opus-5-5",
+        timeout: float = 240.0,
+        claude_bin: str | None = None,
+        cwd: Path | None = None,
+        max_turns: int = 12,
+        runner=None,
+    ):
+        self.model = model
+        self.timeout = timeout
+        self.claude_bin = claude_bin
+        self.cwd = cwd
+        self.max_turns = max_turns
+        self.runner = runner or subprocess.run
+
+    def find_claude(self) -> str | None:
+        if self.claude_bin:
+            return self.claude_bin
+        found = shutil.which("claude")
+        if found:
+            return found
+        for p in ("~/.local/bin/claude", "/opt/homebrew/bin/claude", "/usr/local/bin/claude"):
+            q = Path(p).expanduser()
+            if q.exists():
+                return str(q)
+        return None
+
+    def command(self, binary: str, req: LLMRequest) -> list[str]:
+        hook = f"{shlex.quote(sys.executable)} -m shell_service.hooks.readonly"
+        settings = {
+            "hooks": {
+                "PreToolUse": [{"matcher": "*", "hooks": [{"type": "command", "command": hook}]}]
+            }
+        }
+        return [
+            binary,
+            "-p",
+            self.prompt(req),
+            "--output-format",
+            "json",
+            "--json-schema",
+            json.dumps(ANSWER_SCHEMA),
+            "--append-system-prompt",
+            req.system,
+            "--permission-mode",
+            "dontAsk",
+            "--settings",
+            json.dumps(settings),
+            "--max-turns",
+            str(self.max_turns),
+            "--model",
+            self.model,
+            "--no-session-persistence",
+        ]
+
+    @staticmethod
+    def prompt(req: LLMRequest) -> str:
+        lines = []
+        if req.history:
+            lines.append("Earlier in this conversation:")
+            for ex in req.history:
+                lines += [f"Neil: {ex.user}", f"{req.agent_name}: {ex.assistant}", ""]
+            lines.append("Now:")
+        lines.append(req.user_text)
+        return "\n".join(lines)
+
+    @staticmethod
+    def env() -> dict[str, str]:
+        env = dict(os.environ)
+        # Any of these makes Claude Code skip the claude.ai login and its connectors.
+        for k in ("ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CODE_OAUTH_TOKEN"):
+            env.pop(k, None)
+        env["PYTHONPATH"] = str(Path(__file__).resolve().parent.parent)  # for the hook
+        return env
+
+    def complete(self, req: LLMRequest) -> str:
+        binary = self.find_claude()
+        if not binary:
+            raise ProviderError("agent_app_missing")
+        t = time.monotonic()
+        try:
+            done = self.runner(
+                self.command(binary, req),
+                cwd=str(req.cwd or self.cwd) if (req.cwd or self.cwd) else None,
+                env=self.env(),
+                capture_output=True,
+                text=True,
+                timeout=self.timeout,
+            )
+        except subprocess.TimeoutExpired as exc:
+            raise ProviderError("unconfirmed") from exc
+        except OSError as exc:
+            raise ProviderError("agent_app_missing") from exc
+        out = (done.stdout or "").strip()
+        log.info(
+            "job=%s event=claude_code rc=%s ms=%d",
+            req.job_id,
+            done.returncode,
+            (time.monotonic() - t) * 1000,
+        )
+        try:
+            result = json.loads(out.splitlines()[-1]) if out else {}
+        except json.JSONDecodeError:
+            result = {}
+        if done.returncode != 0 or result.get("is_error"):
+            text = (str(result.get("result", "")) + " " + (done.stderr or "")).lower()
+            if any(w in text for w in ("log in", "login", "not logged", "authenticat", "/login")):
+                raise ProviderError("provider_auth")
+            if "max turns" in text or result.get("subtype") == "error_max_turns":
+                raise ProviderError("agent_too_long")
+            raise ProviderError("provider_unavailable")
+        structured = result.get("structured_output")
+        if isinstance(structured, dict):
+            return json.dumps(structured)
+        return str(result.get("result", ""))

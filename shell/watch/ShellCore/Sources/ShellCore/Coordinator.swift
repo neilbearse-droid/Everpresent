@@ -130,7 +130,7 @@ public final class JobCoordinator: @unchecked Sendable {
     /// until the job settles or the time budget runs out. Never an
     /// open-ended spinner.
     public func poll(
-        _ id: UUID, schedule: PollSchedule = PollSchedule(), budget: TimeInterval = 120,
+        _ id: UUID, schedule: PollSchedule = PollSchedule(), budget: TimeInterval = 300,
         sleep: @Sendable (TimeInterval) async throws -> Void = { try await Task.sleep(nanoseconds: UInt64($0 * 1_000_000_000)) }
     ) async throws -> LocalJob? {
         var waited: TimeInterval = 0

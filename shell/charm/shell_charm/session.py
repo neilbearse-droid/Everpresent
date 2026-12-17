@@ -45,7 +45,7 @@ log = logging.getLogger("shell.charm")
 MAX_STEREO_BYTES = 90 * 16_000 * 4 + 64_000  # 90 s, with a little slack
 ART_TIMEOUT = 3.0  # no ARTNEXT this long: older firmware, or unplugged. Stop sending art.
 POLL_SECONDS = 0.25  # the service is on this Mac: checking often is cheap
-WAIT_BUDGET = 180.0
+WAIT_BUDGET = 300.0  # Claude Code with lookups can take a few minutes
 UNREACHABLE = "Can't reach the Shell service on the Mac. Retry when it's running."
 
 

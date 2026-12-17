@@ -52,7 +52,7 @@ class TranscriberConfig:
 
 @dataclass
 class LLMConfig:
-    provider: str = "mock"  # mock | anthropic
+    provider: str = "mock"  # mock | anthropic | claude_code
     model: str = "claude-opus-5-5"
     effort: str = "medium"
     max_tokens: int = 4000
@@ -64,6 +64,10 @@ class LLMConfig:
     daily_call_limit: int = 100
     # How long Claude keeps each agent's files cached: "1h" or "5m".
     cache_ttl: str = "1h"
+    # claude_code only: path to the claude CLI (found on PATH if empty), and
+    # how long one answer with lookups may take.
+    claude_bin: str = ""
+    claude_timeout_seconds: float = 240.0
 
 
 @dataclass
@@ -183,6 +187,10 @@ def load_settings(path: Path) -> Settings:
     s.llm.fallbacks = bool(llm.get("fallbacks", s.llm.fallbacks))
     s.llm.daily_call_limit = int(llm.get("daily_call_limit", s.llm.daily_call_limit))
     s.llm.cache_ttl = llm.get("cache_ttl", s.llm.cache_ttl)
+    s.llm.claude_bin = llm.get("claude_bin", s.llm.claude_bin)
+    s.llm.claude_timeout_seconds = float(
+        llm.get("claude_timeout_seconds", s.llm.claude_timeout_seconds)
+    )
     if s.llm.cache_ttl not in {"1h", "5m"}:
         raise ValueError('llm.cache_ttl must be "1h" or "5m"')
     return s

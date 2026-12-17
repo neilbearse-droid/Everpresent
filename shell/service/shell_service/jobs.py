@@ -498,7 +498,10 @@ class JobService:
             self._fail(job_id, "working", "daily_limit", "ask")
             return
         files = dojo.files_for(agent.id, text)
-        system = build_system([(f, dojo.read(f)) for f in files], agent.display_name, dojo.demo)
+        tools = bool(getattr(self.llm, "has_tools", False))
+        system = build_system(
+            [(f, dojo.read(f)) for f in files], agent.display_name, dojo.demo, tools=tools
+        )
         history_rows = self.db.all(
             "SELECT user_text, assistant_text FROM exchanges WHERE thread_id = ?"
             " ORDER BY id DESC LIMIT ?",
@@ -509,7 +512,7 @@ class JobService:
             conn.execute("UPDATE jobs SET assigned_agent=? WHERE id=?", (agent.id, job_id))
             manifest_id = conn.execute(
                 "INSERT INTO call_manifest(job_id, agent_id, provider, model, files, profile_revision,"
-                " history_exchanges, tools_enabled, started_at) VALUES (?,?,?,?,?,?,?,0,?)",
+                " history_exchanges, tools_enabled, started_at) VALUES (?,?,?,?,?,?,?,?,?)",
                 (
                     job_id,
                     agent.id,
@@ -518,6 +521,7 @@ class JobService:
                     json.dumps(files),
                     dojo.revision,
                     len(history),
+                    1 if tools else 0,
                     iso(now()),
                 ),
             ).lastrowid
@@ -529,6 +533,7 @@ class JobService:
             history=history,
             user_text=text,
             files=files,
+            cwd=dojo.directory,
         )
         try:
             raw = self.llm.complete(req)

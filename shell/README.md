@@ -32,7 +32,8 @@ shell/scripts/run-service.sh --demo        # no config: fixtures + mock, http://
 6. Manage devices with `python -m shell_service devices`. Revoke one with `python -m shell_service revoke <device-id>`.
 7. Point Shell at your real Dojo: `scripts/setup-dojo.sh "/path/to/your/Dojo"` (the folder with `SPLINTER.md`). It makes a read-only copy in `~/ShellService/dojo/real`, never touches the originals, adds a `real` workspace and makes it the default. Run it again after you edit the originals.
 8. Optional: `scripts/autostart.sh on` starts the service and the charm bridge when you log in and restarts them if they stop (`off`, `status`, `logs`). Logs go to `~/ShellService/logs`.
-9. When you want real answers, run `scripts/setup-claude.sh`. It stores your key in the Mac Keychain (or uses `ant auth login`), switches Claude on, and makes one paid test call so you see it work before the watch does.
+9. To let the agents look things up in your real tools (Asana, Gmail, Drive, ...): install Claude Code, sign in with your claude.ai account, then run `scripts/setup-agents.sh`. Read-only for now (see `docs/claude-api.md`).
+10. When you want real answers, run `scripts/setup-claude.sh`. It stores your key in the Mac Keychain (or uses `ant auth login`), switches Claude on, and makes one paid test call so you see it work before the watch does.
 
 `[llm] daily_call_limit` (default 100) caps Claude calls per 24 hours.
 
