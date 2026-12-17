@@ -188,7 +188,6 @@ struct MyPiecesView: View {
         .font(.headline)
         .padding(18)
         .glassPanel(cornerRadius: 24)
-        }
     }
 }
 
