@@ -11,8 +11,9 @@ fi
 # Something already on the port (usually a demo left running) stops the
 # service after it loads Whisper; say so up front instead.
 if curl -fsS --max-time 2 http://127.0.0.1:8443/v1/health >/dev/null 2>&1; then
-  echo "A Shell service is already running on port 8443 (often a demo in another window)." >&2
-  echo "Press Ctrl-C in that window, or run: pkill -f \"shell_service --demo\"" >&2
+  echo "A Shell service is already running on port 8443 (often in another Terminal window)." >&2
+  echo "Press Ctrl-C in that window, or stop it with: pkill -f \"shell_service.*serve\"" >&2
+  echo "Then run this again. (A config change only takes effect after a restart.)" >&2
   exit 1
 fi
 # A Claude API key saved by setup-claude.sh lives in the macOS Keychain, not in
