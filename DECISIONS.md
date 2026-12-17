@@ -3,6 +3,65 @@
 Spec §11.7: when the spec is ambiguous, choose the smaller interpretation and
 note it here.
 
+## M73 — The evidence behind every recommendation is checked, graded by rule, and tied to retrieval (2026-12-17)
+
+Asked whether the "what to do" layer rests on real knowledge of how GEO and
+search work. It rested partly on sources nobody here had read: of 22 "why"
+statements, 8 cited vendor tracking known only second-hand, and grades were
+typed by hand on each play (the main page card said "strong" on correlational
+data).
+
+1. **Sources read at the original.** The six papers cited were downloaded
+   from arXiv's public mirror and read: the SIGIR 2026 controlled study
+   (2605.25517), the critical survey of 45 GEO studies (2607.14035),
+   CITECHOICE (2609.15164), the brand-bias experiment (2606.17443), the
+   37,000-run audit (2605.27439) and the entity-bias study (2606.21595). Each
+   statement was checked against the text; four were overstated and are
+   corrected (for example, the rating study supplied ratings to the model
+   and did not test review sites; the controlled study measured the *first*
+   citation in a simulated setting).
+2. **One registry, grades by rule** (`api/evidence.py`). Every source, with
+   whether and when it was read, and every claim, with its kind of support.
+   A grade is derived, never typed: official needs documentation read at the
+   original; strong needs a peer-reviewed controlled test plus a second read
+   source; moderate is one controlled test, a mechanism the survey supports,
+   or a cause measured in the client's own data; emerging is a pattern or our
+   reasoning. The survey caps levers it rates lower (recency, extractable
+   facts). Platform documentation not yet re-read shows as "unverified" with
+   plainer wording, and weighs like moderate in the ranking.
+3. **Vendor figures are gone from client copy** (Ahrefs, Otterly, Qwairy,
+   Profound, Peec, Writesonic, Seer/Trustpilot, Simon Willison's Muse
+   review, the Cloudflare default claim, "newer threads are cited more",
+   Muse's reported mechanics, Microsoft's "recommendation poisoning"). None
+   was read at a source. The card now says "The evidence:" instead of "Why
+   this works:", because emerging cards say plainly that a tactic is untested.
+4. **The retrieval check** (`api/retrieval_service.py`). The survey's best-
+   supported conclusion is that a page absent from what an engine retrieves
+   cannot be cited, and that no technique reliably gets a page retrieved. So a
+   page card now says which job it is: "Get a page of yours found" (no own
+   page in Google's top 10 for the question, and none among the pages answers
+   cited or retrieved; graded moderate, credited 0.8) or "Rework <page> so
+   engines cite it" (found, passed over; the controlled study's levers apply;
+   strong). Without enough to tell, the card asks to check rankings first.
+   Google's organic top 10 is kept from the SerpApi search already paid for
+   (`organic_urls`, no extra cost); retrieved-but-uncited pages come from
+   Claude and, where given, ChatGPT.
+5. **A page job waits on its page's problem card.** A rewrite of a page that
+   errors, is noindexed or states a wrong fact starts with "First: fix that".
+6. **Guard** (`tests/test_evidence.py`): every card's grade and text must
+   come from the registry; no unread source, vendor name from the list above,
+   or unread arXiv id may appear in client-facing code; reading the docs is
+   what turns "unverified" into "official".
+7. **Still open.** Ten platform documentation pages (OpenAI's crawlers,
+   Google's AI features and robots meta tag pages, Bing's guidelines,
+   Anthropic's crawler help, Brave's crawler page, Meta's crawlers, the FTC
+   review rule, Google's spam policies, Wikipedia's conflict-of-interest
+   policy) could not be opened from the build session.
+   Each is listed in `api/evidence.py` with its URL; reading it and setting
+   `checked` is the whole job. No tactic here, including the strong one, is
+   shown to work on live engines over time: the survey finds no study that
+   does. The proof engine measures each fix a client ships.
+
 ## M72 — One ranked list, one card per job, a varied top, on every screen (2026-12-17)
 
 A sweep of all 17 client screens against three tests: is the advice

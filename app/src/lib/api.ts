@@ -339,7 +339,7 @@ export type Recommendation = {
   title: string;
   action_text: string;
   priority: number;
-  evidence: "official" | "strong" | "moderate" | "emerging" | "";
+  evidence: "official" | "strong" | "moderate" | "unverified" | "emerging" | "";
   why: string;
   steps: string[] | null;
   query_text: string;

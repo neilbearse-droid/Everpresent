@@ -37,6 +37,7 @@ from urllib.parse import urlsplit
 
 from sqlmodel import Session, col, select
 
+from api.evidence import evidence as _ev
 from api.impact import (
     Reach,
     Universe,
@@ -253,132 +254,6 @@ def _own_page_answers(session: Session, uni: Universe) -> dict[str, set[int]]:
     return cached
 
 
-# Evidence statements, one per kind of play, so every play of a kind cites the
-# same dated finding. Policy: name the source (see research_notes/ and
-# DECISIONS.md) and the kind of evidence, but don't quote a figure that hasn't
-# been checked against its original source (most 2026 industry numbers
-# circulate second-hand). Official guidance is cited as such.
-WHY = {
-    "subquery": (
-        "Engines answer by running several sub-searches and citing pages that answer "
-        "those, often pages that don't rank for the main question (Ahrefs, BrightEdge and "
-        "Surfer SEO data on Google's AI Overviews, 2025–2026; correlational)."
-    ),
-    "facts": (
-        "In a May 2026 controlled study across several models, topical relevance, explicit "
-        "prices and recent dates raised citation odds; formatting alone did not (arXiv "
-        "preprint 2605.25517)."
-    ),
-    "earned": (
-        "For comparison questions, AI answers cite third-party sources (reviews, "
-        "publishers, lists) far more often than brands' own pages (July 2026 survey of "
-        "GEO research, arXiv 2607.14035)."
-    ),
-    "reviews": (
-        "In a June 2026 controlled test, a small rating advantage was enough to change which "
-        "brand an AI recommended (arXiv 2606.17443). Brands with active review profiles are "
-        "cited more often (Seer Interactive study sponsored by Trustpilot; correlational)."
-    ),
-    "community": (
-        "Google's AI answers and Perplexity often cite Reddit, YouTube and forums. ChatGPT "
-        "cut its citations of them sharply in August 2026 (Otterly and Qwairy tracking; "
-        "correlational). Astroturfing gets removed and can backfire."
-    ),
-    "reference": (
-        "Wikipedia is among the most-cited sites in ChatGPT answers (Profound citation "
-        "data), and reference entries feed both live answers and future model training."
-    ),
-    "accuracy": (
-        "When an answer that searched the web gets a fact wrong, it is usually repeating a "
-        "wrong or out-of-date page it cited. Fix that page, request a recrawl and re-check "
-        "over several runs."
-    ),
-    "crawler": (
-        "Official: ChatGPT search only shows sites OAI-SearchBot can crawl; Copilot uses "
-        "Bing's index; Google's AI features need normal Googlebot indexing; Claude's search "
-        "runs on Brave, whose crawler follows Googlebot's rules. If the bot is blocked, that "
-        "engine can't show your pages."
-    ),
-    "refresh": (
-        "AI answers tend to cite recently updated pages (Ahrefs citation study, 2025). A "
-        "lost citation is the first sign a page is slipping, and a refresh costs little."
-    ),
-    "broken": (
-        "A page that errors for bots can't be quoted; a cited URL that 404s stays lost "
-        "until it's fixed or redirected."
-    ),
-    "read_not_cited": (
-        "AI search bots already fetch these pages but cite other sources. The engines find "
-        "them, so the fix is on the page itself, which makes this a cheap gap to close."
-    ),
-    "training": (
-        "Answers from memory change only when a new model is trained. Brands with strong "
-        "coverage on other sites are named more often, and nothing here moves fast."
-    ),
-    "aio": (
-        "Official: Google says AI Overviews and AI Mode need no special markup, only "
-        "indexable, snippet-eligible pages. They often cite pages that answer the "
-        "sub-searches as well as top-ranked ones."
-    ),
-    "logs": (
-        "Only server logs show whether ChatGPT, Perplexity, Claude and Google's AI bots "
-        "can actually reach your pages, and which pages they read."
-    ),
-    "site_search": (
-        "Some of ChatGPT's sub-searches are limited to a single site, and for the most-searched "
-        "domains most of those went to brand sites (Ahrefs' October 2026 study of ChatGPT "
-        "answers). What that site says is likely to be what the answer says."
-    ),
-    "meta": (
-        "Meta AI answers with Meta's Muse Spark model. Besides the web, the app can search "
-        "Facebook, Instagram and Threads posts and product catalogs (Simon Willison's "
-        "review of meta.ai's tools, April 2026), and Meta's crawler documentation lists "
-        "meta-webindexer for Meta AI search. Little is published yet on what makes it "
-        "name one brand over another."
-    ),
-    "muse": (
-        "Muse, Meta's shopping agent (US since Sept 8, 2026, Singapore since Oct 28; not "
-        "in Canada as of Oct 31, 2026), browses stores itself. "
-        "In Profound's test (Oct 2026, 50 prompts, one category) about 4 of its 6 picks "
-        "came from the open web rather than Meta's catalog. Its reported instructions "
-        "rank well-known merchants first, check at most three web stores per request, "
-        "and put a named brand's own store first; in-chat checkout covers only catalog "
-        "products flagged for agentic checkout. A small sample and a reported file, so "
-        "directional."
-    ),
-    "research": (
-        "ChatGPT has shifted toward citing the original source of a fact, such as studies "
-        "and official data, over sites that summarize it (Ahrefs' October 2026 study of "
-        "ChatGPT answers). Reformatting a page mostly shifts credit between sources rather "
-        "than adding citations (CITECHOICE preprint, arXiv 2609.15164)."
-    ),
-    "own_pages": (
-        "Newer ChatGPT models do much of their searching on the brand's own site (Peec AI "
-        "and Writesonic tracking, 2026), so what your pricing and help pages say is likely "
-        "what the answer says."
-    ),
-    "model_change": (
-        "A new model can change how often an engine searches and what it cites overnight. "
-        "Compare periods on the same model rather than across the switch."
-    ),
-    "objection": (
-        "What an answer says about a brand comes from the pages it reads: reviews, "
-        "comparisons and the brand's own site. No study has measured how quickly a caveat "
-        "fades once those pages change, so treat this as a direction, not a proven tactic."
-    ),
-    "strategy": (
-        "A May 2026 audit found many specialist brands never appear in answers and "
-        "mid-market brands are named far more often than they're recommended (arXiv "
-        "2605.27439, vendor-affiliated). A June 2026 preprint found engines answering from "
-        "memory invent more sources for well-known brands (arXiv 2606.21595). The right "
-        "play depends on where you start."
-    ),
-}
-
-# The sub-search plays pair the retrieval mechanism (correlational) with the
-# controlled result on what gets cited once a page is retrieved.
-WHY_SUBQUERY_FACTS = f"{WHY['subquery']} {WHY['facts']}"
-
 _RECRAWL = (
     "Request a recrawl after the change: IndexNow (Bing, which feeds Copilot and, by most "
     "accounts, ChatGPT search), URL Inspection in Google Search Console, and Brave's "
@@ -572,6 +447,7 @@ def _query_plays(
     are its checklist. Questions engines answer from memory can't be won
     with a page, so they are gathered into one long-term play."""
     from api.dashboards_service import _surface_label
+    from api.retrieval_service import Retrieval, retrieval_by_question
 
     uni = uni or Universe(session, tenant_id)
     briefs = {b["query"]: b for b in plan.get("briefs", [])}
@@ -579,6 +455,11 @@ def _query_plays(
     by_query: dict[str, dict[str, dict[str, list[str]]]] = {}
     for (query_text, branch), presence in _query_gaps(session, tenant_id).items():
         by_query.setdefault(query_text, {})[branch] = presence
+    # Was a page of the brand's found for each question? Decides which job
+    # the card is: getting found, or getting chosen once found.
+    look = retrieval_by_question(
+        session, tenant_id, uni,
+        [q for q, br in by_query.items() if "web_search" in br or "aio" in br])
 
     plays: list[Play] = []
     memory: list[str] = []
@@ -618,19 +499,58 @@ def _query_plays(
         else:
             text = f'Google\'s AI Overview answers "{query_text}" without citing you'
             text += f"; it names {_join(rivals)}." if rivals else "."
-        title = (f"Upgrade {_short_path(your_page, 36)} to win “{query_text}”" if your_page
-                 else f"Build the page that answers “{query_text}”")
+        r = look.get(query_text) or Retrieval()
+        if r.facts():
+            text += f" {r.facts()}"
+        page = your_page or (r.page if r.verdict == "found" else "")
 
         steps: list[str] = []
-        if not your_page:
-            steps.append("Check whether a page of yours already covers this question; if one "
-                         "does, upgrade it rather than writing a second")
-        if subs:
-            steps.append("Answer the sub-questions engines search, each under its own "
-                         f"heading: {_join(subs, 4)}")
-        steps.extend(page_gaps[:2])
-        if not page_gaps:
-            steps.append("State prices, plans, limits and dates as plain text on that page")
+        if r.verdict == "not_found":
+            # The page isn't among what engines retrieve: search work first.
+            title = f"Get a page of yours found for “{query_text}”"
+            claim = "retrieval"
+            steps += [
+                "Pick the one page that should answer this question, or write it if none "
+                "does. Use the buyer's wording in its title and first lines",
+                "Check that page is indexed: URL Inspection in Google Search Console, Bing "
+                "Webmaster Tools (Copilot uses Bing's index), and a site: search on "
+                "search.brave.com (Claude's search uses Brave's)",
+            ]
+            if subs:
+                steps.append("Make it answer the searches engines run for this question, each "
+                             f"under its own heading: {_join(subs, 4)}")
+            steps.append("Link to it from your related pages, so crawlers and readers reach it")
+        elif r.verdict == "found":
+            # Found, and passed over: what the page says decides.
+            title = f"Rework {_short_path(page, 36)} so engines cite it for “{query_text}”"
+            claim = "relevance"
+            steps.append(f"Answer the question directly in the first lines of "
+                         f"{_short_path(page)}, in the buyer's words")
+            if subs:
+                steps.append("Answer the searches engines run for it, each under its own "
+                             f"heading: {_join(subs, 4)}")
+            steps.extend(page_gaps[:2])
+            if not page_gaps:
+                steps.append("State prices, plans, limits and dates as plain text, with an "
+                             "'Updated <month year>' date")
+            if winners:
+                steps.append("Read the pages cited instead (listed) and cover what they answer "
+                             "that yours doesn't")
+        else:
+            title = (f"Upgrade {_short_path(your_page, 36)} to win “{query_text}”" if your_page
+                     else f"Build the page that answers “{query_text}”")
+            claim = "retrieval" if search_gap else "google_ai"
+            steps.append("Check where a page of yours ranks for this question on Google and "
+                         "Bing first. If none ranks, getting one found comes before rewriting")
+            if not your_page:
+                steps.append("Check whether a page of yours already covers this question; if "
+                             "one does, upgrade it rather than writing a second")
+            if subs:
+                steps.append("Answer the sub-questions engines search, each under its own "
+                             f"heading: {_join(subs, 4)}")
+            steps.extend(page_gaps[:2])
+            if not page_gaps:
+                steps.append("State prices, plans, limits and dates as plain text on that page")
         if aio_gap:
             steps.append("For Google's AI answer, check the page is indexed and "
                          "snippet-eligible (no nosnippet; content in the HTML, not only in "
@@ -641,9 +561,19 @@ def _query_plays(
                      "the questions you left alone, and can be judged after 2–3 weeks of runs")
 
         targets: list[dict] = []
-        if your_page:
-            targets.append({"kind": "Your page", "label": _short_path(your_page),
-                            "url": your_page, "note": "already cited for this question"})
+        if page:
+            targets.append({"kind": "Your page", "label": _short_path(page), "url": page,
+                            "note": ("already cited for this question" if your_page
+                                     else "found for this question")})
+        if r.google_known:
+            targets.append({"kind": "Google rank",
+                            "label": f"#{r.google_rank}" if r.google_rank
+                            else f"not in the top {10}",
+                            **({"url": r.google_url} if r.google_url else {}),
+                            "note": "organic results for this question"})
+        if r.found_answers:
+            targets.append({"kind": "Found by", "label": _join(r.found_by, 4),
+                            "detail": f"{r.found_answers} of {r.answers} answers"})
         targets += [{"kind": "Sub-question", "label": s, "note": "you're absent from its results"}
                     for s in subs[:5]]
         targets += [{"kind": "Cited instead", "label": _short_path(w), "url": w}
@@ -652,12 +582,14 @@ def _query_plays(
         link = (f"/dashboard/action-plan#brief-{b['query_id']}" if b.get("query_id")
                 else "/dashboard/action-plan")
         p = Play(
-            f"query:{query_text}::branch:{branch}", branch, title, text, 0,
-            "strong" if search_gap else "official",
-            WHY_SUBQUERY_FACTS if search_gap else WHY["aio"],
+            f"query:{query_text}::branch:{branch}", branch, title, text, 0, *_ev(claim),
             steps, query_text, link, category="content", control="own", effort="days",
-            speed="weeks", targets=targets)
-        directness = _CONTEST_DIRECTNESS.get(contest, 0.85)
+            speed="weeks", targets=targets, page=_path_of(page) if page else "")
+        # Getting found has no reliably tested method (api/evidence.py,
+        # "retrieval"), so a fix there is credited less than one on a page
+        # that is already found.
+        directness = _CONTEST_DIRECTNESS.get(contest, 0.85) * (
+            0.8 if r.verdict == "not_found" else 1.0)
         if search_gap:
             _rank(p, uni, uni.for_query(query_text), directness=directness)
         else:
@@ -684,7 +616,7 @@ def _query_plays(
             "memory",
             f"Engines answer {', '.join(listed[:3])}{more} from memory, without searching, "
             "and mostly leave you out. A new page won't change these answers.",
-            0, "emerging", WHY["training"],
+            0, *_ev("training"),
             ["Earn coverage in the sources models learn from: independent reviews, trade "
              "press and reference entries (Third-party mentions lists the ones cited today)",
              "Make sure your own pages say what you do in plain, quotable sentences",
@@ -763,7 +695,7 @@ def _accuracy_plays(
             f"accuracy:{fact_id}", "accuracy",
             f"Fix a wrong fact: {f.subject}",
             f"{_join(engines, 4)} say {f.subject} is {stated}; it's {f.expected}.",
-            0, "moderate", WHY["accuracy"], steps, link="/dashboard/brand",
+            0, *_ev("accuracy_own" if on_own_site else "accuracy"), steps, link="/dashboard/brand",
             category="accuracy", control="own" if on_own_site or not top else "influence",
             effort="hours", speed="weeks",
             targets=[{"kind": "Source cited", "label": _short_path(u), "url": u,
@@ -820,7 +752,7 @@ def _agent_plays(
             "connect_logs", "connect_logs", "Upload recent server logs",
             f"Your newest AI-bot log data is more than {a['days']} days old, so bot "
             "access and page checks are on hold.",
-            _SETUP_PRIORITY, "moderate", WHY["logs"],
+            _SETUP_PRIORITY, *_ev("logs"),
             ["Upload the last 30 days of access logs on the AI Agents tab, or set up "
              "the automatic push from your CDN so the data stays current"],
             link="/dashboard/agents", category="setup", control="own", effort="hours")])
@@ -828,7 +760,7 @@ def _agent_plays(
         return [Play(
             "connect_logs", "connect_logs", "Connect your server logs",
             "See which AI bots can reach your site and which pages they read.",
-            _SETUP_PRIORITY, "moderate", WHY["logs"],
+            _SETUP_PRIORITY, *_ev("logs"),
             ["Upload a recent access log on the AI Agents tab, or set up the automatic "
              "push from your CDN"], link="/dashboard/agents", category="setup",
             control="own", effort="hours")]
@@ -844,12 +776,11 @@ def _agent_plays(
                     f"crawler:{bot}:absent", "crawler_access",
                     f"Let {bot} in: it hasn't visited in {a['days']} days",
                     f"Without {bot}, {engine} can't show your pages.",
-                    0, "official", WHY["crawler"],
+                    0, *_ev("access"),
                     [f"Check robots.txt allows {bot} (you can still block training-only "
                      "bots like GPTBot)",
-                     "Check CDN and firewall rules: Cloudflare's September 2026 defaults "
-                     f"allow search crawlers, so a missing {bot} usually means a custom "
-                     "WAF rule or a pre-July 'block all AI' toggle",
+                     "Check CDN and firewall rules for anything that refuses it: bot "
+                     "challenges, WAF rules, rate limits and any 'block AI bots' setting",
                      "Confirm the site is indexed in Bing Webmaster Tools and Google "
                      "Search Console"],
                     link="/dashboard/agents", category="structure", control="own",
@@ -864,7 +795,7 @@ def _agent_plays(
                     f"crawler:{bot}:errors", "crawler_access",
                     f"Stop turning {bot} away: {pct}% of its requests are refused",
                     f"{engine} is being turned away from much of your site.",
-                    0, "official", WHY["crawler"],
+                    0, *_ev("access"),
                     ["Check firewall, bot-challenge and rate-limit rules for "
                      f"{bot} (403, 429 and 5xx responses)",
                      "Find the affected pages on the AI Agents tab (Most-read pages)"],
@@ -881,7 +812,7 @@ def _agent_plays(
                 f"Fix the errors AI bots get on {path}",
                 f"AI answers cite {path} ({at_risk['cited']}×), but it returned "
                 f"{at_risk['reason']}.",
-                0, "moderate", WHY["broken"],
+                0, *_ev("broken"),
                 ["Fix the error or 301 it to the live page", _RECRAWL],
                 link="/dashboard/agents", category="structure", control="own",
                 effort="hours", speed="days", page=_path_of(path), kind="error",
@@ -903,7 +834,7 @@ def _agent_plays(
             "keep requesting",
             f"AI bots got {total:,} errors on {_join(paths, 5)}"
             + (f" and {len(paths) - 5} more" if len(paths) > 5 else "") + ".",
-            0, "moderate", WHY["broken"],
+            0, *_ev("broken"),
             ["301 each to the closest live page", "Remove them from sitemaps and internal "
              "links", _RECRAWL], link="/dashboard/agents", category="structure",
             control="own", effort="hours", speed="days",
@@ -922,7 +853,7 @@ def _agent_plays(
              else f"Rework {len(rnc)} pages AI reads but never cites"),
             f"AI search keeps fetching {_join(paths, 5)}, but no measured answer cites "
             f"{'it' if len(rnc) == 1 else 'them'}.",
-            0, "moderate", WHY["read_not_cited"],
+            0, *_ev("read_not_cited"),
             ["Check the content is in the HTML (view it with JavaScript off)",
              "Lead with a direct answer; state prices, dates and specs as text",
              "Make sure each answers the sub-questions engines search for its topic"],
@@ -950,7 +881,7 @@ def _refresh_plays(
         p = Play(
             f"refresh:{url}", "refresh", f"Win back a lost citation: {_short_path(url)}",
             f"This page stopped being cited for {_join([f'“{q}”' for q in queries], 3)}.",
-            0, "moderate", WHY["refresh"],
+            0, *_ev("fresh"),
             ["Update the numbers, examples and dates; show 'Updated <month year>'",
              "Check it still answers those questions directly, near the top",
              "Check it loads for bots (AI Agents tab)", _RECRAWL],
@@ -1019,7 +950,7 @@ def _subquery_plays(
             + ". You're absent from those results"
             + (f"; {_join(winners)} {'appears' if len(winners) == 1 else 'appear'}."
                if winners else "."),
-            0, "strong", WHY_SUBQUERY_FACTS,
+            0, *_ev("subsearch"),
             ["Answer each sub-question in its own section (or page), first lines under "
              "a clear heading",
              "State the facts they ask about explicitly: numbers, prices, dates",
@@ -1139,9 +1070,9 @@ def _source_play(s: dict, uni: Universe, crawled: dict[str, PagePresence]) -> Pl
                "rating, facts) and get anything out of date corrected")
     directness = 1.0
     if kind == "review":
-        branch, category, control, effort, speed, evidence = (
-            "reviews", "reviews", "influence", "weeks", "months", "moderate")
-        why = WHY["reviews"]
+        branch, category, control, effort, speed = (
+            "reviews", "reviews", "influence", "weeks", "months")
+        evidence, why = _ev("reviews")
         title = f"Close the review gap on {domain}"
         steps = [
             "Claim your profile and complete it: plans, prices, categories and screenshots "
@@ -1153,9 +1084,9 @@ def _source_play(s: dict, uni: Universe, crawled: dict[str, PagePresence]) -> Pl
             "Reply to reviews, critical ones included, and keep the facts current",
         ]
     elif kind == "list":
-        branch, category, control, effort, speed, evidence = (
-            "earned", "third_party", "earn", "weeks", "months", "moderate")
-        why = WHY["earned"]
+        branch, category, control, effort, speed = (
+            "earned", "third_party", "earn", "weeks", "months")
+        evidence, why = _ev("earned")
         title = f"Get onto the {domain} list{'s' if len(lists) != 1 else ''} AI cites"
         steps = [
             "Open each page and check its date and author: lists refreshed every year take "
@@ -1169,9 +1100,9 @@ def _source_play(s: dict, uni: Universe, crawled: dict[str, PagePresence]) -> Pl
             "instead",
         ]
     elif kind == "article":
-        branch, category, control, effort, speed, evidence = (
-            "press", "third_party", "earn", "weeks", "months", "moderate")
-        why = WHY["earned"]
+        branch, category, control, effort, speed = (
+            "press", "third_party", "earn", "weeks", "months")
+        evidence, why = _ev("earned")
         directness = 0.5  # a published article isn't edited to add a brand
         title = f"Give {domain} a reason to cover you"
         text += " These are articles, not lists, so they won't be edited to add you."
@@ -1185,9 +1116,9 @@ def _source_play(s: dict, uni: Universe, crawled: dict[str, PagePresence]) -> Pl
             "outlets that stay cited",
         ]
     elif kind == "community":
-        branch, category, control, effort, speed, evidence = (
-            "community", "community", "influence", "hours", "weeks", "emerging")
-        why = WHY["community"]
+        branch, category, control, effort, speed = (
+            "community", "community", "influence", "hours", "weeks")
+        evidence, why = _ev("community")
         title = f"Answer the {domain} threads AI quotes"
         steps = [
             "Open each cited thread: if it is archived or locked, skip it",
@@ -1195,27 +1126,26 @@ def _source_play(s: dict, uni: Universe, crawled: dict[str, PagePresence]) -> Pl
             "specifics: prices, limits, and who you are not right for",
             "No sock puppets and no staff posing as customers: it gets removed and can get "
             "the brand banned",
-            "Newer threads are cited more than old ones: answer new questions on the same "
-            "topic as they appear",
+            "Answer new questions on the same topic as they appear",
         ]
     elif kind == "video":
-        branch, category, control, effort, speed, evidence = (
-            "video", "community", "own", "weeks", "months", "emerging")
-        why = WHY["community"]
+        branch, category, control, effort, speed = (
+            "video", "community", "own", "weeks", "months")
+        evidence, why = _ev("community")
         directness = 0.5  # your own video still has to be the one that gets cited
         title = f"Publish video answers where AI cites {domain}"
         steps = [
             "You can't get into someone else's video, so make your own for these questions: "
             "one question per video, the question as the title, the answer in the first "
             "30 seconds",
-            "Add chapters and a full description: engines read the transcript and the "
-            "description, not the pictures",
+            "Add chapters, a full description and accurate captions: text is what an "
+            "answer can quote",
             "Paying a creator to feature you is advertising and has to be disclosed as such",
         ]
     elif kind == "reference":
-        branch, category, control, effort, speed, evidence = (
-            "reference", "third_party", "influence", "days", "months", "moderate")
-        why = WHY["reference"]
+        branch, category, control, effort, speed = (
+            "reference", "third_party", "influence", "days", "months")
+        evidence, why = _ev("reference")
         directness = 0.5
         title = "Check your Wikipedia and Wikidata entries"
         steps = [
@@ -1228,9 +1158,9 @@ def _source_play(s: dict, uni: Universe, crawled: dict[str, PagePresence]) -> Pl
             "Create or correct the Wikidata item: name, website, industry, founding date",
         ]
     else:  # listing
-        branch, category, control, effort, speed, evidence = (
-            "listing", "platforms", "own", "days", "weeks", "emerging")
-        why = WHY["earned"]
+        branch, category, control, effort, speed = (
+            "listing", "platforms", "own", "days", "weeks")
+        evidence, why = _ev("earned")
         title = f"Fix your listing on {domain}"
         steps = [
             "Check the listing exists and matches your site: name, price, sizes, "
@@ -1298,7 +1228,7 @@ def _site_search_play(
         f"{s['owned']} "
         f"time{'s' if s['owned'] != 1 else ''} in the last {s['days']} days."
         + (f" They looked for {_join([f'“{a}”' for a in asks], 4)}." if asks else ""),
-        0, "moderate", WHY["site_search"],
+        0, *_ev("site_search"),
         ["Check each thing they look up on rivals' sites, and make sure a page on your site "
          "answers it plainly in the first lines",
          "Put prices, plans and policies in page text with an updated date, not only in "
@@ -1307,7 +1237,7 @@ def _site_search_play(
         link="/dashboard/pages", category="content", control="own", effort="days",
         speed="weeks",
         targets=[{"kind": "Looked up on a rival's site", "label": a} for a in asks])
-    # Site-limited searches are a ChatGPT behaviour (WHY["site_search"]).
+    # Site-limited searches are measured on ChatGPT's answers.
     return [_rank(p, uni, uni.for_families(("chatgpt",)), directness=0.25, floor=0.4)]
 
 
@@ -1341,7 +1271,7 @@ def _research_play(
         f"Answers to your questions cite studies and official data: {_join(top, 4)} "
         f"({n} of {len(domains)} citations). Engines tend to cite the original source of a "
         "fact over pages that summarize it.",
-        0, "moderate", WHY["research"],
+        0, *_ev("extractable"),
         ["On pages that make a claim (ingredients, results, safety, prices), link the study "
          "or official source behind it, and say what it found in plain words",
          "Publish your own data where you have it: tests, surveys, product data, with "
@@ -1360,15 +1290,12 @@ def _research_play(
 # Muse steps, shared: the Meta AI play carries the first two for brands that
 # sell products (Muse shops on top of the same model), the Muse play all.
 _MUSE_STEPS = [
-    "If you sell products: get stocked by well-known retailers and check they list "
-    "you correctly. Muse reportedly ranks well-known merchants first and checks at "
-    "most three web stores per request",
-    "Grow searches for your brand by name: when a shopper names a brand, Muse "
-    "reportedly puts that brand's own store first",
-    "Make the product pages Muse lands on easy to read: price, stock, sizes and "
-    "shipping in plain text on the page, not only in images or scripts",
-    "If you're eligible, turn on agentic checkout for your Meta catalog: Muse's "
-    "in-chat checkout reportedly covers only flagged catalog products",
+    "If you sell products: check the well-known retailers that stock you list you "
+    "correctly (name, price, sizes, stock), since a shopping agent can buy through them",
+    "Make the product pages a shopping agent lands on easy to read: price, stock, sizes "
+    "and shipping in plain text on the page, not only in images or scripts",
+    "Keep your Meta catalog current, and turn on agentic checkout for it if Meta offers "
+    "it to you",
 ]
 
 
@@ -1400,7 +1327,7 @@ def _meta_play(session: Session, tenant_id: int, uni: Universe | None = None) ->
                 "meta:gap", "meta", "Close the gap on Meta AI",
                 f"Meta AI names you in {e['rate']}% of its answers "
                 f"({e['answers']} answers); {rest}",
-                0, "emerging", WHY["meta"],
+                0, *_ev("meta"),
                 ["Check robots.txt and your CDN let meta-webindexer crawl the site (AI "
                  "Agents tab shows whether it visits)",
                  "Keep your Facebook and Instagram business pages current: products, "
@@ -1415,7 +1342,7 @@ def _meta_play(session: Session, tenant_id: int, uni: Universe | None = None) ->
                 "meta:muse_gap", "meta", "Close the gap on Muse",
                 f"Muse names you in {e['rate']}% of the imported answers "
                 f"({e['answers']} answers); {rest}",
-                0, "emerging", WHY["muse"],
+                0, *_ev("meta"),
                 [*_MUSE_STEPS,
                  "Check robots.txt and your CDN don't block Meta-ExternalFetcher, which "
                  "fetches pages when a user's request needs them"],
@@ -1455,10 +1382,7 @@ def _owned_docs_play(
         ("None" if share == 0 else f"Only {round(100 * share)}%")
         + " of ChatGPT's citations on your questions point at your own site, and help "
         "centers and product docs are the brand pages it now cites most.",
-        0, "moderate",
-        "In August 2026 ChatGPT began searching inside brand sites much more often while "
-        "citing Reddit far less; help centers and product docs took those slots (Otterly "
-        "and Qwairy tracking, August 2026).",
+        0, *_ev("owned_docs"),
         ["Make sure help-center, docs and pricing pages are public, crawlable HTML",
          "One page per real customer question, answer first, facts explicit",
          "Keep plan names, prices and limits identical across pricing, docs and help"],
@@ -1526,7 +1450,7 @@ def _objection_plays(
             f"Answer the {what} caveat AI attaches to your name",
             f"When engines name you, {len(ids)} answers add a caveat about {what}"
             + (f", for example: “{examples[0]}”" if examples else "") + ".",
-            0, "emerging", WHY["objection"],
+            0, *_ev("objection"),
             ["Read the answers that say it (the examples are quoted here) and open the pages "
              "they cite: that is where the wording comes from",
              "If it is out of date, publish the current fact on your own page, with a number "
@@ -1586,7 +1510,7 @@ def _strategy_play(session: Session, tenant_id: int) -> list[Play]:
             ["Keep the fact sheet current so accuracy checks catch errors (Brand tab)",
              "Refresh any page that loses a citation within a week",
              "Watch for rivals gaining on the questions you lead"])
-    return [Play("strategy", "strategy", title, text, 100, "moderate", WHY["strategy"],
+    return [Play("strategy", "strategy", title, text, 100, *_ev("strategy"),
                  steps, link="/dashboard")]
 
 
@@ -1632,7 +1556,7 @@ def _own_page_plays(
             f"own_page:facts:{r['path']}", "own_page", fix,
             f"{r['path']} says {said}; your fact sheet: {rule}. AI answers read this page"
             + (f" (cited {r['cited']}× lately)." if r["cited"] else "."),
-            0, "moderate", WHY["own_pages"],
+            0, *_ev("own_pages"),
             ["Correct the statement on the page (or the fact sheet, if the page is right)",
              "Show an 'Updated <month year>' date on the page", _RECRAWL],
             link="/dashboard/pages", category="accuracy", control="own", effort="hours",
@@ -1654,7 +1578,7 @@ def _own_page_plays(
                 f"{r['path']} carries a noindex tag, so Google, Bing and Brave drop it from "
                 "their indexes and no engine that searches can retrieve it"
                 + (f", though answers cited it {r['cited']}× lately." if r["cited"] else "."),
-                0, "official", WHY["crawler"],
+                0, *_ev("noindex"),
                 ["Remove the noindex meta tag or X-Robots-Tag header from the page",
                  "Check the page's canonical points at itself", _RECRAWL],
                 link="/dashboard/pages", category="structure", control="own",
@@ -1675,7 +1599,7 @@ def _own_page_plays(
                 f"Brave Search, which Claude's web search runs on, doesn't return {r['path']} "
                 "for its own URL, so Claude can't cite it"
                 + (f"; other engines cited it {r['cited']}× lately." if r["cited"] else "."),
-                0, "moderate", WHY["crawler"],
+                0, *_ev("access"),
                 ["Confirm Googlebot can crawl the page (URL Inspection in Search Console): "
                  "Brave's crawler follows Googlebot's rules",
                  "Submit the exact URL on Brave's 'Brave Search crawler' help page",
@@ -1703,7 +1627,7 @@ def _own_page_plays(
             f"{_join(paths, 4)}" + (f" and {len(paths) - 4} more" if len(paths) > 4 else "")
             + (" is" if len(weak) == 1 else " are")
             + " unreachable, erroring for AI bots, or showing no sign of being current.",
-            0, "moderate", WHY["own_pages"],
+            0, *_ev("own_pages"),
             ["Fix errors and redirects first: an engine can't quote a page it can't load",
              "Refresh numbers and examples; add a visible 'Updated <month year>'",
              "Keep plan names and prices identical across pricing, docs and help pages"],
@@ -1739,7 +1663,7 @@ def _model_change_plays(session: Session, tenant_id: int) -> list[Play]:
             f"{ch['label']} switched to {ch['model']}",
             f"Since {ch['since']}, {ch['label']} answers with {ch['model']}. Search and "
             "citing behaviour can shift overnight with a new model.",
-            _SETUP_PRIORITY, "strong", WHY["model_change"],
+            _SETUP_PRIORITY, *_ev("model_change"),
             ["Open Answer Shape and compare this engine before and after the switch",
              "Hold off judging content changes shipped around this date until a few "
              "runs on the new model are in"],
@@ -1818,6 +1742,7 @@ def _merge_jobs(plays: list[Play]) -> dict[str, Play]:
             acc.action_text = (f"{d['path']} says {d['said']}; your fact sheet: {d['rule']}. "
                                f"{_join(a['engines'], 4)} repeat it in their answers.")
             acc.control = "own"
+            acc.evidence, acc.why = _ev("accuracy_own")
             acc.link = "/dashboard/pages"
             acc.steps = [
                 f"Correct the statement on {d['path']} (or the fact sheet, if the page is "
@@ -1847,6 +1772,13 @@ def _merge_jobs(plays: list[Play]) -> dict[str, Play]:
         for member in group:
             if member is not head:
                 _absorb(head, member)
+    # A question's page job on a page that also has a problem card (it errors,
+    # it is noindexed, it states a wrong fact): rewriting it waits on that fix.
+    for p in plays:
+        head = heads.get(p.page) if p.branch in ("web_search", "aio") and p.page else None
+        if head is not None and head is not p and head.kind in ("facts", "noindex", "error"):
+            p.steps.insert(0, f"First: {head.title[0].lower()}{head.title[1:]} (its own card); "
+                              "an engine can't use a page it can't load or index")
     return heads
 
 

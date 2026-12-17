@@ -523,6 +523,10 @@ def process_run(session: Session, run: Run) -> dict[str, int]:
                 "aio_text_len": summary.aio_text_len,
                 "expanded": summary.expanded,
                 "organic_count": summary.organic_count,
+                # Where the brand ranks on Google for the question (the
+                # retrieval check in api/retrieval_service.py).
+                **({"organic_urls": summary.organic_urls}
+                   if summary.organic_urls is not None else {}),
             }
             row.run_id = run.id
             row.updated_at = utcnow()

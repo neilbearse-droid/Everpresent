@@ -38,7 +38,11 @@ WINDOW_DAYS = 28  # the headline's window (measurement.MENTION_WINDOW_DAYS)
 #              claim, a thread to answer, an editor's correction form)
 #   earn       someone else chooses whether the brand appears at all
 CONTROL_WEIGHT = {"own": 1.0, "influence": 0.6, "earn": 0.3}
-EVIDENCE_WEIGHT = {"official": 1.0, "strong": 0.8, "moderate": 0.6, "emerging": 0.4}
+# Evidence grades come from api/evidence.py, by rule. "unverified" is platform
+# documentation nobody has re-read at the original yet: weighted like moderate
+# until someone does, so a well-known mechanic isn't buried, nor overclaimed.
+EVIDENCE_WEIGHT = {"official": 1.0, "strong": 0.8, "moderate": 0.6, "unverified": 0.6,
+                   "emerging": 0.4}
 
 # Score (in points of the audience-weighted answer share) to band, for a play
 # scored on its own. A generated list is re-banded relative to itself

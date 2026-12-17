@@ -404,16 +404,36 @@ def _classify(session: Session, tenant_id: int, last_run_id: int) -> None:
     classes = {Q_BAKERY: "likely", Q_CHEAP: "very_likely", Q_RELIABLE: "unlikely",
                Q_COST: "likely", Q_BOOKING: "likely", Q_REGISTRAR: "likely",
                Q_WORTH: "likely", Q_VS: "likely", Q_TASK: "possible", Q_CODE: "possible"}
+    # Google's organic top 10 (the retrieval check): Northpeak isn't found for
+    # the cheapest-way question at all, and ranks #4 for the cost question,
+    # where the AI Overview still cites others.
+    organic = {
+        Q_CHEAP: ["https://siteforge.example/pricing", "https://domainly.example/bundles",
+                  "https://smallbizstack.example/cheapest-domain-and-website",
+                  "https://www.reddit.com/r/smallbusiness/comments/cheap_site",
+                  "https://www.g2.com/categories/website-builders",
+                  "https://pagecraft.example/plans", "https://hostwell.example/pricing",
+                  "https://webbuilderreport.example/cheapest-builders"],
+        Q_COST: ["https://smallbizstack.example/website-costs",
+                 "https://www.g2.com/articles/website-cost",
+                 "https://siteforge.example/blog/website-cost",
+                 f"{SITE}/blog/website-cost-guide",
+                 "https://webbuilderreport.example/website-cost-2026",
+                 "https://pagecraft.example/pricing"],
+    }
     for text, likelihood in classes.items():
         aio = text == Q_COST
+        signals: dict[str, Any] = {"cited_domains": ["siteforge.example", "smallbizstack.example",
+                                                     "g2.com"]} if aio else {}
+        if text in organic:
+            signals["organic_urls"] = organic[text]
         session.add(QueryClassification(
             tenant_id=tenant_id, query_id=ids.get(text), query_text=text,
             surface=SurfaceCode.openai_api, web_search_likelihood=likelihood,
             signals={"demo": True}, classifier_version="demo", run_id=last_run_id,
             google_aio_triggered=aio, google_aio_confidence=0.9 if aio else 0.0,
             google_aio_source_type="aio_dominant" if aio else "no_aio",
-            google_aio_signals={"cited_domains": ["siteforge.example", "smallbizstack.example",
-                                                  "g2.com"]} if aio else {}))
+            google_aio_signals=signals))
 
 
 def build_demo_client(session: Session, clerk_org_id: str | None = None) -> dict[str, Any]:

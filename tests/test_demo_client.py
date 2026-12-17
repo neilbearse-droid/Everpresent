@@ -67,9 +67,15 @@ def test_every_story_beat_becomes_a_specific_play(demo):
     # The wrong price, said in most answers about the brand, leads the list.
     ranked = sorted((p for p in plays.values() if p.impact), key=lambda p: -p.impact["score"])
     assert ranked[0].gap_ref.startswith("accuracy:") and ranked[0].impact["band"] == "high"
-    # Then the brand's own page that states it, then the page to build: all
-    # three in the brand's control, ahead of every third-party play.
-    assert [p.gap_ref for p in ranked[1:3]] == ["own_page:facts:/help/plans", web.gap_ref]
+    # Then the brand's own page that states it (folded into that card), and
+    # the page to get found ranks ahead of every list or article to earn.
+    assert ranked[1].gap_ref == "own_page:facts:/help/plans"
+    earned = [p for p in ranked if p.control == "earn"]
+    assert earned and all(ranked.index(web) < ranked.index(p) for p in earned)
+    # Google's top 10 doesn't list Northpeak for this question: the card is
+    # about getting found, and says what was seen.
+    assert web.title.startswith("Get a page of yours found for")
+    assert "Google's top 10 for it doesn't list you" in web.action_text
     # A lost citation is ranked by the answers that were citing the page.
     lost = plays["refresh:https://northpeak.example/blog/website-cost-guide"]
     assert lost.impact["basis"].startswith("28 answers in the last 28 days cited this page")

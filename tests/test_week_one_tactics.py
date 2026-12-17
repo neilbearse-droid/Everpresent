@@ -5,6 +5,7 @@ dated or over-stated copy strings are gone. Pure functions where possible;
 the play sources that need data get a monkeypatched analytics dict."""
 
 from api.dashboards.action_plan import _brief_outline, _citability_diff, _spam_risk
+from api.evidence import evidence
 from api.models import (
     BrandProfile,
     FanoutShard,
@@ -19,8 +20,6 @@ from api.models import (
 from api.recommendations_service import (
     _KEY_BOTS,
     _RECRAWL,
-    WHY,
-    WHY_SUBQUERY_FACTS,
     _agent_plays,
     _KeepExisting,
     _query_plays,
@@ -86,9 +85,12 @@ def test_json_ld_absence_never_moves_the_grade():
 
 
 def test_sub_search_plays_cite_the_controlled_study(db_session):
-    assert "2605.25517" in WHY["facts"] and "2605.25517" not in WHY["subquery"]
-    assert "correlational" in WHY["subquery"]
-    assert WHY_SUBQUERY_FACTS.startswith(WHY["subquery"]) and WHY["facts"] in WHY_SUBQUERY_FACTS
+    from api.evidence import CLAIMS
+
+    # The sub-search mechanism rests on the survey; the controlled study is
+    # cited where it applies, on what decides citation once a page is found.
+    assert "2607.14035" in CLAIMS["subsearch"].text and "2605" not in CLAIMS["subsearch"].text
+    assert "SIGIR 2026" in CLAIMS["relevance"].text
 
     tid = _tenant(db_session)
     run = Run(tenant_id=tid, trigger="manual", status=RunStatus.complete)
@@ -100,7 +102,8 @@ def test_sub_search_plays_cite_the_controlled_study(db_session):
                                source="reprobed"))
     db_session.commit()
     [p] = _subquery_plays(db_session, tid)
-    assert p.evidence == "strong" and p.why == WHY_SUBQUERY_FACTS
+    # Grade and reason come from the evidence registry, never the play.
+    assert (p.evidence, p.why) == evidence("subsearch")
 
 
 def test_aio_play_ranks_with_the_access_gate_and_web_search_cites_facts(db_session):
@@ -112,14 +115,13 @@ def test_aio_play_ranks_with_the_access_gate_and_web_search_cites_facts(db_sessi
         google_aio_signals={"cited_domains": ["g2.com"]}))
     db_session.commit()
     [aio] = _query_plays(db_session, tid, {})
-    assert aio.branch == "aio" and aio.evidence == "official"
+    # No Google ranking captured: whether the page is found is unknown, so the
+    # card rests on Google's documentation (not yet re-read: "unverified").
+    assert aio.branch == "aio" and (aio.evidence, aio.why) == evidence("google_ai")
     # A page job on the brand's own site; with no measured Google answer its
     # rank stands on the Overview's audience share, and says so.
     assert aio.category == "content" and aio.control == "own"
     assert not aio.impact["measured"] and "cites none of your pages" in aio.impact["basis"]
-    # The web_search play carries the controlled study alongside the
-    # sub-search mechanism.
-    assert WHY_SUBQUERY_FACTS.endswith(WHY["facts"])
 
 
 def _analytics(**overrides):
@@ -137,7 +139,7 @@ def test_agent_play_priorities_and_grades(db_session, monkeypatch):
     monkeypatch.setattr(aa, "agent_analytics",
                         lambda *_a, **_k: {"has_data": False, "days": 30, "stale": False})
     [gate] = _agent_plays(db_session, tid)
-    assert gate.gap_ref == "connect_logs" and gate.evidence == "moderate"
+    assert gate.gap_ref == "connect_logs" and gate.evidence == evidence("logs")[0]
     # Setup: it changes what can be measured, so it carries no projected impact.
     assert gate.category == "setup" and not gate.impact
     # Stale logs: same grade, and the existing bot plays are kept.
@@ -147,7 +149,7 @@ def test_agent_play_priorities_and_grades(db_session, monkeypatch):
         _agent_plays(db_session, tid)
     except _KeepExisting as keep:
         [stale] = keep.plays
-        assert stale.category == "setup" and stale.evidence == "moderate"
+        assert stale.category == "setup" and stale.evidence == evidence("logs")[0]
     else:
         raise AssertionError("stale logs must freeze the existing plays")
 
@@ -163,15 +165,15 @@ def test_agent_play_priorities_and_grades(db_session, monkeypatch):
     by_ref = {p.gap_ref: p for p in _agent_plays(db_session, tid)}
     absent = [p for r, p in by_ref.items() if r.endswith(":absent")]
     assert {p.gap_ref.split(":")[1] for p in absent} == set(_KEY_BOTS) - {"OAI-SearchBot"}
-    assert all(p.category == "structure" and p.control == "own" and p.evidence == "official"
-               for p in absent)
-    assert any("September 2026 defaults allow search crawlers" in s for s in absent[0].steps)
+    assert all(p.category == "structure" and p.control == "own"
+               and (p.evidence, p.why) == evidence("access") for p in absent)
+    assert any("'block AI bots' setting" in s for s in absent[0].steps)
     assert not any("AI-bot blocking" in s for s in absent[0].steps)
     assert by_ref["read_not_cited"].category == "content"
     assert "fetched these pages 42 times" in by_ref["read_not_cited"].impact["basis"]
-    assert by_ref["broken_pages"].evidence == "moderate"
+    assert (by_ref["broken_pages"].evidence, by_ref["broken_pages"].why) == evidence("broken")
     assert all(p.priority > by_ref["broken_pages"].priority for p in absent)
-    assert by_ref["at_risk:/guide"].evidence == "moderate"
+    assert by_ref["at_risk:/guide"].evidence == evidence("broken")[0]
     # Row 19: Bingbot's engine string in the official play no longer states
     # ChatGPT's use of Bing's index as fact.
     assert _KEY_BOTS["Bingbot"] == "Copilot (official) and, by most accounts, ChatGPT search"
@@ -250,10 +252,13 @@ def test_recrawl_copy_does_not_state_chatgpt_uses_bing_as_fact():
 # ---------------------------------------------------------------- dated copy (rows 9, 16)
 
 
-def test_muse_markets_are_dated():
-    assert "US since Sept 8, 2026, Singapore since Oct 28" in WHY["muse"]
-    assert "not in Canada as of Oct 31, 2026" in WHY["muse"]
-    assert "US and Canada" not in WHY["muse"]
+def test_meta_plays_state_nothing_unverified():
+    from api.recommendations_service import _MUSE_STEPS
+
+    # The reported mechanics of Meta's shopping agent were never read at a
+    # source, so they are no longer stated; the steps are actions only.
+    assert not any("reportedly" in s or "three web stores" in s for s in _MUSE_STEPS)
+    assert evidence("meta")[0] == "emerging"
 
 
 def test_drafter_writes_for_a_reader_and_dates_the_spam_policy():

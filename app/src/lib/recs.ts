@@ -56,10 +56,20 @@ export const SPEED_LABEL: Record<string, string> = {
 };
 
 export const EVIDENCE: Record<string, { label: string; help: string }> = {
-  official: { label: "Official", help: "the platform's own documentation" },
-  strong: { label: "Strong", help: "controlled studies or large datasets agree" },
-  moderate: { label: "Moderate", help: "consistent studies, some vendor-run" },
-  emerging: { label: "Emerging", help: "early or correlational evidence" },
+  official: { label: "Official", help: "the platform's own documentation, read at the original" },
+  strong: {
+    label: "Strong",
+    help: "a peer-reviewed controlled experiment tests this directly, and a second source agrees",
+  },
+  moderate: {
+    label: "Moderate",
+    help: "one controlled experiment, a mechanism a literature review supports, or the cause is measured in your own data",
+  },
+  unverified: {
+    label: "Platform docs, not yet re-read",
+    help: "the platform's documentation describes this; we have not yet re-read that page at the original",
+  },
+  emerging: { label: "Emerging", help: "an observed pattern or our reasoning: not tested" },
 };
 
 export const isActive = (r: Recommendation) => r.status === "open" || r.status === "in_progress";

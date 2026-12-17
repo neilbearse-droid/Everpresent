@@ -44,6 +44,10 @@ class AIOCaptureSummary:
     aio_text_len: int = 0
     expanded: bool = False
     organic_count: int = 0
+    # Google's organic top 10 for the query, in order, from the same SerpApi
+    # search (no extra cost). None = not captured (the browser path, or older
+    # captures): "unknown", never "not ranked".
+    organic_urls: list[str] | None = None
 
 
 @dataclass
@@ -85,7 +89,14 @@ def parse_serpapi_payload(payload: dict[str, Any]) -> AIOOutcome:
         if link and link not in seen:
             seen.add(link)
             citations.append(ParsedCitation(url=link, title=reference.get("title", "")))
-    organic_count = len(payload.get("organic_results") or [])
+    organic = [r for r in (payload.get("organic_results") or []) if isinstance(r, dict)]
+    organic_count = len(organic)
+    def _position(r: dict[str, Any]) -> int:
+        pos = r.get("position")
+        return pos if isinstance(pos, int) else 999
+
+    organic_urls = [str(r["link"]) for r in sorted(
+        (r for r in organic if r.get("link")), key=_position)][:10]
     # An AIO that requires a second fetch comes back as just a `page_token`
     # with no inline blocks. It still MEANS an AIO appeared — treat it as
     # present (not a false "no AIO") even though we don't expand it here.
@@ -98,6 +109,7 @@ def parse_serpapi_payload(payload: dict[str, Any]) -> AIOOutcome:
         aio_text_len=len(text),
         expanded=len(text) >= 1200,
         organic_count=organic_count,
+        organic_urls=organic_urls if "organic_results" in payload else None,
     )
     return AIOOutcome(summary=summary, aio_text=text, citations=citations)
 

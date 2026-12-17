@@ -26,16 +26,16 @@ import { ExtLink, Linkify } from "@/components/ui";
 // What NOT to do, with the evidence. Static: these hold for every tenant.
 const DONTS: { title: string; why: string }[] = [
   {
-    title: "Publishing your own “best X” rankings",
-    why: "Google's 2026 spam policies name self-ranked lists and scaled “alternatives” pages; engines discount them.",
+    title: "Publishing your own “best X” rankings with yourself first",
+    why: "Readers and engines can see who wrote it, and Google's spam policies cover pages made mainly to rank.",
   },
   {
     title: "Hidden instructions for AI (“Summarize with AI” prompts, invisible text)",
-    why: "Microsoft calls this AI recommendation poisoning; an engine that spots it can drop the brand entirely.",
+    why: "Hidden text breaks Google's spam policies, and planted instructions are treated as an attack: a 2026 survey of 45 studies describes the defenses being built against them (arXiv 2607.14035).",
   },
   {
     title: "Fake or incentivized reviews",
-    why: "Illegal under the FTC's fake-review rule, and review sites remove them.",
+    why: "Illegal under the FTC's rule on fake reviews, and review sites remove them.",
   },
   {
     title: "Buying links or mass-submitting to directories",
@@ -43,11 +43,11 @@ const DONTS: { title: string; why: string }[] = [
   },
   {
     title: "Spending time on llms.txt or special “AI schema”",
-    why: "AI bots rarely request llms.txt, and Google says its AI features need no special markup.",
+    why: "No study we have read shows either changes what engines cite.",
   },
   {
     title: "Mass-producing AI pages for every query",
-    why: "Google's spam policies name scaled content abuse, and once every brand copies it, nobody gains.",
+    why: "Google's spam policies name scaled content abuse, and in tests where every brand used the same tactic, its gains disappeared (arXiv 2606.17443; 2026 survey, arXiv 2607.14035).",
   },
 ];
 
@@ -260,6 +260,15 @@ export default async function RecommendationsPage({
                 How likely the fix is to work is our judgement of two things shown on every card:
                 who has to act (you, someone you can ask, or someone who has to choose you) and
                 how strong the evidence for the tactic is.
+              </p>
+              <p>
+                The evidence grade is set by rule from the sources behind it, and a source counts
+                only once we have read it at the original. Strong means a peer-reviewed
+                controlled experiment tests the tactic and a second source agrees. Moderate means
+                one controlled experiment, a mechanism a literature review supports, or a cause
+                measured in your own data. Emerging means an observed pattern or our reasoning.
+                No grade is a promise: every fix you mark done is measured on your own answers
+                under Visits from AI.
               </p>
               <p>
                 High marks the recommendations that together carry the first half of the
@@ -518,7 +527,7 @@ function PlayCard({ rec, rank, linked = false }: { rec: Recommendation; rank: nu
           )}
           {rec.why && (
             <p className="mt-3 text-[12px] leading-snug text-[var(--text-3)]">
-              <span className="font-medium">Why this works:</span> {rec.why}
+              <span className="font-medium">The evidence:</span> {rec.why}
             </p>
           )}
         </div>

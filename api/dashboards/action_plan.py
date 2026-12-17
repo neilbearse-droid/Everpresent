@@ -282,8 +282,8 @@ def _citability_diff(
         if spec["latest_year"] and your_year and your_year < spec["latest_year"]:
             gaps.append(
                 f"Winning pages cite {spec['latest_year']} facts; your newest is "
-                f"{your_year}. Refresh the numbers, examples and dates (AI answers tend to "
-                f"cite recently updated pages)"
+                f"{your_year}. Refresh the numbers, examples and dates (a recent date helped "
+                f"pages get cited in the same controlled study)"
             )
         if spec["has_rating"] and not yf.get("has_rating"):
             gaps.append(
@@ -298,15 +298,15 @@ def _citability_diff(
             gaps.append(
                 f"Winning pages carry ~{spec['statistic_count']} statistics/data points; "
                 f"yours has {yf.get('statistic_count', 0)}. Add specific figures a reader "
-                f"can check: pages with numbers, definitions and comparisons get cited more"
+                f"can check (moderate evidence across controlled studies, 2026 survey, "
+                f"arXiv 2607.14035)"
             )
-        # Length is not a lever: word count correlated 0.04 with AI Overview
-        # citations across 174k pages (Ahrefs, 2026) and shorter focused pages
-        # beat long guides (Indig). Only a page too short to cover anything
-        # gets a coverage note.
+        # Length is not a lever (formatting and length changes did little in the
+        # controlled study, arXiv 2605.25517). Only a page too short to cover
+        # anything gets a coverage note.
         if yf.get("word_count", 0) < _THIN_PAGE_WORDS:
             gaps.append(
-                f"This page is under {_THIN_PAGE_WORDS} words; pages that short rarely "
+                f"This page is under {_THIN_PAGE_WORDS} words, which leaves little room to "
                 "answer the sub-questions engines search for. Cover them, don't pad"
             )
         # 3. Second-order formatting: helps once retrieved.
@@ -335,8 +335,9 @@ def _citability_diff(
             )
         if yf.get("promotional_tone_score", 0) > max(6.0, spec["promotional_tone_score"] * 2):
             gaps.append(
-                "Your page reads like an ad. Answers tend to quote neutral, factual "
-                "sentences; cut the sales language from anything you want cited"
+                "Your page reads like an ad. Cut the sales language from anything you want "
+                "quoted: an answer repeats sentences it can state as fact (our reasoning; "
+                "not tested directly)"
             )
         # 4. Hygiene.
         if spec["json_ld"] and not yf.get("json_ld"):

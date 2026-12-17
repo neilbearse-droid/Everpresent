@@ -207,4 +207,4 @@ def test_meta_ai_play_carries_muse_shopping_steps(db_session):
 
     tid = _tenant_with_rates(db_session, meta_named=4, other_named=20)
     (play,) = _meta_play(db_session, tid)
-    assert any("Muse reportedly ranks well-known merchants first" in s for s in play.steps)
+    assert any("well-known retailers that stock you" in s for s in play.steps)
