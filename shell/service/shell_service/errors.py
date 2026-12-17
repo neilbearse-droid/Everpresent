@@ -31,6 +31,14 @@ JOB_ERROR_TEXT: dict[str, tuple[str, bool]] = {
     "unconfirmed": ("Couldn't confirm completion. Retry to send it again.", True),
     "provider_unavailable": ("Claude isn't reachable right now. Retry shortly.", True),
     "provider_rejected": ("Claude couldn't take that request. Edit it, then ask again.", False),
+    "provider_auth": (
+        "The Mac's Claude sign-in didn't work. Run setup-claude.sh on the Mac.",
+        False,
+    ),
+    "provider_billing": (
+        "Claude needs billing attention on the Console. Check it, then retry.",
+        False,
+    ),
     "provider_refused": ("Claude declined that request. Rephrase it and ask again.", False),
     "provider_malformed": ("The reply came back unreadable. Retry to ask again.", True),
     "daily_limit": (

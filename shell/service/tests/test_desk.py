@@ -90,3 +90,48 @@ def test_timing_is_private_to_the_device(hx):
     assert hx.client.get(f"/desk/timing/{job_id}").status_code == 401
     other = hx.pair("Someone else")
     assert hx.client.get(f"/desk/timing/{job_id}", headers=hx.h(other)).status_code == 404
+
+
+def _try_args(tmp_path, yes=True):
+    import argparse
+
+    return argparse.Namespace(
+        config=str(tmp_path / "none.toml"),
+        demo=False,
+        any_audio=False,
+        data_dir=None,
+        cmd="try-claude",
+        yes=yes,
+    )
+
+
+def test_try_claude_needs_yes_and_makes_no_call_without_it(tmp_path, capsys):
+    from shell_service.__main__ import cmd_try_claude
+    from shell_service.llm import MockLLM
+
+    llm = MockLLM()
+    assert cmd_try_claude(_try_args(tmp_path, yes=False), llm=llm) == 2
+    assert llm.requests == []
+    assert "--yes" in capsys.readouterr().out
+
+
+def test_try_claude_runs_one_question_end_to_end(tmp_path, capsys):
+    from shell_service.__main__ import cmd_try_claude
+    from shell_service.llm import MockLLM
+
+    llm = MockLLM()
+    assert cmd_try_claude(_try_args(tmp_path), llm=llm) == 0
+    assert len(llm.requests) == 1  # exactly one call
+    out = capsys.readouterr().out
+    assert "Question: Donnie" in out and "Summary:" in out and "It works" in out
+
+
+def test_try_claude_reports_a_failure_plainly(tmp_path, capsys):
+    from shell_service.__main__ import cmd_try_claude
+    from shell_service.llm import MockLLM, ProviderError
+
+    llm = MockLLM()
+    llm.script.append(ProviderError("provider_rejected"))
+    assert cmd_try_claude(_try_args(tmp_path), llm=llm) == 1
+    out = capsys.readouterr().out
+    assert "FAILED: provider_rejected" in out and "ant auth login" in out

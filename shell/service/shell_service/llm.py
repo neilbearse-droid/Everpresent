@@ -301,7 +301,16 @@ class AnthropicLLM:
         except anthropic.APIStatusError as exc:
             if exc.status_code >= 500:
                 raise ProviderError("unconfirmed") from exc
+            if exc.status_code in (401, 403):
+                raise ProviderError("provider_auth") from exc
+            if exc.status_code == 402:
+                raise ProviderError("provider_billing") from exc
             raise ProviderError("provider_rejected") from exc
+        except TypeError as exc:
+            # The SDK raises this at call time when no key or sign-in exists.
+            if "authentication" in str(exc).lower():
+                raise ProviderError("provider_auth") from exc
+            raise
         _log_usage(req.job_id, getattr(resp, "usage", None))
         if resp.stop_reason == "refusal":
             raise ProviderError("provider_refused")

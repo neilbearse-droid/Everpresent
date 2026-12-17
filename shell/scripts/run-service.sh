@@ -8,4 +8,11 @@ if [ ! -x .venv/bin/python ]; then
   python3 -m venv .venv
   .venv/bin/pip install -q -r requirements.lock
 fi
+# A Claude API key saved by setup-claude.sh lives in the macOS Keychain, not in
+# a file; hand it to this process only. An existing ANTHROPIC_API_KEY wins.
+if [ -z "${ANTHROPIC_API_KEY:-}" ] && command -v security >/dev/null 2>&1; then
+  if key="$(security find-generic-password -s shell-anthropic -a "$USER" -w 2>/dev/null)"; then
+    export ANTHROPIC_API_KEY="$key"
+  fi
+fi
 exec .venv/bin/python -m shell_service "$@" serve

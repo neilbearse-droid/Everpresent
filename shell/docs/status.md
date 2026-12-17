@@ -46,6 +46,8 @@ Last updated 14 December 2026. These were built and tested in a Linux container 
 | Service | Example config parses for Tailscale (loopback, no TLS, public URL); `pair` prints it | **Passed** |
 | Network | Tailscale Funnel commands | **Untested** (checked against Tailscale's CLI source; not run on a Mac) |
 | Network | Physical Ultra reaches the Mac over trusted HTTPS, at home and on the iPhone hotspot | **Untested** |
+| Claude setup | `setup-claude.sh` finds a key (env, Keychain, sign-in), switches only `[llm] provider` after a typed yes with a backup; `try-claude` makes one call end to end | **Passed** (stand-in Keychain and mock Claude). Real call **untested** |
+| Service | Bad or missing Claude credentials show "sign-in didn't work" (not "edit your question"); 402 shows a billing message | **Passed** (fake client) |
 | Voice setup | `setup-voice.sh` writes a config the service loads (real paths, whisper_server, mock Claude), never edits an existing one | **Passed** (stand-in whisper programs) |
 | Voice setup | Model download from Hugging Face and a real transcription | **Untested** (Hugging Face is blocked here) |
 | Desk | `/desk` page, CSS and JS served with a strict content policy; nothing else under `/desk`; not in the API contract | **Passed** |
@@ -101,7 +103,7 @@ Then repeat steps 1 to 4 with `transcriber.provider = "whisper_cpp"` and your ow
 - [ ] Physical checks: mic permission denied, then allowed; a silent clip; wrist down while recording; Mac asleep; relaunch mid-job.
 - [ ] Record the 30 consented benchmark clips (`docs/benchmark.md`) and run `bench`.
 - [ ] Approve a real workspace: put a read-only copy of approved exports (SPLINTER.md, OPERATIONS.md, one specialist and `roster.json`) in its own folder.
-- [ ] Set up API access and billing separately from claude.ai. Run `ant auth login` on the Mac. Do one deliberate Ask.
+- [ ] Set up API access and billing separately from claude.ai. Run `scripts/setup-claude.sh` on the Mac; its test call is the one deliberate Ask.
 - [ ] Screenshots: Home, Review, Answer and Offline from the simulator, then the Ultra.
 
 ## Not in this build

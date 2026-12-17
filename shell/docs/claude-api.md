@@ -9,6 +9,10 @@
 
 ## Credentials (stay on the Mac)
 
+The easy way: `scripts/setup-claude.sh`. It checks for a key or sign-in (env, the Mac Keychain item `shell-anthropic`, or `ant auth login`), switches `[llm] provider` to `anthropic` in `~/ShellService/config.toml` after you type yes (with a backup), and makes one test call through `python -m shell_service try-claude --yes`. That test call is paid, about one short Splinter answer. `run-service.sh` loads the Keychain key automatically, so the key never sits in a file.
+
+By hand:
+
 ```bash
 ant auth login          # browser sign-in to a Claude Console account; the SDK picks it up
 # or: export ANTHROPIC_API_KEY=...   (in the shell that runs the service, never in config.toml)
@@ -31,6 +35,8 @@ API access and billing are set up separately from claude.ai. If Claude Code ever
 | --- | --- | --- |
 | Timeout, connection drop or 5xx | `unconfirmed`: "Couldn't confirm completion" | **No.** The SDK runs with `max_retries=0`, so an ambiguous failure never becomes a silent second paid call. |
 | 429 or overloaded | `provider_unavailable` | No. The user taps Retry. |
+| 401 or 403, or no key or sign-in at all | `provider_auth` | No. Run `setup-claude.sh`. |
+| 402 | `provider_billing` | No. Check billing on the Console. |
 | Other 4xx | `provider_rejected` | No. |
 | Bad JSON, schema mismatch or `max_tokens` cut-off | `provider_malformed` | No. It is never rendered. |
 | Process crash while working | `unconfirmed` (at restart) | No. |

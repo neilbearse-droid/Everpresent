@@ -193,6 +193,30 @@ def test_anthropic_adapter_request_shape_and_errors():
         AnthropicLLM("m", client=client(timeout)).complete(req)
     assert e.value.code == "unconfirmed"
 
+    import httpx
+
+    def status_error(code):
+        r = httpx.Response(code, request=httpx.Request("POST", "https://api.anthropic.com"))
+        return anthropic.APIStatusError("x", response=r, body=None)
+
+    for code, want in [
+        (401, "provider_auth"),
+        (403, "provider_auth"),
+        (402, "provider_billing"),
+        (400, "provider_rejected"),
+    ]:
+        with pytest.raises(ProviderError) as e:
+            AnthropicLLM("m", client=client(status_error(code))).complete(req)
+        assert e.value.code == want, code
+
+    no_creds = TypeError("Could not resolve authentication method. Expected api_key ...")
+    with pytest.raises(ProviderError) as e:
+        AnthropicLLM("m", client=client(no_creds)).complete(req)
+    assert e.value.code == "provider_auth"
+    # Other TypeErrors are real bugs and must not be hidden.
+    with pytest.raises(TypeError):
+        AnthropicLLM("m", client=client(TypeError("bad arg"))).complete(req)
+
 
 def test_house_rules_forbid_fabrication():
     rules = llm_mod.HOUSE_RULES.lower()

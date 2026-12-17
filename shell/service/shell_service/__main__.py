@@ -1,4 +1,4 @@
-"""Command line: serve, pair, devices, revoke, cleanup, openapi, bench.
+"""Command line: serve, pair, devices, revoke, cleanup, openapi, bench, try-claude.
 
 python -m shell_service serve --config ~/ShellService/config.toml
 python -m shell_service pair  --config ~/ShellService/config.toml
@@ -125,6 +125,72 @@ def cmd_openapi(args) -> None:
         sys.stdout.write(text)
 
 
+def cmd_try_claude(args, llm=None) -> int:
+    """One real question through the whole pipeline, in a throwaway data folder.
+
+    Sample clip (fixture transcript) -> synthetic demo Dojo -> the configured
+    Claude settings -> the same answer checks the service uses. Paid: one call.
+    """
+    import dataclasses
+    import tempfile
+    import uuid
+
+    from fastapi.testclient import TestClient
+
+    from .service import make_llm
+    from .transcribe import FixtureTranscriber
+
+    if not args.yes:
+        print("This makes one paid Claude call (about 5 cents at most). Run again with --yes.")
+        return 2
+    base = _settings(args)
+    with tempfile.TemporaryDirectory() as tmp:
+        s = default_settings(Path(tmp) / "data")
+        s.llm = dataclasses.replace(base.llm, provider="anthropic")
+        svc = build(s, FixtureTranscriber(FIXTURES_DIR / "transcripts.json"), llm or make_llm(s))
+        client = TestClient(svc.app)
+        code = auth.create_pairing_code(svc.db, 300)
+        token = client.post("/v1/pair", json={"code": code, "device_name": "try-claude"}).json()
+        h = {"Authorization": f"Bearer {token['token']}"}
+        job_id = str(uuid.uuid4())
+        clip = (FIXTURES_DIR / "audio" / "donnie-cpl.m4a").read_bytes()
+        client.put(
+            f"/v1/jobs/{job_id}/audio",
+            content=clip,
+            headers={**h, "Content-Type": "audio/mp4", "X-Shell-Agent": "splinter"},
+        )
+        while svc.jobs.process_next():
+            pass
+        job = client.get(f"/v1/jobs/{job_id}", headers=h).json()
+        print(f"Question: {job['transcript']}")
+        client.post(
+            f"/v1/jobs/{job_id}/ask",
+            json={
+                "text": job["transcript"],
+                "selected_agent": "splinter",
+                "transcript_revision": job["transcript_revision"],
+                "addressee_confirmed": False,
+            },
+            headers={**h, "Idempotency-Key": str(uuid.uuid4())},
+        )
+        while svc.jobs.process_next():
+            pass
+        job = client.get(f"/v1/jobs/{job_id}", headers=h).json()
+        timing = client.get(f"/desk/timing/{job_id}", headers=h).json()
+    if job["state"] != "ready":
+        err = job.get("error") or {}
+        print(f"FAILED: {err.get('code')}: {err.get('message')}")
+        print("Common causes: no credentials (run ant auth login, or set ANTHROPIC_API_KEY),")
+        print("no API credit on the Console account, or the network.")
+        return 1
+    print(f"Answered by: {job['assigned_agent']} (provider: {job['provider']})")
+    print(f"Summary: {job['summary']}")
+    print(f"Details: {job['details']}")
+    print(f"Claude took {timing['model_ms'] / 1000:.1f} s for this call.")
+    print("It works. Token counts are in the llm_usage log line above.")
+    return 0
+
+
 def cmd_bench(args) -> None:
     from .bench import run_benchmark
 
@@ -158,7 +224,12 @@ def main(argv: list[str] | None = None) -> None:
     b.add_argument("--manifest", default=str(FIXTURES_DIR / "benchmark" / "manifest.example.json"))
     b.add_argument("--out", default="./bench-out")
     b.add_argument("--no-compare", action="store_true")
+    t = sub.add_parser("try-claude", help="One paid test question through the whole pipeline")
+    t.add_argument("--yes", action="store_true", help="Confirm the paid call")
     args = p.parse_args(argv)
+    if args.cmd == "try-claude":
+        configure_logging()
+        sys.exit(cmd_try_claude(args))
     {
         "serve": cmd_serve,
         "pair": cmd_pair,
