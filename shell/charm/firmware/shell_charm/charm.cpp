@@ -29,7 +29,7 @@
 #include "font_body.h"
 #include "font_bold.h"
 
-static const char* kFirmware = "0.2.0";
+static const char* kFirmware = "0.3.0";
 
 // --- limits (same as the watch) -------------------------------------------
 static const uint32_t kWarnMs = 80000;
@@ -57,6 +57,7 @@ static const uint16_t kBlack = 0x0000;
 static const uint16_t kWhite = 0xFFFF;
 static const uint16_t kGrey = rgb(150, 150, 150);
 static const uint16_t kDark = rgb(40, 40, 40);
+static const uint16_t kDark2 = rgb(90, 90, 90);  // quiet text, e.g. the timer
 static const uint16_t kRed = rgb(230, 60, 50);
 static const uint16_t kAmber = rgb(245, 170, 40);
 static const uint16_t kGreen = rgb(143, 179, 57);
@@ -213,7 +214,7 @@ static uint32_t lastActivity = 0;
 static bool dimmed = false;
 static bool followUp = false;  // this recording continues the conversation on screen
 
-static String transcript, workingName, conflictId, conflictName, keepName;
+static String transcript, workingName, workingNote, conflictId, conflictName, keepName;
 static String failMsg;
 static bool failRetry = false;
 static String answerAgent, summary, details, gaps, provider;
@@ -411,17 +412,39 @@ static void drawWaiting(const String& title) {
   for (int i = 0; i < 3; i++) g->fillCircle(W / 2 - 30 + i * 30, 262, 8, i < dots ? kGreen : kDark);
 }
 
+// Shorten to fit one line, cutting whole UTF-8 characters.
+static String fitLine(String s, const uint8_t* font, int maxW) {
+  if (textWidth(s, font) <= maxW) return s;
+  while (s.length() && textWidth(s + "…", font) > maxW) {
+    int n = s.length() - 1;
+    while (n > 0 && (static_cast<uint8_t>(s[n]) & 0xC0) == 0x80) n--;
+    s.remove(n);
+  }
+  return s + "…";
+}
+
+// What the agent is doing ("Checking Asana") and how long it has taken.
+static void drawWorkingNote(int y) {
+  if (workingNote.length())
+    drawCentered(y, fitLine(workingNote, shell_font_body, W - 2 * kPad), shell_font_body, kGrey);
+  uint32_t secs = (millis() - screenSince) / 1000;
+  if (secs >= 3) drawCentered(y + 34, String(secs) + "s", shell_font_bold, kDark2);
+}
+
 static void drawWorking() {
   int i = agentIndexByName(workingName);
   Portrait* p = i >= 0 ? portraitFor(agents[i].id) : nullptr;
+  String title = fitLine(workingName + " is thinking", shell_font_bold, W - 2 * kPad);
   if (!p) {
-    drawWaiting(workingName + " is thinking");
+    drawWaiting(title);
+    drawWorkingNote(312);
     return;
   }
-  g->draw16bitRGBBitmap(W / 2 - p->w / 2, 80, p->px, p->w, p->h);
-  drawCentered(300, workingName + " is thinking", shell_font_bold, kWhite);
+  g->draw16bitRGBBitmap(W / 2 - p->w / 2, 72, p->px, p->w, p->h);
+  drawCentered(288, title, shell_font_bold, kWhite);
   int dots = (millis() / 400) % 4;
-  for (int k = 0; k < 3; k++) g->fillCircle(W / 2 - 30 + k * 30, 350, 8, k < dots ? kGreen : kDark);
+  for (int k = 0; k < 3; k++) g->fillCircle(W / 2 - 30 + k * 30, 330, 8, k < dots ? kGreen : kDark);
+  drawWorkingNote(378);
 }
 
 static void drawReview() {
@@ -633,7 +656,14 @@ static void onMessage(uint8_t* payload, size_t n) {
       go(CONFLICT);
     } else if (p == "working") {
       workingName = c >= 3 ? f[2] : current().name.c_str();
-      go(WORKING);
+      String note = c >= 4 ? f[3] : "";
+      if (screen == WORKING) {  // a progress update: keep the timer running
+        if (note.length()) workingNote = note;
+        dirty = true;
+      } else {
+        workingNote = note;
+        go(WORKING);
+      }
     } else if (p == "ready" && c >= 7) {
       answerAgent = f[2];
       summary = f[3];
@@ -705,6 +735,7 @@ static void onTap(int x, int y) {
       } else if (kRight.hit(x, y)) {
         sendMsg({"ASK", current().id.c_str(), "0"});
         workingName = current().name;
+        workingNote = "";
         go(WORKING);
       }
       break;
@@ -712,12 +743,14 @@ static void onTap(int x, int y) {
       if (kLeft.hit(x, y)) {
         sendMsg({"ASK", current().id.c_str(), "1"});
         workingName = current().name;
+        workingNote = "";
         go(WORKING);
       } else if (kRight.hit(x, y)) {
         int i = agentIndex(conflictId);
         if (i >= 0) selected = i;
         sendMsg({"ASK", conflictId.c_str(), "1"});
         workingName = conflictName;
+        workingNote = "";
         go(WORKING);
       }
       break;

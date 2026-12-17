@@ -17,8 +17,10 @@ import shutil
 import subprocess
 import sys
 import time
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Literal, Protocol
 
 from pydantic import BaseModel, Field, ValidationError
@@ -75,6 +77,7 @@ class LLMRequest:
     user_text: str
     files: list[str] = field(default_factory=list)
     cwd: Path | None = None  # the workspace's Dojo folder (claude_code runs there)
+    on_progress: Callable[[str], None] | None = None  # live status while working
 
 
 class LLM(Protocol):
@@ -400,13 +403,15 @@ class ClaudeCodeLLM:
         cwd: Path | None = None,
         max_turns: int = 12,
         runner=None,
+        effort: str = "medium",
     ):
+        self.effort = effort
         self.model = model
         self.timeout = timeout
         self.claude_bin = claude_bin
         self.cwd = cwd
         self.max_turns = max_turns
-        self.runner = runner or subprocess.run
+        self.runner = runner or stream_run
 
     def find_claude(self) -> str | None:
         if self.claude_bin:
@@ -432,7 +437,7 @@ class ClaudeCodeLLM:
             "-p",
             self.prompt(req),
             "--output-format",
-            "json",
+            "stream-json",
             "--json-schema",
             json.dumps(ANSWER_SCHEMA),
             "--append-system-prompt",
@@ -445,7 +450,13 @@ class ClaudeCodeLLM:
             str(self.max_turns),
             "--model",
             self.model,
+            "--effort",
+            self.effort,
             "--no-session-persistence",
+            # Speed: skip what Shell never uses, and stream so the watch can show progress.
+            "--disable-slash-commands",
+            "--exclude-dynamic-system-prompt-sections",
+            "--verbose",
         ]
 
     @staticmethod
@@ -473,30 +484,49 @@ class ClaudeCodeLLM:
         if not binary:
             raise ProviderError("agent_app_missing")
         t = time.monotonic()
+        last: dict = {}
+        said: list[str] = []
+
+        def on_line(line: str) -> None:
+            nonlocal last
+            try:
+                event = json.loads(line)
+            except json.JSONDecodeError:
+                return
+            if not isinstance(event, dict):
+                return
+            if event.get("type") == "result":
+                last = event
+                return
+            label = progress_label(event)
+            if label and req.on_progress and (not said or said[-1] != label):
+                said.append(label)
+                try:
+                    req.on_progress(label)
+                except Exception:  # progress is cosmetic; never fail the answer for it
+                    log.warning("job=%s event=progress_failed", req.job_id)
+
         try:
             done = self.runner(
                 self.command(binary, req),
                 cwd=str(req.cwd or self.cwd) if (req.cwd or self.cwd) else None,
                 env=self.env(),
-                capture_output=True,
-                text=True,
                 timeout=self.timeout,
+                on_line=on_line,
             )
         except subprocess.TimeoutExpired as exc:
             raise ProviderError("unconfirmed") from exc
         except OSError as exc:
             raise ProviderError("agent_app_missing") from exc
-        out = (done.stdout or "").strip()
+        result = last
         log.info(
-            "job=%s event=claude_code rc=%s ms=%d",
+            "job=%s event=claude_code rc=%s ms=%d tools=%d turns=%s",
             req.job_id,
             done.returncode,
             (time.monotonic() - t) * 1000,
+            len(said),
+            result.get("num_turns", "?"),
         )
-        try:
-            result = json.loads(out.splitlines()[-1]) if out else {}
-        except json.JSONDecodeError:
-            result = {}
         if done.returncode != 0 or result.get("is_error"):
             text = (str(result.get("result", "")) + " " + (done.stderr or "")).lower()
             if any(w in text for w in ("log in", "login", "not logged", "authenticat", "/login")):
@@ -508,3 +538,70 @@ class ClaudeCodeLLM:
         if isinstance(structured, dict):
             return json.dumps(structured)
         return str(result.get("result", ""))
+
+
+def tool_label(name: str) -> str:
+    """'mcp__claude_ai_Asana__get_my_tasks' -> 'Checking Asana'."""
+    if name in ("Read", "Grep", "Glob"):
+        return "Reading the Dojo"
+    if name in ("WebSearch", "WebFetch"):
+        return "Searching the web"
+    if name.startswith("mcp__"):
+        parts = name.split("__")
+        server = parts[1] if len(parts) > 1 else ""
+        for prefix in ("claude_ai_", "plugin_"):
+            if server.startswith(prefix):
+                server = server[len(prefix) :]
+        server = server.replace("_", " ").strip() or "a connector"
+        verb = parts[-1].split("_")[0].lower() if len(parts) > 2 else ""
+        return (
+            f"Searching {server}" if verb in ("search", "find", "query") else f"Checking {server}"
+        )
+    return ""
+
+
+def progress_label(event: dict) -> str:
+    """A short status line for a stream-json event, or '' if it isn't worth showing."""
+    if event.get("type") != "assistant":
+        return ""
+    content = (event.get("message") or {}).get("content") or []
+    for block in content:
+        if isinstance(block, dict) and block.get("type") == "tool_use":
+            label = tool_label(str(block.get("name", "")))
+            if label:
+                return label
+    return ""
+
+
+def stream_run(cmd, *, cwd, env, timeout, on_line):
+    """Run cmd, feeding each stdout line to on_line as it arrives.
+
+    Raises subprocess.TimeoutExpired after `timeout` seconds (the process is killed).
+    stderr goes to a temp file so a chatty child can't block on a full pipe.
+    """
+    import tempfile
+    import threading
+
+    with tempfile.TemporaryFile(mode="w+") as err:
+        proc = subprocess.Popen(
+            cmd, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=err, text=True, bufsize=1
+        )
+        expired = threading.Event()
+
+        def kill() -> None:
+            expired.set()
+            proc.kill()
+
+        timer = threading.Timer(timeout, kill)
+        timer.start()
+        try:
+            assert proc.stdout is not None
+            for line in proc.stdout:
+                on_line(line.rstrip("\n"))
+            proc.wait()
+        finally:
+            timer.cancel()
+        if expired.is_set():
+            raise subprocess.TimeoutExpired(cmd, timeout)
+        err.seek(0)
+        return SimpleNamespace(returncode=proc.returncode, stderr=err.read()[-4000:])

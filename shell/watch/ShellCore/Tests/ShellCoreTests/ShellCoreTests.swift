@@ -11,6 +11,14 @@ final class ContractDecodingTests: XCTestCase {
         XCTAssertTrue(ready.isMock)
         XCTAssertEqual(ready.actionStatus, "advice_only")
 
+        XCTAssertNil(ready.progress)  // older services don't send it
+
+        var working = try JSONSerialization.jsonObject(with: apiFixture("job_ready")) as! [String: Any]
+        working["state"] = "working"
+        working["progress"] = "Checking Asana"
+        let live = try JSON.decoder.decode(JobDTO.self, from: JSONSerialization.data(withJSONObject: working))
+        XCTAssertEqual(live.progress, "Checking Asana")
+
         let failed = try JSON.decoder.decode(JobDTO.self, from: apiFixture("job_failed_silence"))
         XCTAssertEqual(failed.state, .failed)
         XCTAssertEqual(failed.error?.code, "silence")

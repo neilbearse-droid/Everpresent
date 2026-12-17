@@ -58,6 +58,10 @@ class JobOut(BaseModel):
     provider: str | None = Field(description="'mock' marks a demo reply that never reached Claude.")
     profile_revision: str | None
     processing_started: bool
+    progress: str | None = Field(
+        default=None,
+        description="While working: what the agent is doing now, e.g. 'Checking Asana'.",
+    )
     error: ErrorDetail | None
     created_at: str
     updated_at: str

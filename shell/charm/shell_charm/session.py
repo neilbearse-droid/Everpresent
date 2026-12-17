@@ -18,7 +18,7 @@ Messages, charm to Mac:
 Messages, Mac to charm:
   ROSTER <demo> (<id> <name> <accent>)...
   LINK <ok|down> <text>
-  PHASE sending|transcribing|working
+  PHASE sending|transcribing|working [<agent name> [<progress note>]]
   PHASE review <transcript>
   PHASE conflict <addressee id> <addressee name> <selected name>
   PHASE ready <agent name> <summary> <details> <data gaps> <provider>
@@ -66,6 +66,7 @@ class Session:
         self.audio = bytearray()
         self.agent = "splinter"
         self.job_id: str | None = None
+        self.last_note = ""
         self.job: dict | None = None
         self.waiting_for: set[str] = set()  # job states that end the current wait
         self.next_poll = 0.0
@@ -229,6 +230,7 @@ class Session:
             self.fail(e.message, False)
             return
         log.info("job=%s event=asked", self.job_id)
+        self.last_note = ""
         self.tell("PHASE", "working", self.agents.get(agent, agent.title()))
         self.wait({"ready", "failed", "cancelled", "expired"})
 
@@ -295,6 +297,11 @@ class Session:
             self.fail(e.message, False)
             return
         state = self.job.get("state")
+        note = self.job.get("progress") or ""
+        if state == "working" and note and note != self.last_note:
+            self.last_note = note
+            agent = self.job.get("assigned_agent") or self.agent or ""
+            self.tell("PHASE", "working", self.agents.get(agent, agent.title()), note)
         if state in self.waiting_for:
             self.waiting_for = set()
             self.step = None
@@ -336,6 +343,7 @@ class Session:
             self.tell("PHASE", "idle")
 
     def reset(self) -> None:
+        self.last_note = ""
         self.recording = False
         self.audio = bytearray()
         self.job_id = None

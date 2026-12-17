@@ -73,6 +73,7 @@ def make_llm(settings: Settings) -> LLM:
             c.claude_timeout_seconds,
             c.claude_bin or None,
             cwd=ws.dojo_dir if ws else None,
+            effort=c.effort,
         )
     if c.provider == "mock":
         return MockLLM()

@@ -37,6 +37,10 @@ struct WorkingView: View {
                 Text(model.name(job.displayAgent)).font(.headline)
                 // The actual step, from real state.
                 Text(job.stepLabel).font(.body).multilineTextAlignment(.center)
+                if job.server?.state == .working, let note = job.server?.progress, !note.isEmpty {
+                    Text(note).font(.footnote).foregroundStyle(.secondary)
+                        .multilineTextAlignment(.center).contentTransition(.opacity)
+                }
                 if job.server?.state == .queued || job.server?.state == .working || job.pendingAsk != nil {
                     Text("You can leave. The reply will be in Inbox.")
                         .font(.footnote).foregroundStyle(.secondary).multilineTextAlignment(.center)

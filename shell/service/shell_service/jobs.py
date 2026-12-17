@@ -98,6 +98,7 @@ class JobService:
             "provider": row["provider"],
             "profile_revision": row["profile_revision"],
             "processing_started": bool(row["processing_started"]),
+            "progress": row["progress"] if state == "working" else None,
             "error": None,
             "created_at": row["created_at"],
             "updated_at": row["updated_at"],
@@ -398,6 +399,14 @@ class JobService:
             )
             return row["id"]
 
+    def _progress(self, job_id: str, text: str) -> None:
+        """What the agent is doing right now, shown while the answer is on its way."""
+        with self.db.tx() as conn:
+            conn.execute(
+                "UPDATE jobs SET progress=?, updated_at=? WHERE id=? AND state='working'",
+                (text[:80], iso(now()), job_id),
+            )
+
     def _fail(self, job_id: str, expect: str, code: str, stage: str) -> None:
         retryable = JOB_ERROR_TEXT.get(code, ("", False))[1]
         with self.db.tx() as conn:
@@ -534,7 +543,9 @@ class JobService:
             user_text=text,
             files=files,
             cwd=dojo.directory,
+            on_progress=lambda text: self._progress(job_id, text),
         )
+        self._progress(job_id, f"{agent.display_name} is thinking")
         try:
             raw = self.llm.complete(req)
             answer = parse_answer(raw)

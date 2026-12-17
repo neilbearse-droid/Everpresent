@@ -13,6 +13,9 @@ Built 15 December 2026, before any timing on real hardware. Each change below is
 
 Already in place: no automatic retries on paid calls, effort `medium`, one worker that picks up each job the moment it's queued, and AAC mono uploads.
 
+- **Live progress while an agent works.** With the `claude_code` provider, Shell streams Claude Code's output and shows what the agent is doing ("Checking Asana", "Searching Gmail", "Reading the Dojo") plus a seconds counter, on the charm, the Desk page and the watch. A long lookup no longer looks like a hang.
+- **Leaner Claude Code runs.** Effort comes from `[llm] effort` (default `medium`); slash commands and the per-machine parts of Claude Code's system prompt are skipped. The log line `event=claude_code` now shows `tools=` (how many different lookups) and `turns=`.
+
 ## How to check it on the Mac
 
 The service log has one line per stage, with timings and counts only:

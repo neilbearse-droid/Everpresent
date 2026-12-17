@@ -45,6 +45,8 @@ public struct JobDTO: Codable, Equatable, Sendable {
     public var provider: String?
     public var profileRevision: String?
     public var processingStarted: Bool
+    /// While working: what the agent is doing now, e.g. "Checking Asana".
+    public var progress: String? = nil
     public var error: ServerError?
     public var createdAt: String
     public var updatedAt: String

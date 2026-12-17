@@ -221,3 +221,30 @@ def test_follow_up_continues_the_conversation(live, tmp_path, monkeypatch):
     session.handle(msg("STOP", "0"))
     until(session, charm, "review")
     assert session.job["thread_id"] != first
+
+
+def test_progress_notes_reach_the_charm_once_each():
+    class Stub:
+        def __init__(self):
+            self.jobs = [
+                {"state": "working", "assigned_agent": "donatello", "progress": "Checking Asana"},
+                {"state": "working", "assigned_agent": "donatello", "progress": "Checking Asana"},
+                {"state": "working", "assigned_agent": "donatello", "progress": "Searching Gmail"},
+                {"state": "ready", "assigned_agent": "donatello", "summary": "Done."},
+            ]
+
+        def job(self, _):
+            return self.jobs.pop(0)
+
+    charm = Charm()
+    s = Session(Stub(), charm)
+    s.agents = {"donatello": "Donatello"}
+    s.job_id, s.agent = "j1", "donatello"
+    s.waiting_for = {"ready", "failed"}
+    s.wait_until = time.monotonic() + 60
+    for _ in range(4):
+        s.next_poll = 0
+        s.tick()
+    notes = [m[3] for m in charm.seen if m[:2] == ["PHASE", "working"] and len(m) > 3]
+    assert notes == ["Checking Asana", "Searching Gmail"]
+    assert charm.phases()[-1] == "ready"

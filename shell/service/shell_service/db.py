@@ -122,6 +122,10 @@ class Database:
         with self.connect() as conn:
             conn.execute("PRAGMA journal_mode=WAL")
             conn.executescript(SCHEMA)
+            # Columns added after the first release; SQLite has no ADD COLUMN IF NOT EXISTS.
+            cols = {r["name"] for r in conn.execute("PRAGMA table_info(jobs)")}
+            if "progress" not in cols:
+                conn.execute("ALTER TABLE jobs ADD COLUMN progress TEXT")
 
     def connect(self) -> sqlite3.Connection:
         conn = sqlite3.connect(self.path, timeout=30, isolation_level=None)

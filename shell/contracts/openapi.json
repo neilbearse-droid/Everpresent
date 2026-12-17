@@ -388,6 +388,18 @@
             ],
             "title": "Profile Revision"
           },
+          "progress": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "While working: what the agent is doing now, e.g. 'Checking Asana'.",
+            "title": "Progress"
+          },
           "provider": {
             "anyOf": [
               {

@@ -149,6 +149,8 @@ function fail(message, retryable) {
 
 function waiting(title, agentId) {
   $("wait-title").textContent = title;
+  $("wait-note").textContent = "";
+  $("wait-secs").textContent = "";
   face($("wait-face"), agentId || state.agent);
   show("waiting");
 }
@@ -373,6 +375,10 @@ async function wait(until) {
       return fail(e.message, e instanceof Down);
     }
     if (until.includes(state.job.state)) return present(state.job);
+    // While the agent works: what it's doing ("Checking Asana") and how long it has been.
+    $("wait-note").textContent = state.job.progress || "";
+    const secs = Math.round((performance.now() - began) / 1000);
+    $("wait-secs").textContent = secs >= 3 ? `${secs}s` : "";
     if (performance.now() - began > WAIT_BUDGET_MS) {
       return fail("This is taking too long. Check the Mac, then Retry.", true);
     }
