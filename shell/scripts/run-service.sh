@@ -8,6 +8,13 @@ if [ ! -x .venv/bin/python ]; then
   python3 -m venv .venv
   .venv/bin/pip install -q -r requirements.lock
 fi
+# Something already on the port (usually a demo left running) stops the
+# service after it loads Whisper; say so up front instead.
+if curl -fsS --max-time 2 http://127.0.0.1:8443/v1/health >/dev/null 2>&1; then
+  echo "A Shell service is already running on port 8443 (often a demo in another window)." >&2
+  echo "Press Ctrl-C in that window, or run: pkill -f \"shell_service --demo\"" >&2
+  exit 1
+fi
 # A Claude API key saved by setup-claude.sh lives in the macOS Keychain, not in
 # a file; hand it to this process only. An existing ANTHROPIC_API_KEY wins.
 if [ -z "${ANTHROPIC_API_KEY:-}" ] && command -v security >/dev/null 2>&1; then
