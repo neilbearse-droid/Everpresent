@@ -377,3 +377,8 @@ def test_now_notes_reach_every_agent(tmp_path: Path):
         "CLIENTS.md",
     ]
     assert "NOW.md" in llm_mod.HOUSE_RULES
+
+
+def test_hints_name_the_tools_neil_says_out_loud(dojo):
+    hints = build_hints(dojo, None, "donatello")
+    assert "Asana" in hints and "QuickBooks" in hints  # "a sauna" was the old result

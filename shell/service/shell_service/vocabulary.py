@@ -14,6 +14,23 @@ from .dojo import Dojo
 
 MAX_HINT_CHARS = 600  # whisper's prompt window is small; keep the list short
 
+# The tools Neil names out loud. Whisper hears "Asana" as "a sauna" without help.
+TOOL_TERMS = [
+    "Asana",
+    "Gmail",
+    "Google Drive",
+    "Google Calendar",
+    "Granola",
+    "QuickBooks",
+    "Zapier",
+    "Klaviyo",
+    "Harvest",
+    "Dataslayer",
+    "GA4",
+    "Meta Ads",
+    "Google Ads",
+]
+
 
 def load_terms(path: Path | None) -> list[str]:
     if path is None or not path.exists():
@@ -33,6 +50,7 @@ def build_hints(dojo: Dojo, vocabulary_file: Path | None, selected_agent: str) -
         terms += [selected.display_name, *selected.aliases]
     for a in dojo.chat_agents():
         terms += [a.display_name, *a.aliases]
+    terms += TOOL_TERMS
     terms += load_terms(vocabulary_file)
     seen: set[str] = set()
     unique = []
