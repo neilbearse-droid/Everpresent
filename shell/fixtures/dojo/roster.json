@@ -1,0 +1,31 @@
+{
+  "_comment": "Synthetic demo roster. Real profiles come from Neil's approved exports in a separate, read-only folder configured per workspace.",
+  "agents": [
+    {"id": "splinter", "display_name": "Splinter", "role": "Routing, management counsel and synthesis",
+     "accent": "#F2A93B", "aliases": ["Master Splinter", "Sensei"], "files": ["SPLINTER.md"],
+     "favourite": true},
+    {"id": "leonardo", "display_name": "Leonardo", "role": "Planning and priorities",
+     "accent": "#3B82F6", "aliases": ["Leo"], "files": ["LEONARDO.md"],
+     "lanes": ["plan", "planning", "priorities", "priority", "roadmap", "quarter", "schedule"]},
+    {"id": "donatello", "display_name": "Donatello", "role": "Analytics and tracking",
+     "accent": "#A855F7", "aliases": ["Donnie", "Don", "Donny"], "files": ["DONATELLO.md"],
+     "lanes": ["cost per lead", "cpl", "ga4", "tracking", "analytics", "conversion", "dataslayer",
+               "attribution", "search terms", "roas"], "favourite": true},
+    {"id": "michelangelo", "display_name": "Michelangelo", "role": "Creative and copy",
+     "accent": "#F97316", "aliases": ["Mikey", "Mike"], "files": ["MICHELANGELO.md"],
+     "lanes": ["hook", "hooks", "copy", "headline", "headlines", "subject line", "creative", "ad copy"]},
+    {"id": "raphael", "display_name": "Raphael", "role": "Challenge and risk",
+     "accent": "#EF4444", "aliases": ["Raph", "Ralph"], "files": ["RAPHAEL.md"],
+     "lanes": ["risk", "push back", "pushback", "challenge", "devil's advocate", "objection"]},
+    {"id": "karai", "display_name": "Karai", "role": "Pacing and budgets",
+     "accent": "#94A3B8", "aliases": ["Kari"], "files": ["KARAI.md"],
+     "lanes": ["pacing", "budget", "spend", "underspend", "overspend"]},
+    {"id": "slash", "display_name": "Slash", "role": "Paid search",
+     "accent": "#94A3B8", "aliases": [], "files": ["SLASH.md"],
+     "lanes": ["search terms", "keywords", "negative keywords", "ppc"]},
+    {"id": "metalhead", "display_name": "Metalhead", "role": "Patrol", "accent": "#94A3B8",
+     "aliases": [], "files": [], "patrol": true},
+    {"id": "ancient_one", "display_name": "The Ancient One", "role": "Patrol", "accent": "#94A3B8",
+     "aliases": ["Ancient One"], "files": [], "patrol": true}
+  ]
+}

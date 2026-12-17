@@ -1,0 +1,8 @@
+{
+  "error": {
+    "addressee": "donatello",
+    "code": "addressee_conflict",
+    "message": "You named a different agent. Choose who should answer.",
+    "retryable": false
+  }
+}

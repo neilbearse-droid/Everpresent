@@ -1,0 +1,5 @@
+{
+  "_comment": "Live demo (--any-audio): every recording gets this transcript, so a real microphone works without Whisper.",
+  "by_sha256": {},
+  "default": "Give me three quick checks for a jump in cost per lead."
+}

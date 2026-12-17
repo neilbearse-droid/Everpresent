@@ -1,0 +1,12 @@
+# Lint settings for everything under shell/ (the host repo's root config
+# covers the rest of the repository).
+line-length = 100
+target-version = "py311"
+
+[lint]
+select = ["E", "F", "I", "UP", "B"]
+# `ruff format` owns line length; it leaves long strings alone, and so do we.
+ignore = ["E501"]
+
+[lint.isort]
+known-first-party = ["shell_service", "shell_charm"]

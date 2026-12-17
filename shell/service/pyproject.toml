@@ -1,0 +1,25 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "shell-service"
+version = "0.1.0"
+description = "Shell: the Mac half of the watch-to-Dojo loop"
+requires-python = ">=3.11"
+# Exact pins live in requirements.lock; these are the direct dependencies.
+dependencies = [
+    "fastapi",
+    "uvicorn[standard]",
+    "pydantic",
+    "anthropic",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "httpx", "ruff"]
+
+[tool.setuptools]
+packages = ["shell_service"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

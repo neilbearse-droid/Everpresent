@@ -1,0 +1,115 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Shell Desk</title>
+<link rel="stylesheet" href="/desk/desk.css">
+<script src="/desk/desk.js" defer></script>
+</head>
+<body>
+<header class="bar">
+  <span class="brand">Shell</span>
+  <span id="demo" class="tag" hidden>DEMO</span>
+  <span class="spacer"></span>
+  <span id="link" class="link"><span class="dot"></span><span id="link-text">Connecting…</span></span>
+  <button id="forget" class="quiet" hidden>Unpair</button>
+</header>
+
+<main id="pair" class="pair" hidden>
+  <h1>Pair this screen</h1>
+  <p>Type the pairing code shown in Terminal (it looks like <code>ABCD-EFGH</code>). It works once and lasts 5 minutes. Need a new one? Run <code>shell/scripts/desk.sh</code> again.</p>
+  <form id="pair-form">
+    <input id="pair-code" autocomplete="off" spellcheck="false" maxlength="9" placeholder="ABCD-EFGH" aria-label="Pairing code" required>
+    <button type="submit" class="primary">Pair</button>
+  </form>
+  <p id="pair-error" class="error" role="alert"></p>
+</main>
+
+<main id="app" class="app" hidden>
+  <nav id="agents" class="agents" aria-label="Agents"></nav>
+
+  <section class="stage" aria-live="polite">
+    <div id="home" class="view">
+      <div id="home-face" class="face big"></div>
+      <h2 id="home-name"></h2>
+      <p id="home-role" class="muted"></p>
+      <button id="talk" class="talk" aria-label="Start recording">Talk</button>
+      <p class="hint">Click, or hold <kbd>Space</kbd>, and say what's on your mind.</p>
+    </div>
+
+    <div id="recording" class="view" hidden>
+      <p id="rec-follow" class="muted" hidden></p>
+      <div class="pulse"><div class="meter"><div id="level" class="level"></div></div></div>
+      <p id="timer" class="timer">0:00</p>
+      <p id="rec-hint" class="hint">Release <kbd>Space</kbd> or click Stop. <kbd>Esc</kbd> cancels.</p>
+      <div class="row">
+        <button id="cancel-rec" class="secondary">Cancel</button>
+        <button id="stop" class="danger">Stop</button>
+      </div>
+    </div>
+
+    <div id="waiting" class="view" hidden>
+      <div id="wait-face" class="face big"></div>
+      <h2 id="wait-title"></h2>
+      <div class="dots"><span></span><span></span><span></span></div>
+      <p id="wait-note" class="note" aria-live="polite"></p>
+      <p id="wait-secs" class="secs"></p>
+    </div>
+
+    <div id="review" class="view wide" hidden>
+      <h2 id="review-title">Check what I heard</h2>
+      <p id="incomplete" class="warn" hidden>The recording stopped early. Check the end.</p>
+      <textarea id="transcript" rows="5" aria-label="Transcript"></textarea>
+      <p class="hint">Fix names or numbers if you need to. <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd> sends.</p>
+      <div class="row">
+        <button id="discard" class="secondary">Discard</button>
+        <button id="ask" class="primary">Ask</button>
+      </div>
+    </div>
+
+    <div id="conflict" class="view" hidden>
+      <h2 id="conflict-title"></h2>
+      <p class="muted">You picked one agent but named another. Who should answer?</p>
+      <div class="row">
+        <button id="keep" class="secondary"></button>
+        <button id="switch" class="primary"></button>
+      </div>
+    </div>
+
+    <div id="ready" class="view wide" hidden>
+      <div class="answer-head">
+        <div id="answer-face" class="face small"></div>
+        <h2 id="answer-agent"></h2>
+      </div>
+      <p id="mock" class="mock" hidden>MOCK REPLY, not from Claude</p>
+      <p id="summary" class="summary"></p>
+      <div id="details" class="details"></div>
+      <p id="gaps" class="warn" hidden></p>
+      <p id="advice" class="muted small-print"></p>
+      <p id="speed" class="muted small-print speed"></p>
+      <div class="row">
+        <button id="done" class="secondary">Done</button>
+        <button id="follow" class="primary">Follow up</button>
+      </div>
+      <p class="hint right">Hold <kbd>Space</kbd> to follow up. <kbd>Esc</kbd> is Done.</p>
+    </div>
+
+    <div id="failed" class="view" hidden>
+      <h2>That didn't work</h2>
+      <p id="fail-text"></p>
+      <div class="row">
+        <button id="fail-ok" class="secondary">OK</button>
+        <button id="retry" class="primary" hidden>Retry</button>
+      </div>
+    </div>
+  </section>
+
+  <aside class="history" aria-label="Recent answers">
+    <h3>Recent</h3>
+    <ol id="history"></ol>
+    <p id="history-empty" class="muted">Answers from the last 24 hours show here.</p>
+  </aside>
+</main>
+</body>
+</html>

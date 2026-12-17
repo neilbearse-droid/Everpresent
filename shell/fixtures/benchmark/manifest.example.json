@@ -1,0 +1,20 @@
+{
+  "_comment": "Template. Copy to a private folder beside Neil's consented recordings (never into git). 30 clips: 10 quiet office, 10 walking outdoors, 10 kitchen noise. Hand-label every reference. These five cases must be in the set.",
+  "clips": [
+    {"file": "quiet/01.m4a", "setting": "quiet", "agent": "splinter",
+     "reference": "Donnie, compare MMA and MMAI. Don't combine them.",
+     "entities": ["Donnie", "MMA", "MMAI"]},
+    {"file": "quiet/02.m4a", "setting": "quiet", "agent": "splinter",
+     "reference": "Karai, pacing is fifteen per cent behind, not fifty.",
+     "entities": ["Karai"]},
+    {"file": "walking/01.m4a", "setting": "walking", "agent": "splinter",
+     "reference": "Mikey, three Botnia hooks. No discount.",
+     "entities": ["Mikey", "Botnia"]},
+    {"file": "kitchen/01.m4a", "setting": "kitchen", "agent": "splinter",
+     "reference": "Splinter, move the review from Tuesday to Thursday. Actually, make it Friday.",
+     "entities": ["Splinter"]},
+    {"file": "kitchen/02.m4a", "setting": "kitchen", "agent": "splinter",
+     "reference": "Slash, review the search terms for Patagonia Burlington. Don't change anything.",
+     "entities": ["Slash", "Patagonia Burlington"]}
+  ]
+}

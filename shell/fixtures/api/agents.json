@@ -1,0 +1,155 @@
+{
+  "agents": [
+    {
+      "accent": "#F2A93B",
+      "aliases": [
+        "Master Splinter",
+        "Sensei"
+      ],
+      "available": true,
+      "capabilities": {
+        "chat": true,
+        "follow_up": true,
+        "live_actions": false,
+        "tools": false
+      },
+      "demo": true,
+      "display_name": "Splinter",
+      "favourite": true,
+      "id": "splinter",
+      "missing_dependencies": [],
+      "profile_revision": "fixture-d10a2debc9",
+      "role": "Routing, management counsel and synthesis"
+    },
+    {
+      "accent": "#3B82F6",
+      "aliases": [
+        "Leo"
+      ],
+      "available": true,
+      "capabilities": {
+        "chat": true,
+        "follow_up": true,
+        "live_actions": false,
+        "tools": false
+      },
+      "demo": true,
+      "display_name": "Leonardo",
+      "favourite": false,
+      "id": "leonardo",
+      "missing_dependencies": [],
+      "profile_revision": "fixture-d10a2debc9",
+      "role": "Planning and priorities"
+    },
+    {
+      "accent": "#A855F7",
+      "aliases": [
+        "Donnie",
+        "Don",
+        "Donny"
+      ],
+      "available": true,
+      "capabilities": {
+        "chat": true,
+        "follow_up": true,
+        "live_actions": false,
+        "tools": false
+      },
+      "demo": true,
+      "display_name": "Donatello",
+      "favourite": true,
+      "id": "donatello",
+      "missing_dependencies": [],
+      "profile_revision": "fixture-d10a2debc9",
+      "role": "Analytics and tracking"
+    },
+    {
+      "accent": "#F97316",
+      "aliases": [
+        "Mikey",
+        "Mike"
+      ],
+      "available": true,
+      "capabilities": {
+        "chat": true,
+        "follow_up": true,
+        "live_actions": false,
+        "tools": false
+      },
+      "demo": true,
+      "display_name": "Michelangelo",
+      "favourite": false,
+      "id": "michelangelo",
+      "missing_dependencies": [],
+      "profile_revision": "fixture-d10a2debc9",
+      "role": "Creative and copy"
+    },
+    {
+      "accent": "#EF4444",
+      "aliases": [
+        "Raph",
+        "Ralph"
+      ],
+      "available": true,
+      "capabilities": {
+        "chat": true,
+        "follow_up": true,
+        "live_actions": false,
+        "tools": false
+      },
+      "demo": true,
+      "display_name": "Raphael",
+      "favourite": false,
+      "id": "raphael",
+      "missing_dependencies": [],
+      "profile_revision": "fixture-d10a2debc9",
+      "role": "Challenge and risk"
+    },
+    {
+      "accent": "#94A3B8",
+      "aliases": [
+        "Kari"
+      ],
+      "available": false,
+      "capabilities": {
+        "chat": false,
+        "follow_up": false,
+        "live_actions": false,
+        "tools": false
+      },
+      "demo": true,
+      "display_name": "Karai",
+      "favourite": false,
+      "id": "karai",
+      "missing_dependencies": [
+        "KARAI.md"
+      ],
+      "profile_revision": "fixture-d10a2debc9",
+      "role": "Pacing and budgets"
+    },
+    {
+      "accent": "#94A3B8",
+      "aliases": [],
+      "available": false,
+      "capabilities": {
+        "chat": false,
+        "follow_up": false,
+        "live_actions": false,
+        "tools": false
+      },
+      "demo": true,
+      "display_name": "Slash",
+      "favourite": false,
+      "id": "slash",
+      "missing_dependencies": [
+        "SLASH.md"
+      ],
+      "profile_revision": "fixture-d10a2debc9",
+      "role": "Paid search"
+    }
+  ],
+  "demo": true,
+  "profile_revision": "fixture-d10a2debc9",
+  "warnings": [],
+  "workspace_id": "synthetic"
+}
