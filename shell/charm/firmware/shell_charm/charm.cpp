@@ -345,8 +345,17 @@ static const Button kWide{kPad, kButtonsY + 8, W - 2 * kPad, 68};
 static void drawButton(const Button& b, const String& label, uint16_t fill, uint16_t text) {
   g->fillRoundRect(b.x, b.y, b.w, b.h, 22, fill);
   String s = label;
-  while (s.length() > 3 && textWidth(s, shell_font_bold) > b.w - 20)
-    s = s.substring(0, s.length() - 2) + "…";
+  if (textWidth(s, shell_font_bold) > b.w - 20) {
+    // Shorten the base text, then add one ellipsis. ("…" is 3 bytes: adding it
+    // inside the loop made the label grow, and the charm froze.)
+    String base = label;
+    do {
+      int cut = base.length() - 1;
+      while (cut > 0 && (base[cut] & 0xC0) == 0x80) cut--;  // whole UTF-8 characters
+      base = base.substring(0, cut);
+      s = base + "…";
+    } while (base.length() > 1 && textWidth(s, shell_font_bold) > b.w - 20);
+  }
   int w = textWidth(s, shell_font_bold);
   drawText(b.x + (b.w - w) / 2, b.y + b.h / 2 + 12, s, shell_font_bold, text);
 }
@@ -419,7 +428,9 @@ static void drawReview() {
   drawText(kPad, kTop + 34, followUp ? "Follow-up: check it" : "Check what I heard", shell_font_bold, kGrey);
   drawLines(kTop + 50, kButtonsY);
   drawButton(kLeft, "Discard", kDark, kWhite);
-  drawButton(kRight, "Ask " + current().name, current().color, kBlack);
+  String ask = "Ask " + current().name;
+  if (textWidth(ask, shell_font_bold) > kRight.w - 20) ask = "Ask";  // the screen already names them
+  drawButton(kRight, ask, current().color, kBlack);
 }
 
 static void drawConflict() {
