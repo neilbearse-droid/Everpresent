@@ -69,3 +69,24 @@ def test_any_audio_demo_uses_the_live_demo_transcript(tmp_path):
 
 def test_demo_cli_still_parses(capsys, tmp_path):
     main(["--demo", "--any-audio", "--data-dir", str(tmp_path), "devices"])
+
+
+def test_timing_shows_where_the_time_went(hx):
+    job_id = hx.to_review("donnie-cpl.m4a")
+    t = hx.client.get(f"/desk/timing/{job_id}", headers=hx.h()).json()
+    assert t["audio_seconds"] > 0 and t["transcribe_ms"] >= 0
+    assert t["answer_ms"] is None and t["model_ms"] is None  # not asked yet
+
+    assert hx.ask(job_id).status_code == 202
+    hx.drain()
+    assert hx.job(job_id)["state"] == "ready"
+    t = hx.client.get(f"/desk/timing/{job_id}", headers=hx.h()).json()
+    assert t["answer_ms"] >= 0 and t["model_ms"] >= 0 and t["provider"] == "mock"
+    assert set(t) == {"audio_seconds", "transcribe_ms", "answer_ms", "model_ms", "provider"}
+
+
+def test_timing_is_private_to_the_device(hx):
+    job_id = hx.to_review("donnie-cpl.m4a")
+    assert hx.client.get(f"/desk/timing/{job_id}").status_code == 401
+    other = hx.pair("Someone else")
+    assert hx.client.get(f"/desk/timing/{job_id}", headers=hx.h(other)).status_code == 404

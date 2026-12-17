@@ -27,6 +27,7 @@ const state = {
   lastThread: null,   // conversation of the answer on screen
   waitToken: 0,       // cancels an old poll loop when a new one starts
   rec: null,
+  clock: {},          // job id -> what this browser measured (ms)
 };
 
 // --- API ------------------------------------------------------------------
@@ -335,6 +336,9 @@ function toWav(chunks, rate) {
 async function upload() {
   state.step = "upload";
   waiting("Sending");
+  const c = (state.clock[state.jobId] = state.clock[state.jobId] || {});
+  const t0 = performance.now();
+  if (c.stopAt === undefined) c.stopAt = t0;
   try {
     state.job = await api("PUT", `/v1/jobs/${state.jobId}/audio`, {
       body: state.wav,
@@ -348,6 +352,7 @@ async function upload() {
   } catch (e) {
     return fail(e.message, e instanceof Down);
   }
+  c.upload = performance.now() - t0;
   waiting("Transcribing");
   wait(["review", "failed", "cancelled", "expired"]);
 }
@@ -357,7 +362,9 @@ async function wait(until) {
   const began = performance.now();
   while (token === state.waitToken) {
     const elapsed = performance.now() - began;
-    await new Promise((r) => setTimeout(r, elapsed < 30000 ? 1000 : 2000));
+    // Check often at first (most results land within seconds), then back off.
+    const pause = elapsed < 10000 ? 300 : elapsed < 30000 ? 1000 : 2000;
+    await new Promise((r) => setTimeout(r, pause));
     if (token !== state.waitToken) return;
     try {
       state.job = await api("GET", `/v1/jobs/${state.jobId}`);
@@ -374,7 +381,9 @@ async function wait(until) {
 
 function present(job) {
   state.step = null;
+  const c = state.clock[job.id];
   if (job.state === "review") {
+    if (c && c.stopAt !== undefined && c.toReview === undefined) c.toReview = performance.now() - c.stopAt;
     $("transcript").value = job.transcript || "";
     $("incomplete").hidden = !job.incomplete;
     $("ask").textContent = `Ask ${nameOf(state.agent)}`;
@@ -394,6 +403,8 @@ function present(job) {
     $("gaps").textContent = gaps.length ? `Missing: ${gaps.join("; ")}` : "";
     $("advice").textContent =
       job.action_status === "draft" ? "A draft for you to use. Nothing was sent or changed." : "Advice only. Nothing was changed.";
+    if (c && c.askAt !== undefined && c.toAnswer === undefined) c.toAnswer = performance.now() - c.askAt;
+    showSpeed(job.id);
     show("ready");
     loadHistory();
   } else if (job.state === "failed") {
@@ -402,6 +413,32 @@ function present(job) {
   } else {
     show("home");
   }
+}
+
+// One line under each answer: where the time went. Browser waits + server steps.
+async function showSpeed(jobId) {
+  const el = $("speed");
+  el.textContent = "";
+  let t = {};
+  try {
+    t = await api("GET", `/desk/timing/${jobId}`);
+  } catch {
+    // older job or service: show what the browser measured
+  }
+  if (state.jobId !== jobId && state.view === "ready") return;
+  const c = state.clock[jobId] || {};
+  const s = (ms) => (ms == null ? null : `${(ms / 1000).toFixed(1)} s`);
+  const parts = [];
+  const inner1 = [c.upload != null && `upload ${s(c.upload)}`, t.transcribe_ms != null && `transcribe ${s(t.transcribe_ms)}`]
+    .filter(Boolean).join(", ");
+  if (c.toReview != null) parts.push(`Transcript in ${s(c.toReview)}${inner1 ? ` (${inner1})` : ""}`);
+  else if (inner1) parts.push(`Transcript: ${inner1}`);
+  const model = t.provider === "mock" ? "mock" : "Claude";
+  const inner2 = t.model_ms != null ? `${model} ${s(t.model_ms)}` : "";
+  if (c.toAnswer != null) parts.push(`answer in ${s(c.toAnswer)}${inner2 ? ` (${inner2})` : ""}`);
+  else if (t.answer_ms != null) parts.push(`answer took ${s(t.answer_ms)}${inner2 ? ` (${inner2})` : ""}`);
+  if (t.audio_seconds != null) parts.push(`${t.audio_seconds.toFixed(1)} s clip`);
+  el.textContent = parts.length ? `Speed: ${parts.join(" · ")}` : "";
 }
 
 async function ask(agent, confirmed) {
@@ -417,6 +454,8 @@ async function ask(agent, confirmed) {
 
 async function sendAsk() {
   state.step = "ask";
+  const c = (state.clock[state.jobId] = state.clock[state.jobId] || {});
+  if (c.askAt === undefined) c.askAt = performance.now();
   const { agent, confirmed, text, key } = state.ask;
   try {
     state.job = await api("POST", `/v1/jobs/${state.jobId}/ask`, {

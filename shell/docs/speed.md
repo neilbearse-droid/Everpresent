@@ -34,3 +34,14 @@ To compare Whisper models, run the benchmark (`docs/benchmark.md`) once per mode
 - Sending to Claude before Ask: you'd pay for questions you then edit or cancel.
 - Streaming the answer word by word to the watch: a large change, only worth it if answers still feel slow.
 - Warming the cache on a timer: the structured-answer format can't be sent with a warm-up request, so we couldn't be sure the warm-up hits the same cache. Revisit if the logs show misses.
+
+## The speed line on the Desk
+
+Every answer on the Desk page ends with a line like:
+
+    Speed: Transcript in 2.1 s (upload 0.2 s, transcribe 1.6 s) · answer in 7.9 s (Claude 7.4 s) · 4.0 s clip
+
+The totals are what you waited, measured in the browser. The parts in brackets
+come from the service's own timestamps (`GET /desk/timing/{job}`). A gap between
+a total and its parts is time spent waiting for the next status check; the Desk
+checks every 0.3 s for the first 10 seconds, so that gap stays small.

@@ -5,6 +5,10 @@ pairs like any device, keeps its token in the browser's localStorage, records
 with the computer's microphone as 16 kHz WAV and uses the same /v1 API as the
 watch. Nothing here is in the OpenAPI contract: the watch never calls it.
 
+GET /desk/timing/{job_id} returns where the time went for one of this
+device's jobs (from timestamps the service already keeps): the Desk shows it
+under each answer so speed work starts from numbers.
+
 GET /desk/art/{agent_id} returns a portrait from ~/ShellService/art (or
 $SHELL_ART_DIR) to a paired device only, so artwork isn't public even when the
 service is reachable through Tailscale Funnel.
@@ -14,6 +18,7 @@ from __future__ import annotations
 
 import os
 import re
+from datetime import datetime
 from pathlib import Path
 from typing import Annotated
 
@@ -69,6 +74,29 @@ def mount(app: FastAPI, db: Database) -> None:
             raise ShellError(404, "not_found", "Not found.")
         return page(name)
 
+    @app.get("/desk/timing/{job_id}", include_in_schema=False)
+    def desk_timing(job_id: str, authorization: Annotated[str | None, Header()] = None):
+        dev = auth.authenticate(db, authorization)
+        conn = db.connect()
+        try:
+            row = conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
+            if row is None or row["device_id"] != dev.id:
+                raise ShellError(404, "not_found", "That request isn't on the Mac.")
+            call = conn.execute(
+                "SELECT provider, started_at, finished_at FROM call_manifest"
+                " WHERE job_id = ? ORDER BY id DESC LIMIT 1",
+                (job_id,),
+            ).fetchone()
+        finally:
+            conn.close()
+        return {
+            "audio_seconds": row["duration_seconds"],
+            "transcribe_ms": _ms(row["received_at"], row["transcribed_at"]),
+            "answer_ms": _ms(row["asked_at"], row["answered_at"]),
+            "model_ms": _ms(call["started_at"], call["finished_at"]) if call else None,
+            "provider": call["provider"] if call else None,
+        }
+
     @app.get("/desk/art/{agent_id}", include_in_schema=False)
     def desk_art(agent_id: str, authorization: Annotated[str | None, Header()] = None):
         auth.authenticate(db, authorization)
@@ -79,3 +107,12 @@ def mount(app: FastAPI, db: Database) -> None:
             if path.is_file():
                 return FileResponse(path, media_type=media, headers={"Cache-Control": "no-store"})
         raise ShellError(404, "not_found", "No portrait.")
+
+
+def _ms(start: str | None, end: str | None) -> int | None:
+    """Milliseconds between two stored ISO timestamps, or None if either is missing."""
+    if not start or not end:
+        return None
+    t0 = datetime.fromisoformat(start.replace("Z", "+00:00"))
+    t1 = datetime.fromisoformat(end.replace("Z", "+00:00"))
+    return max(0, round((t1 - t0).total_seconds() * 1000))

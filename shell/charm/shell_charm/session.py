@@ -43,7 +43,7 @@ from .client import ApiError, ServiceClient, ServiceDown
 log = logging.getLogger("shell.charm")
 
 MAX_STEREO_BYTES = 90 * 16_000 * 4 + 64_000  # 90 s, with a little slack
-POLL_SECONDS = 0.5
+POLL_SECONDS = 0.25  # the service is on this Mac: checking often is cheap
 WAIT_BUDGET = 180.0
 UNREACHABLE = "Can't reach the Shell service on the Mac. Retry when it's running."
 

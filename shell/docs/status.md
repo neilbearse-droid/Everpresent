@@ -51,6 +51,8 @@ Last updated 14 December 2026. These were built and tested in a Linux container 
 | Desk | `/desk` page, CSS and JS served with a strict content policy; nothing else under `/desk`; not in the API contract | **Passed** |
 | Desk | Portraits only for paired devices; bad names refused | **Passed** |
 | Desk | Headless Chromium with a fake microphone: pair, hold Space to record, transcript, edit, Ask, mock answer, history, follow-up in the same conversation, Done starts a new one, still paired after reload, no page errors | **Passed** (demo service, mock) |
+| Desk | Speed line under each answer (browser waits + server steps); timing is private to the device | **Passed** |
+| Speed | Desk checks every 0.3 s for 10 s (was 1 s): about 1.4 s less waiting per question in the browser run; charm bridge 0.25 s (was 0.5 s) | **Passed** (measured on mock) |
 | Desk | Real microphone in Safari or Chrome on the Mac | **Untested** |
 | Charm | Bridge: 22 tests (protocol, audio, full flow against the real service in-process, conflict, retry, discard, unpaired, portraits, status, follow-ups with history) | **Passed** (fixture transcriber, mock) |
 | Charm | Portraits from `~/ShellService/art/` shown on the board | **Untested** on the board |
