@@ -39,6 +39,7 @@ struct PathView: View {
     @State private var showCloset = false
     @State private var showTrophies = false
     @State private var showTimeMachine = false
+    @AppStorage("pathShowRewards") private var showRewards = false
     @State private var claimBurst = 0
     @Query(sort: \Profile.createdAt) private var profiles: [Profile]
     @Environment(\.modelContext) private var modelContext
@@ -94,16 +95,17 @@ struct PathView: View {
     // MARK: - Sidebar
 
     private func sidebar(mine: [LessonResult], next: String?) -> some View {
-        let xp = DailyXP.today(mine, owner: player.owns)
         let byDay = PracticeStats.secondsByDay(logs.filter { player.owns($0.profileID) }.map { (date: $0.date, seconds: $0.seconds) })
         let streak = PracticeStats.streak(byDay)
+        let minutes = Int((byDay[Calendar.current.startOfDay(for: Date())] ?? 0) / 60)
+        let minuteGoal = 15
         let nextLesson = lessons.first { $0.id == next }
         let records = mine.map(\.record)
         return VStack(spacing: 18) {
             VStack(spacing: 4) {
-                Pip(mood: xp >= goal ? .cheering : .idle, size: 130)
+                Pip(mood: minutes >= minuteGoal ? .cheering : .idle, size: 130)
                     .onTapGesture { showCloset = true }
-                Text(xp >= goal ? "Goal smashed! 🎉" : greeting(xp: xp))
+                Text(minutes >= minuteGoal ? "Great practice today! 🎉" : greeting())
                     .font(.title3.bold())
                     .multilineTextAlignment(.center)
             }
@@ -111,31 +113,37 @@ struct PathView: View {
 
             VStack(alignment: .leading, spacing: 12) {
                 HStack {
-                    Label("Daily goal", systemImage: "target").font(.headline)
+                    Label("Today at the piano", systemImage: "pianokeys").font(.headline)
                     Spacer()
-                    Text("\(min(xp, goal)) / \(goal) XP").font(.headline.monospacedDigit()).foregroundStyle(.secondary)
+                    Text("\(min(minutes, minuteGoal)) / \(minuteGoal) min").font(.headline.monospacedDigit()).foregroundStyle(.secondary)
                 }
-                GlassProgress(value: Double(xp) / Double(goal), tint: .yellow)
-                HStack(spacing: 18) {
-                    Label(streak == 1 ? "1 day" : "\(streak) days", systemImage: "flame.fill")
-                        .foregroundStyle(streak > 0 ? Color.orange : Color.secondary)
-                    Label("\(xp) XP today", systemImage: "bolt.fill")
-                        .foregroundStyle(.yellow)
-                }
-                .font(.headline)
+                GlassProgress(value: Double(minutes) / Double(minuteGoal), tint: player.tint)
+                Label(streak == 1 ? "1 day in a row" : "\(streak) days in a row", systemImage: "flame.fill")
+                    .foregroundStyle(streak > 0 ? Color.orange : Color.secondary)
+                    .font(.headline)
             }
             .padding(20)
             .glassPanel(cornerRadius: 28)
 
-            LevelCard(level: PlayerLevel(xp: Game.totalXP(records)),
-                      badges: earnedBadges(mine).count) { showTrophies = true }
-
-            QuestsCard(records: records, claimed: Set(mine.map(\.lessonID)),
-                       claim: claim, claimAll: claimAllBonus)
-
-            if profiles.count >= 2 {
-                FamilyCupCard(profiles: profiles, results: results, currentID: player.currentID)
+            // The game layer: still there, but tucked away so the
+            // music comes first.
+            DisclosureGroup(isExpanded: $showRewards) {
+                VStack(spacing: 18) {
+                    LevelCard(level: PlayerLevel(xp: Game.totalXP(records)),
+                              badges: earnedBadges(mine).count) { showTrophies = true }
+                    QuestsCard(records: records, claimed: Set(mine.map(\.lessonID)),
+                               claim: claim, claimAll: claimAllBonus)
+                    if profiles.count >= 2 {
+                        FamilyCupCard(profiles: profiles, results: results, currentID: player.currentID)
+                    }
+                }
+                .padding(.top, 12)
+            } label: {
+                Label("Quests & rewards", systemImage: "trophy.fill").font(.headline)
             }
+            .tint(.primary)
+            .padding(.horizontal, 20).padding(.vertical, 14)
+            .glassPanel(cornerRadius: 24)
 
             Button {
                 showTimeMachine = true
@@ -220,10 +228,9 @@ struct PathView: View {
         claimBurst += 1
     }
 
-    private func greeting(xp: Int) -> String {
+    private func greeting() -> String {
         let name = player.name.map { ", \($0)" } ?? ""
-        if xp == 0 { return "Ready to play\(name)?" }
-        return "\(goal - xp) XP to today's goal\(name)!"
+        return "Ready to play\(name)?"
     }
 
     // MARK: - Units and nodes

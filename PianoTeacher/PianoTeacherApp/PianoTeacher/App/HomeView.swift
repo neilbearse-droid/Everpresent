@@ -648,37 +648,121 @@ private struct ContinueHero: View {
         let snap = StudioSnapshot.make(results: results, profileID: player.currentID, owns: player.owns,
                                        favouriteSong: favourite)
         let allDone = snap.doneToday == snap.plan.count
-        let next = snap.plan.first { !$0.done }
-        Button {
-            open(.studio)
-        } label: {
-            HStack(spacing: 28) {
-                Pip(mood: allDone ? .cheering : .idle, size: 120)
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("WEEK \(snap.week + 1) · \(snap.level.name.uppercased())")
-                        .font(.caption.weight(.heavy))
-                        .foregroundStyle(player.tint)
-                    Text(snap.records.allSatisfy { $0.mode == "placed" } ? "Your first lesson with \(player.buddy.name)" : "Today's practice with \(player.buddy.name)")
-                        .font(.display(38))
-                    Text(allDone ? "All done today. See you tomorrow!" : "Next: \(next?.title ?? "")")
-                        .font(.title3.weight(.semibold)).foregroundStyle(.secondary)
+        let goal = nextGoal(snap.records)
+        let line = BuddyMemory.greeting(buddy: player.buddy, name: player.name, records: snap.records,
+                                        goal: goal, now: Date())
+        HStack(alignment: .center, spacing: 22) {
+            // The teacher, and what it remembers.
+            Pip(mood: allDone ? .cheering : .talking, size: 118)
+            VStack(alignment: .leading, spacing: 14) {
+                Text(line)
+                    .font(.system(size: 22, weight: .bold, design: .rounded))
+                    .fixedSize(horizontal: false, vertical: true)
+                    .contentTransition(.interpolate)
+                Button { open(.studio) } label: {
+                    HStack(spacing: 10) {
+                        Image(systemName: allDone ? "checkmark.circle.fill" : "play.circle.fill").font(.title2)
+                        Text(allDone ? "All done today. See you tomorrow!"
+                                     : snap.records.allSatisfy { $0.mode == "placed" } ? "Start my first lesson"
+                                     : snap.doneToday == 0 ? "Start today's practice" : "Keep going")
+                            .font(.title3.bold())
+                        if !allDone {
+                            Text("\(snap.doneToday) of \(snap.plan.count) · \(snap.minutesLeft) min")
+                                .font(.headline.monospacedDigit()).opacity(0.85)
+                        }
+                    }
+                    .padding(.horizontal, 6).padding(.vertical, 4)
                 }
-                Spacer()
-                VStack(alignment: .trailing, spacing: 8) {
-                    Label(allDone ? "Done! 🎉" : "\(snap.doneToday) of \(snap.plan.count) · \(snap.minutesLeft) min",
-                          systemImage: "checklist")
-                        .font(.headline.monospacedDigit())
-                        .foregroundStyle(allDone ? .green : .primary)
-                    Image(systemName: "arrow.right.circle.fill")
-                        .font(.system(size: 54))
-                        .foregroundStyle(.green.gradient)
-                }
+                .glassButton(prominent: !allDone, tint: allDone ? .green : player.tint)
+                .controlSize(.large)
+                .accessibilityLabel("Today's practice with \(player.buddy.name)")
             }
-            .padding(.horizontal, 30).padding(.vertical, 14)
-            .frame(maxWidth: .infinity)
-            .glassPanel(cornerRadius: 34, tint: player.tint.opacity(0.3), interactive: true)
+            Spacer(minLength: 8)
+            GoalCard(goal: goal, tint: player.tint) { open(route(for: goal)) }
+        }
+        .padding(.horizontal, 26).padding(.vertical, 18)
+        .frame(maxWidth: .infinity)
+        .glassPanel(cornerRadius: 34, tint: player.tint.opacity(0.25))
+    }
+
+    private func nextGoal(_ records: [PlayRecord]) -> NextGoal {
+        let recital: (plan: RecitalPlan, pieceTitle: String, progress: Double)? = RecitalStore.load(player.currentID).flatMap { plan in
+            guard let piece = LessonLibrary.lesson(plan.pieceID) else { return nil }
+            let p = Recital.progress(plan, records: records)?.fraction ?? 0
+            return (plan, piece.title, p)
+        }
+        let concert: (plan: ConcertPlan, myPieces: Int)? = ConcertStore.load().map { c in
+            (c, c.items.filter { $0.performerID == player.currentID?.uuidString && !$0.played }.count)
+        }
+        return BuddyMemory.nextGoal(records: records, recital: recital, concert: concert, now: Date())
+    }
+
+    private func route(for goal: NextGoal) -> Route {
+        switch goal.kind {
+        case .recital: .recital
+        case .concert: .concert
+        case .exam, .homework, .firstSteps: .studio
+        }
+    }
+}
+
+/// The next real thing we're working toward: a countdown and how ready.
+private struct GoalCard: View {
+    let goal: NextGoal
+    let tint: Color
+    let action: () -> Void
+
+    private var icon: String {
+        switch goal.kind {
+        case .recital: "music.mic"
+        case .concert: "ticket.fill"
+        case .exam: "graduationcap.fill"
+        case .homework: "checklist"
+        case .firstSteps: "sparkles"
+        }
+    }
+    private var label: String {
+        switch goal.kind {
+        case .recital: "GETTING READY FOR"
+        case .concert: "COMING UP"
+        case .exam: "WORKING TOWARD"
+        case .homework: "THIS WEEK"
+        case .firstSteps: "START HERE"
+        }
+    }
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 16) {
+                ZStack {
+                    Circle().stroke(tint.opacity(0.18), lineWidth: 8)
+                    Circle().trim(from: 0, to: max(0.02, goal.progress))
+                        .stroke(tint.gradient, style: StrokeStyle(lineWidth: 8, lineCap: .round))
+                        .rotationEffect(.degrees(-90))
+                    if let days = goal.daysLeft, days > 0 {
+                        VStack(spacing: -2) {
+                            Text("\(days)").font(.system(size: 30, weight: .heavy, design: .rounded)).monospacedDigit()
+                            Text(days == 1 ? "day" : "days").font(.caption.bold()).foregroundStyle(.secondary)
+                        }
+                    } else {
+                        Image(systemName: goal.daysLeft == 0 ? "star.fill" : icon)
+                            .font(.title).foregroundStyle(tint)
+                    }
+                }
+                .frame(width: 86, height: 86)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(label).font(.caption.weight(.heavy)).foregroundStyle(tint)
+                    Text(goal.title).font(.display(26)).lineLimit(2).minimumScaleFactor(0.8)
+                    Text(goal.daysLeft == 0 ? "It's today! You've got this." : goal.detail)
+                        .font(.subheadline.weight(.semibold)).foregroundStyle(.secondary).lineLimit(2)
+                }
+                .frame(width: 210, alignment: .leading)
+            }
+            .padding(16)
+            .glassPanel(cornerRadius: 26, interactive: true)
         }
         .buttonStyle(PressScale())
-        .accessibilityLabel("Today's practice with \(player.buddy.name)")
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("\(label.capitalized) \(goal.title). \(goal.countdown ?? goal.detail)")
     }
 }
