@@ -18,10 +18,13 @@ from api.recommendations_service import (
 
 
 @pytest.fixture
-def demo(db_session):
+def demo(db_session, monkeypatch, tmp_path):
+    from api.config import get_settings
     from api.demo_client import build_demo_client
     from api.models import Tenant
 
+    # Raw answers go to a temporary folder, never the deployment's /data.
+    monkeypatch.setattr(get_settings(), "raw_storage_dir", str(tmp_path))
     build_demo_client(db_session)
     tenant = db_session.exec(select(Tenant).where(Tenant.slug == "demo-client")).one()
     return tenant
