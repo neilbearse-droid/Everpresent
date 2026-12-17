@@ -35,7 +35,16 @@ else
   echo "Shell needs access to the Claude API (a Claude Console account, billed separately from claude.ai)."
   echo "  s) sign in with the browser: ant auth login   (recommended, if you have the ant CLI)"
   echo "  k) paste an API key from the Console; it goes into your Keychain, not a file"
-  read -r -p "Choose s or k: " choice
+  read -r -s -p "Choose s or k (type one letter): " choice
+  echo
+  choice="$(printf '%s' "$choice" | tr -d '[:space:]' | tr '[:upper:]' '[:lower:]')"
+  case "$choice" in
+    sk-*|????????*)
+      echo "That looked like a key, typed where s or k goes. It was NOT saved." >&2
+      echo "Run this again, type k, then paste the key when it asks." >&2
+      exit 1
+      ;;
+  esac
   case "$choice" in
     s)
       command -v ant >/dev/null 2>&1 || { echo "The ant CLI isn't installed. Install it, or run this again and choose k." >&2; exit 1; }
