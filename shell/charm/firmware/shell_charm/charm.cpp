@@ -211,6 +211,7 @@ static uint32_t screenSince = 0;
 static bool dirty = true;
 static uint32_t lastActivity = 0;
 static bool dimmed = false;
+static bool followUp = false;  // this recording continues the conversation on screen
 
 static String transcript, workingName, conflictId, conflictName, keepName;
 static String failMsg;
@@ -228,6 +229,7 @@ static int scrollPx = 0;
 static int contentPx = 0;
 
 static void go(Screen s) {
+  if (s == HOME) followUp = false;
   screen = s;
   screenSince = millis();
   scrollPx = 0;
@@ -391,6 +393,7 @@ static void drawRecording() {
   drawCentered(392, warn ? "10 seconds left" : "Tap to stop", shell_font_body,
                warn ? kAmber : kWhite);
   drawCentered(432, "Swipe down to cancel", shell_font_body, kGrey);
+  if (followUp) drawCentered(kTop + 34, "Follow-up for " + current().name, shell_font_body, kGrey);
 }
 
 static void drawWaiting(const String& title) {
@@ -413,7 +416,7 @@ static void drawWorking() {
 }
 
 static void drawReview() {
-  drawText(kPad, kTop + 34, "Check what I heard", shell_font_bold, kGrey);
+  drawText(kPad, kTop + 34, followUp ? "Follow-up: check it" : "Check what I heard", shell_font_bold, kGrey);
   drawLines(kTop + 50, kButtonsY);
   drawButton(kLeft, "Discard", kDark, kWhite);
   drawButton(kRight, "Ask " + current().name, current().color, kBlack);
@@ -432,7 +435,8 @@ static void drawReady() {
   Portrait* p = i >= 0 ? portraitFor(agents[i].id) : nullptr;
   if (p && p->small && scrollPx == 0)  // beside the name, until you scroll
     g->draw16bitRGBBitmap(W - kPad - kSmall, kTop + 4, p->small, kSmall, kSmall);
-  drawButton(kWide, "Done", kDark, kWhite);
+  drawButton(kLeft, "Done", kDark, kWhite);
+  drawButton(kRight, "Follow up", i >= 0 ? agents[i].color : kGreen, kBlack);
 }
 
 static void drawFailed() {
@@ -555,7 +559,7 @@ static bool codecInit() {
 
 static void startRecording() {
   if (!(bridgeAlive() && linkOk)) return;
-  sendMsg({"REC", current().id.c_str()});
+  sendMsg({"REC", current().id.c_str(), followUp ? "1" : "0"});
   recording = true;
   go(RECORDING);
 }
@@ -702,9 +706,15 @@ static void onTap(int x, int y) {
       }
       break;
     case READY:
-      if (kWide.hit(x, y)) {
+      if (kLeft.hit(x, y)) {
+        followUp = false;
         sendMsg({"DONE"});
         go(HOME);
+      } else if (kRight.hit(x, y)) {
+        int i = agentIndexByName(answerAgent);  // follow up with whoever answered
+        if (i >= 0) selected = i;
+        followUp = true;
+        startRecording();
       }
       break;
     case FAILED:

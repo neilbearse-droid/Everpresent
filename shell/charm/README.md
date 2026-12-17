@@ -67,6 +67,8 @@ shell/scripts/charm.sh run
 
 The dot in the charm's top bar turns green when it can reach the service.
 Tap the circle to talk, swipe left or right to change agent, tap again to stop.
+On an answer, **Follow up** records a question in the same conversation (the
+agent sees the last four exchanges); **Done** ends the conversation.
 
 ## Agent portraits (optional)
 

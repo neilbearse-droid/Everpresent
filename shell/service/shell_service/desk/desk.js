@@ -23,6 +23,8 @@ const state = {
   incomplete: false,
   step: null,         // "upload" | "ask" | "retry": what Retry repeats
   ask: null,          // {agent, confirmed, text, key}
+  thread: null,       // conversation this recording continues (a follow-up)
+  lastThread: null,   // conversation of the answer on screen
   waitToken: 0,       // cancels an old poll loop when a new one starts
   rec: null,
 };
@@ -221,8 +223,13 @@ $("forget").addEventListener("click", () => {
 });
 
 // --- recording ------------------------------------------------------------
-async function startRecording() {
-  if (state.view !== "home" || state.rec) return;
+async function startRecording(follow = false) {
+  if (state.rec) return;
+  if (follow) {
+    if (state.view !== "ready" || !state.lastThread) return;
+  } else if (state.view !== "home") {
+    return;
+  }
   if (!navigator.mediaDevices || !window.isSecureContext) {
     fail("The browser only allows the microphone on this Mac (127.0.0.1) or over https, such as your Tailscale address.", false);
     return;
@@ -250,6 +257,13 @@ async function startRecording() {
   source.connect(proc);
   proc.connect(ctx.destination);
   state.rec = rec;
+  state.thread = follow ? state.lastThread : null;
+  if (follow && state.job && state.job.assigned_agent) {
+    state.agent = state.job.assigned_agent; // follow up with whoever answered
+    renderAgents();
+  }
+  $("rec-follow").hidden = !follow;
+  $("rec-follow").textContent = follow ? `Follow-up for ${nameOf(state.agent)}` : "";
   $("timer").textContent = "0:00";
   show("recording");
   rec.timer = setInterval(() => {
@@ -277,7 +291,7 @@ function teardown() {
 function stopRecording(cancel) {
   const rec = teardown();
   if (!rec) return;
-  if (cancel) return show("home");
+  if (cancel) return reset();
   state.wav = toWav(rec.chunks, rec.ctx.sampleRate);
   state.jobId = crypto.randomUUID();
   state.incomplete = false;
@@ -328,6 +342,7 @@ async function upload() {
         "Content-Type": "audio/wav",
         "X-Shell-Agent": state.agent,
         "X-Shell-Incomplete": state.incomplete ? "true" : "false",
+        ...(state.thread ? { "X-Shell-Thread": state.thread } : {}),
       },
     });
   } catch (e) {
@@ -363,10 +378,12 @@ function present(job) {
     $("transcript").value = job.transcript || "";
     $("incomplete").hidden = !job.incomplete;
     $("ask").textContent = `Ask ${nameOf(state.agent)}`;
+    $("review-title").textContent = state.thread ? "Follow-up: check what I heard" : "Check what I heard";
     show("review");
     $("transcript").focus();
   } else if (job.state === "ready") {
     const id = job.assigned_agent || state.agent;
+    state.lastThread = job.thread_id || null;
     face($("answer-face"), id);
     $("answer-agent").textContent = nameOf(id);
     $("mock").hidden = job.provider !== "mock";
@@ -458,6 +475,8 @@ async function discard() {
 
 function reset() {
   state.waitToken++;
+  state.thread = null;
+  state.lastThread = null; // Done ends the conversation
   state.job = null;
   state.jobId = null;
   state.wav = null;
@@ -501,12 +520,13 @@ async function loadHistory() {
 }
 
 // --- controls ---------------------------------------------------------------
-$("talk").addEventListener("click", startRecording);
+$("talk").addEventListener("click", () => startRecording(false));
 $("stop").addEventListener("click", () => stopRecording(false));
 $("cancel-rec").addEventListener("click", () => stopRecording(true));
 $("ask").addEventListener("click", () => ask(state.agent, false));
 $("discard").addEventListener("click", discard);
 $("done").addEventListener("click", reset);
+$("follow").addEventListener("click", () => startRecording(true));
 $("fail-ok").addEventListener("click", reset);
 $("retry").addEventListener("click", retry);
 
@@ -515,9 +535,9 @@ document.addEventListener("keydown", (e) => {
   const typing = e.target instanceof HTMLTextAreaElement || e.target instanceof HTMLInputElement;
   if (e.code === "Space" && !typing && !e.repeat) {
     e.preventDefault();
-    if (state.view === "home") {
+    if (state.view === "home" || state.view === "ready") {
       spaceDown = true;
-      startRecording();
+      startRecording(state.view === "ready");
     }
   } else if (e.key === "Escape") {
     if (state.view === "recording") stopRecording(true);

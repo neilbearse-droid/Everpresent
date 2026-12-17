@@ -188,3 +188,36 @@ def test_status_reports_ok_unpaired_and_down(live, tmp_path, monkeypatch, capsys
     with pytest.raises(SystemExit) as e:
         cli.main(["status"])
     assert e.value.code == 2
+
+
+def test_follow_up_continues_the_conversation(live, tmp_path, monkeypatch):
+    session, charm = paired(live, tmp_path, monkeypatch)
+    session.handle(msg("HELLO", "0.1.0", "v1"))
+    record(session, agent="donatello")
+    until(session, charm, "review")
+    session.handle(msg("ASK", "donatello", "0"))
+    until(session, charm, "ready")
+    first = session.job["thread_id"]
+
+    # Follow up: the charm sends REC with the follow flag, straight from the answer.
+    session.handle(msg("REC", "donatello", "1"))
+    for f in audio_frames(tone_stereo(0.8)):
+        session.handle(f)
+    session.handle(msg("STOP", "0"))
+    until(session, charm, "review")
+    assert session.job["thread_id"] == first
+    session.handle(msg("ASK", "donatello", "0"))
+    until(session, charm, "ready")
+    assert len(live.llm.requests) == 2
+    assert live.llm.requests[0].history == []
+    assert len(live.llm.requests[1].history) == 1  # the first exchange came along
+
+    # Done ends the conversation: the next recording starts a new thread,
+    # even if a (stale) follow flag arrives.
+    session.handle(msg("DONE"))
+    session.handle(msg("REC", "donatello", "1"))
+    for f in audio_frames(tone_stereo(0.8)):
+        session.handle(f)
+    session.handle(msg("STOP", "0"))
+    until(session, charm, "review")
+    assert session.job["thread_id"] != first

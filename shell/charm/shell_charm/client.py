@@ -85,12 +85,16 @@ class ServiceClient:
     def agents(self) -> dict:
         return self._call("GET", "/v1/agents")
 
-    def put_audio(self, job_id: str, wav: bytes, agent: str, incomplete: bool) -> dict:
+    def put_audio(
+        self, job_id: str, wav: bytes, agent: str, incomplete: bool, thread: str | None = None
+    ) -> dict:
         headers = {
             "Content-Type": "audio/wav",
             "X-Shell-Agent": agent,
             "X-Shell-Incomplete": "true" if incomplete else "false",
         }
+        if thread:
+            headers["X-Shell-Thread"] = thread  # a follow-up in the same conversation
         return self._call("PUT", f"/v1/jobs/{job_id}/audio", wav, headers)
 
     def job(self, job_id: str) -> dict:

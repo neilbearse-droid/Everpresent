@@ -73,6 +73,8 @@ class Session:
         self.ask_key: str | None = None
         self.ask_args: tuple[str, bool] | None = None
         self.started = 0.0
+        self.thread: str | None = None  # thread this recording continues, if any
+        self.last_thread: str | None = None  # thread of the answer on screen
 
     # --- output ----------------------------------------------------------
     def tell(self, *fields: str) -> None:
@@ -129,8 +131,10 @@ class Session:
         for frame in self.portraits.frames_for([a["id"] for a in agents]):
             self.send(frame)
 
-    def on_rec(self, agent: str = "splinter", *rest: str) -> None:
+    def on_rec(self, agent: str = "splinter", follow: str = "0", *rest: str) -> None:
+        thread = self.last_thread if follow == "1" else None
         self.reset()
+        self.thread = thread
         self.agent = agent
         self.recording = True
         self.started = self.clock()
@@ -155,7 +159,9 @@ class Session:
         self.tell("PHASE", "sending")
         t = self.clock()
         try:
-            self.job = self.client.put_audio(self.job_id, self.wav, self.agent, self.incomplete)
+            self.job = self.client.put_audio(
+                self.job_id, self.wav, self.agent, self.incomplete, self.thread
+            )
         except ServiceDown:
             self.fail(UNREACHABLE, True)
             return
@@ -244,6 +250,7 @@ class Session:
         self.tell("PHASE", "idle")
 
     def on_done(self, *args: str) -> None:
+        self.last_thread = None  # Done ends the conversation
         self.reset()
         self.tell("PHASE", "idle")
 
@@ -286,6 +293,7 @@ class Session:
             self.tell("PHASE", "review", job.get("transcript") or "")
         elif state == "ready":
             agent = job.get("assigned_agent") or self.agent
+            self.last_thread = job.get("thread_id") or None
             gaps = "; ".join(job.get("data_gaps") or [])
             self.tell(
                 "PHASE",
@@ -317,3 +325,4 @@ class Session:
         self.step = None
         self.ask_key = None
         self.ask_args = None
+        self.thread = None

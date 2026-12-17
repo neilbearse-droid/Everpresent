@@ -39,6 +39,7 @@
     </div>
 
     <div id="recording" class="view" hidden>
+      <p id="rec-follow" class="muted" hidden></p>
       <div class="pulse"><div class="meter"><div id="level" class="level"></div></div></div>
       <p id="timer" class="timer">0:00</p>
       <p id="rec-hint" class="hint">Release <kbd>Space</kbd> or click Stop. <kbd>Esc</kbd> cancels.</p>
@@ -55,7 +56,7 @@
     </div>
 
     <div id="review" class="view wide" hidden>
-      <h2>Check what I heard</h2>
+      <h2 id="review-title">Check what I heard</h2>
       <p id="incomplete" class="warn" hidden>The recording stopped early. Check the end.</p>
       <textarea id="transcript" rows="5" aria-label="Transcript"></textarea>
       <p class="hint">Fix names or numbers if you need to. <kbd>⌘</kbd>/<kbd>Ctrl</kbd> + <kbd>Enter</kbd> sends.</p>
@@ -85,8 +86,10 @@
       <p id="gaps" class="warn" hidden></p>
       <p id="advice" class="muted small-print"></p>
       <div class="row">
-        <button id="done" class="primary">Done</button>
+        <button id="done" class="secondary">Done</button>
+        <button id="follow" class="primary">Follow up</button>
       </div>
+      <p class="hint right">Hold <kbd>Space</kbd> to follow up. <kbd>Esc</kbd> is Done.</p>
     </div>
 
     <div id="failed" class="view" hidden>

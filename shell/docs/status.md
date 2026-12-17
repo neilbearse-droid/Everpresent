@@ -50,9 +50,9 @@ Last updated 14 December 2026. These were built and tested in a Linux container 
 | Voice setup | Model download from Hugging Face and a real transcription | **Untested** (Hugging Face is blocked here) |
 | Desk | `/desk` page, CSS and JS served with a strict content policy; nothing else under `/desk`; not in the API contract | **Passed** |
 | Desk | Portraits only for paired devices; bad names refused | **Passed** |
-| Desk | Headless Chromium with a fake microphone: pair, hold Space to record, transcript, edit, Ask, mock answer, history, still paired after reload, no page errors | **Passed** (demo service, mock) |
+| Desk | Headless Chromium with a fake microphone: pair, hold Space to record, transcript, edit, Ask, mock answer, history, follow-up in the same conversation, Done starts a new one, still paired after reload, no page errors | **Passed** (demo service, mock) |
 | Desk | Real microphone in Safari or Chrome on the Mac | **Untested** |
-| Charm | Bridge: 20 tests (protocol, audio, full flow against the real service in-process, conflict, retry, discard, unpaired, portraits) | **Passed** (fixture transcriber, mock) |
+| Charm | Bridge: 22 tests (protocol, audio, full flow against the real service in-process, conflict, retry, discard, unpaired, portraits, status, follow-ups with history) | **Passed** (fixture transcriber, mock) |
 | Charm | Portraits from `~/ShellService/art/` shown on the board | **Untested** on the board |
 | Charm | `protocol.h` compiled with g++ and checked against the Python codec | **Passed** |
 | Charm | Firmware compiles for ESP32-S3 (arduino-esp32 3.3.11), no warnings in our code | **Passed** |
