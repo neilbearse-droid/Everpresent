@@ -30,7 +30,8 @@ shell/scripts/run-service.sh --demo        # no config: fixtures + mock, http://
 4. Run `shell/scripts/run-service.sh`.
 5. Pair the watch. On the Mac, run `cd shell/service && .venv/bin/python -m shell_service pair`. It prints a code like `GX2Y-NW49`. On the watch, type the Watch address it prints (`https://` is optional) and the code. The code lasts 5 minutes, works once and burns after 5 wrong tries.
 6. Manage devices with `python -m shell_service devices`. Revoke one with `python -m shell_service revoke <device-id>`.
-7. When you want real answers, run `scripts/setup-claude.sh`. It stores your key in the Mac Keychain (or uses `ant auth login`), switches Claude on, and makes one paid test call so you see it work before the watch does.
+7. Point Shell at your real Dojo: `scripts/setup-dojo.sh "/path/to/your/Dojo"` (the folder with `SPLINTER.md`). It makes a read-only copy in `~/ShellService/dojo/real`, never touches the originals, adds a `real` workspace and makes it the default. Run it again after you edit the originals.
+8. When you want real answers, run `scripts/setup-claude.sh`. It stores your key in the Mac Keychain (or uses `ant auth login`), switches Claude on, and makes one paid test call so you see it work before the watch does.
 
 `[llm] daily_call_limit` (default 100) caps Claude calls per 24 hours.
 
