@@ -32,7 +32,9 @@ if [ "${1:-}" = "demo" ]; then
   log="$HOME/ShellService/demo-service.log"
   (cd "$here/service" && exec .venv/bin/python -m shell_service --demo --any-audio serve) >"$log" 2>&1 &
   pid=$!
-  trap 'kill $pid 2>/dev/null || true' EXIT INT TERM
+  marker="$HOME/ShellService/.desk-demo"
+  echo "$pid" >"$marker"
+  trap 'kill $pid 2>/dev/null || true; rm -f "$marker"' EXIT INT TERM
   for _ in $(seq 1 60); do
     up && break
     kill -0 "$pid" 2>/dev/null || { echo "The service stopped. See $log" >&2; exit 1; }
@@ -45,6 +47,10 @@ if [ "${1:-}" = "demo" ]; then
   wait "$pid"
 else
   up || { echo "Start the service first: shell/scripts/run-service.sh (or use '$0 demo')." >&2; exit 1; }
-  svc pair | sed -n 's/^Pairing code: /Pairing code (if the page asks): /p'
+  mode=()
+  # A running demo keeps its own devices: pair against it, not the real setup.
+  m="$HOME/ShellService/.desk-demo"
+  if [ -f "$m" ] && kill -0 "$(cat "$m")" 2>/dev/null; then mode=(--demo); fi
+  svc "${mode[@]}" pair | sed -n 's/^Pairing code: /Pairing code (if the page asks): /p'
   open_page
 fi
