@@ -12,6 +12,12 @@ public struct Strike: Sendable, Equatable {
     public var aboveFloorDB: Float
     /// Whether the key's own fundamental stands on its own (strict rule).
     public var strictFundamental: Bool
+    /// Over the confirmation frames: how much the pitch moved (max − min)
+    /// and where it sat on average, in cents from the key. NaN if unknown.
+    public var pitchDriftCents: Float = .nan
+    public var pitchOffsetCents: Float = .nan
+    /// The pitch (cents from the key) on each confirmation frame.
+    public var pitchTrack: [Float] = []
 }
 
 /// The detector's view of one frame.
@@ -26,6 +32,9 @@ public struct StrikeFrame: Sendable {
     public var loudestDB: Float
     /// False while the automatic noise floor is still being measured.
     public var isReady: Bool
+    /// Keys that rose like a strike but were rejected as a voice
+    /// (talking, singing) on this frame.
+    public var voices: [Int] = []
 
     public var time: TimeInterval { frame.time }
     public func isSounding(_ midi: Int) -> Bool { sounding[Piano.index(midi)] }
@@ -67,6 +76,15 @@ public final class StrikeDetector {
     private var armed: [Bool]
     private var pending: [Int]                   // consecutive qualifying frames, 0 = none
     private var pendingSince: [TimeInterval]
+    private var pitchLo: [Float], pitchHi: [Float], pitchSum: [Float], pitchN: [Int]
+    /// When a sound was last rejected as a voice.
+    private var lastVoiceAt: TimeInterval = -.infinity
+    /// When each key last struck for real (passed the voice gate).
+    private var struckAt: [TimeInterval] = Array(repeating: -.infinity, count: Piano.keyCount)
+    /// When each key last started rising (for spotting chords).
+    private var risingSince: [TimeInterval] = Array(repeating: -.infinity, count: Piano.keyCount)
+    /// Debug: the pitch on each pending frame.
+    private var pitchTrack: [[Float]] = Array(repeating: [], count: Piano.keyCount)
     private var framesSinceOnset = Int.max / 2
 
     public init(config: EarConfig = .default, noiseFloor: NoiseFloor? = nil) {
@@ -80,6 +98,20 @@ public final class StrikeDetector {
         armed = [Bool](repeating: true, count: Piano.keyCount)
         pending = [Int](repeating: 0, count: Piano.keyCount)
         pendingSince = [TimeInterval](repeating: 0, count: Piano.keyCount)
+        pitchLo = [Float](repeating: 0, count: Piano.keyCount)
+        pitchHi = pitchLo; pitchSum = pitchLo
+        pitchN = [Int](repeating: 0, count: Piano.keyCount)
+    }
+
+    private func notePitch(_ k: Int, _ frame: AnalysisFrame, start: Bool) {
+        if start { pitchN[k] = 0; pitchSum[k] = 0 }
+        guard k < frame.pitchCents.count else { return }
+        let c = frame.pitchCents[k]
+        pitchTrack[k].append(c)
+        guard c.isFinite else { return }
+        if pitchN[k] == 0 { pitchLo[k] = c; pitchHi[k] = c } else { pitchLo[k] = min(pitchLo[k], c); pitchHi[k] = max(pitchHi[k], c) }
+        pitchSum[k] += c
+        pitchN[k] += 1
     }
 
     /// Forget the recent past (keeps the noise floor).
@@ -119,6 +151,7 @@ public final class StrikeDetector {
         }
 
         var strikes: [Strike] = []
+        var voices: [Int] = []
         let rise = Float(config.riseDB)
         let gateOK = !config.requireGlobalOnset || framesSinceOnset <= config.onsetGateFrames
         let onsetAssist = framesSinceOnset <= config.onsetAssistFrames
@@ -134,27 +167,118 @@ public final class StrikeDetector {
                 && s >= loudest - Float(config.relativeToLoudestDB)
                 && !isShadowed(Piano.midi(index: k), frame: frame, sounding: sounding)
 
-            if pending[k] > 0 {
+            var decideNow = false
+            if pending[k] > 0 && pending[k] < max(1, config.strikeConfirmFrames) {
                 // Waiting for confirmation: the key must keep qualifying.
-                if qualifies { pending[k] += 1 } else { pending[k] = 0; armed[k] = true }
+                if qualifies {
+                    pending[k] += 1; notePitch(k, frame, start: false)
+                    if pending[k] >= config.strikeConfirmFrames { risingSince[k] = pendingSince[k] }
+                } else { pending[k] = 0; armed[k] = true }
+            } else if pending[k] > 0 {
+                // Confirmed; with the voice gate, keep watching its pitch
+                // (it need not pass every test now, only keep sounding).
+                pending[k] += 1
+                notePitch(k, frame, start: false)
+                if above[k] < presence { decideNow = true }
             } else if qualifies, armed[k], refractory[k] == 0, gateOK,
                       r >= rise || (onsetAssist && r >= Float(config.riseWithOnsetDB)) {
                 pending[k] = 1
                 pendingSince[k] = frame.time
                 armed[k] = false
+                // The first frame of an attack smears pitch; measure from the next.
+                pitchN[k] = 0; pitchSum[k] = 0
+                pitchTrack[k] = [k < frame.pitchCents.count ? frame.pitchCents[k] : .nan]
             }
 
-            if pending[k] >= max(1, config.strikeConfirmFrames) {
+            let confirmFrames = max(1, config.strikeConfirmFrames, config.voiceGate ? config.voiceCheckFrames : 0)
+            if pending[k] >= confirmFrames || (decideNow && pending[k] >= config.strikeConfirmFrames) {
                 pending[k] = 0
+                let drift: Float = pitchN[k] >= 2 ? pitchHi[k] - pitchLo[k] : .nan
+                let offset: Float = pitchN[k] >= 1 ? pitchSum[k] / Float(pitchN[k]) : .nan
+                // An expected chord: another expected key was struck with this
+                // one. Close notes blur each other's pitch reading, and a
+                // voice cannot sing two of the expected notes at once.
+                let started = pendingSince[k]
+                let midiK = Piano.midi(index: k)
+                let inChord = expectedKeys.count > 1 && expectedKeys.contains(midiK) && expectedKeys.contains { m in
+                    m != midiK && (config.lowestMIDI...config.highestMIDI).contains(m)
+                        && abs(risingSince[Piano.index(m)] - started) <= config.chordStartSeconds
+                }
+                // A piano note still ringing a step or two away (or an octave
+                // away) blurs this key's pitch reading too.
+                // Not while someone is talking: their voice slides from key to key.
+                let voiceRecently = frame.time - lastVoiceAt <= config.voiceQuietSeconds
+                let besideRinging = !voiceRecently && [-12, -2, -1, 1, 2, 12].contains { d in
+                    let j = k + d
+                    return j >= 0 && j < n && frame.time - struckAt[j] <= config.ringingNeighbourSeconds
+                }
+                if config.voiceGate, !inChord, !besideRinging, isVoiceLike(pitchTrack[k], midi: midiK) {
+                    // An overtone of a piano note just played is not a voice.
+                    let overtone = [12, 19, 24, 28, 31, 34, 36].contains { d in
+                        k - d >= 0 && frame.time - struckAt[k - d] <= config.ringingNeighbourSeconds
+                    }
+                    if !overtone {
+                        voices.append(Piano.midi(index: k))
+                        lastVoiceAt = frame.time
+                    }
+                    // Sounds like singing or talking: not a key. Wait for it
+                    // to stop before this key can strike again.
+                    continue
+                }
                 refractory[k] = config.refractoryFrames
-                strikes.append(Strike(midi: Piano.midi(index: k), time: pendingSince[k], levelDB: s,
-                                      aboveFloorDB: above[k], strictFundamental: frame.strictFundamental[k]))
+                struckAt[k] = frame.time
+                var strike = Strike(midi: Piano.midi(index: k), time: pendingSince[k], levelDB: s,
+                                    aboveFloorDB: above[k], strictFundamental: frame.strictFundamental[k])
+                strike.pitchDriftCents = drift
+                strike.pitchOffsetCents = offset
+                strike.pitchTrack = pitchTrack[k]
+                strikes.append(strike)
             }
         }
 
         pushHistory(frame)
-        return StrikeFrame(frame: frame, strikes: strikes, sounding: sounding, aboveFloorDB: above,
-                           loudestDB: loudest, isReady: true)
+        var out = StrikeFrame(frame: frame, strikes: strikes, sounding: sounding, aboveFloorDB: above,
+                              loudestDB: loudest, isReady: true)
+        out.voices = voices
+        return out
+    }
+
+    /// A piano string holds its pitch and sits where the tuning says; a
+    /// voice wobbles (vibrato, speech intonation) and lands between keys.
+    ///
+    /// Judged on the confirmation frames after the attack has settled
+    /// (`voiceSkipFrames` in): the average pitch must sit near the key, and
+    /// its trend (cents per frame, by least squares) must be flat. Two close
+    /// notes in a chord make the reading wobble back and forth around the
+    /// key, which averages out; a voice slides one way or sits off the key.
+    func isVoiceLike(_ track: [Float], midi: Int) -> Bool { Self.isVoiceLike(track, midi: midi, config: config) }
+
+    public static func isVoiceLike(_ track: [Float], midi: Int, config: EarConfig, offsetMatters: Bool = true) -> Bool {
+        // Speaking and singing voices almost never go below E2 (82 Hz), and
+        // the long bass window smears pitch there, so the deepest keys skip
+        // the check.
+        if midi < config.voiceLowestMIDI { return false }
+        let start = min(config.voiceSkipFrames, track.count)
+        let points = track[start...].enumerated().filter { $0.element.isFinite }
+        // A struck string keeps a clear pitch for the whole check; a voice
+        // that slid away or stopped leaves gaps.
+        let wanted = max(0, config.voiceCheckFrames - config.voiceSkipFrames)
+        if offsetMatters, points.count < max(3, wanted - 2) { return true }
+        guard points.count >= 3 else { return false }
+        let n = Float(points.count)
+        let mx = points.reduce(Float(0)) { $0 + Float($1.offset) } / n
+        let my = points.reduce(Float(0)) { $0 + $1.element } / n
+        var sxx: Float = 0, sxy: Float = 0
+        for p in points {
+            let dx = Float(p.offset) - mx
+            sxx += dx * dx
+            sxy += dx * (p.element - my)
+        }
+        let slope = sxx > 0 ? sxy / sxx : 0
+        let bass = midi < config.longWindowBelowMIDI
+        let maxOffset = Float(bass ? config.bassMaxPitchOffsetCents : config.maxPitchOffsetCents)
+        let maxSlope = Float(bass ? config.bassMaxPitchSlopeCents : config.maxPitchSlopeCents)
+        return (offsetMatters && abs(my) > maxOffset) || abs(slope) > maxSlope
     }
 
     /// True when `midi` looks like a harmonic of a lower sounding key rather

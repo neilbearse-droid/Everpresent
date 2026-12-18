@@ -71,6 +71,8 @@ public final class ExpectationChecker {
     private var expectedSince: TimeInterval = -.infinity
     /// Expected keys already sounding when `expect` was called.
     private var ringingAtExpect: Set<Int> = []
+    /// When a sound was last rejected as a voice.
+    private var lastVoiceAt: TimeInterval = -.infinity
 
     private struct OnsetWatch {
         var start: TimeInterval
@@ -80,6 +82,8 @@ public final class ExpectationChecker {
         /// level then, and the highest level each reached since.
         var ringingBefore: [Int: Float] = [:]
         var peak: [Int: Float] = [:]
+        /// Each ringing key's pitch on every watch frame (for the voice check).
+        var pitch: [Int: [Float]] = [:]
     }
 
     /// Intervals (in semitones) at which the partials of a note fall on
@@ -162,15 +166,23 @@ public final class ExpectationChecker {
         //    step 4). Only a fresh onset counts: one that starts after this
         //    attempt began. The tail of the onset that finished the last
         //    step must not credit a note still ringing from before it.
+        if !sf.voices.isEmpty { lastVoiceAt = now; onsetWatch?.otherKeyStruck = true }
         if sf.frame.isOnset, onsetWatch == nil, let before, !before.frame.isOnset, before.time >= expectedSince {
             var ringing: [Int: Float] = [:]
             for m in expected where before.isSounding(m) { ringing[m] = before.frame.salienceDB[Piano.index(m)] }
             if !ringing.isEmpty {
-                onsetWatch = OnsetWatch(start: now, framesLeft: config.ringingOnsetWindowFrames, ringingBefore: ringing, peak: ringing)
+                // With the voice gate on, wait long enough for a voice that
+                // started with this onset to be recognised.
+                let frames = max(config.ringingOnsetWindowFrames, config.voiceGate ? config.voiceCheckFrames + 2 : 0)
+                onsetWatch = OnsetWatch(start: now, framesLeft: frames, ringingBefore: ringing, peak: ringing)
             }
         }
         if var watch = onsetWatch {
-            for m in watch.ringingBefore.keys { watch.peak[m] = max(watch.peak[m] ?? -200, sf.frame.salienceDB[Piano.index(m)]) }
+            for m in watch.ringingBefore.keys {
+                let k = Piano.index(m)
+                watch.peak[m] = max(watch.peak[m] ?? -200, sf.frame.salienceDB[k])
+                if k < sf.frame.pitchCents.count { watch.pitch[m, default: []].append(sf.frame.pitchCents[k]) }
+            }
             onsetWatch = watch
         }
         for strike in sf.strikes {
@@ -237,13 +249,23 @@ public final class ExpectationChecker {
                 // at the onset: a key that only lights up from another
                 // note's overtones (C2 lights D5) gains nothing.
                 let struck = Set(recent.map(\.midi))
-                let riseNeeded = Float(expected.count > 1 ? config.ringingRestrikeRiseDB : -100)
+                // Single notes too when guarding against voices: a syllable's
+                // onset adds nothing to the ringing key; a real re-strike does.
+                let riseNeeded = Float(expected.count > 1 ? config.ringingRestrikeRiseDB
+                                       : (config.voiceGate ? config.singleRestrikeRiseDB : -100))
                 let ok = expected.allSatisfy { m in
                     if struck.contains(m) { return true }
                     guard let level = watch.ringingBefore[m], sf.isSounding(m) else { return false }
+                    // Someone talking or singing on that pitch is not a re-strike.
+                    // A re-strike over the old ringing tone wobbles the pitch
+                    // for a few frames while the two mix, so judge the
+                    // settled part.
+                    if config.voiceGate, StrikeDetector.isVoiceLike(Array((watch.pitch[m] ?? []).dropFirst(3)), midi: m, config: config) { return false }
                     return (watch.peak[m] ?? level) - level >= riseNeeded
                 }
-                if config.creditRingingOnOnset, !watch.otherKeyStruck, ok {
+                // Someone was just talking: the onset was most likely them.
+                let voiceNearby = config.voiceGate && now - lastVoiceAt <= config.voiceHoldSeconds
+                if config.creditRingingOnOnset, !watch.otherKeyStruck, !voiceNearby, ok {
                     satisfied = true
                     lastVerdictStrikeTime = max(watch.start, recent.map(\.time).max() ?? watch.start)
                     return Verdict(expected: expected, matched: expected, missing: [], wrong: confirmedWrong,

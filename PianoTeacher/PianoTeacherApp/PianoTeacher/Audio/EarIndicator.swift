@@ -25,6 +25,7 @@ struct EarIndicator: View {
         TimelineView(.periodic(from: .now, by: 0.1)) { _ in
             let alive = ear.status == .running && ear.secondsSinceSound < 0.8
             let level = alive ? Double(max(0, min(1, (ear.frame?.loudestDB ?? 0) / 30))) : 0
+            let talking = alive && !ear.isDemonstrating && (ear.lastVoiceAt.map { Date().timeIntervalSince($0) < 1.5 } ?? false)
             HStack(spacing: 8) {
                 Image(systemName: alive ? (ear.isDemonstrating ? "speaker.wave.2.fill" : "ear.fill") : "ear.trianglebadge.exclamationmark")
                     .font(.headline)
@@ -38,6 +39,13 @@ struct EarIndicator: View {
                         }
                     }
                     .animation(.easeOut(duration: 0.1), value: level)
+                    if talking {
+                        // The ear heard a voice and left it out.
+                        Label("Ignoring talking", systemImage: "bubble.left.fill")
+                            .font(.caption.bold())
+                            .foregroundStyle(.secondary)
+                            .transition(.opacity)
+                    }
                 } else {
                     Text(ear.status == .running ? "Reconnecting…" : "Ear off").font(.subheadline.bold())
                 }
@@ -46,7 +54,8 @@ struct EarIndicator: View {
             .padding(.horizontal, 14).padding(.vertical, 10)
             .glassCapsule()
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(alive ? "Listening" : "Microphone reconnecting")
+            .animation(.easeInOut(duration: 0.2), value: talking)
+            .accessibilityLabel(alive ? (talking ? "Listening, ignoring talking" : "Listening") : "Microphone reconnecting")
         }
     }
 }

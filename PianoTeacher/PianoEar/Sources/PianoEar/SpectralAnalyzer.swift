@@ -131,6 +131,7 @@ public final class SpectralAnalyzer {
         var strict = [Bool](repeating: false, count: Piano.keyCount)
         var own = [Bool](repeating: false, count: Piano.keyCount)
         var guardDB = [[Float]](repeating: [Float](repeating: AnalysisFrame.silenceDB, count: Piano.keyCount), count: 3)
+        var cents = [Float](repeating: .nan, count: Piano.keyCount)
         let ratio = config.fundamentalMinRatio
         let weights = config.harmonicWeights
         var amps = [Float](repeating: 0, count: weights.count)
@@ -146,6 +147,19 @@ public final class SpectralAnalyzer {
                 strongest = max(strongest, a)
             }
             for h in kb.bands.count..<amps.count { amps[h] = 0 }
+            // Pitch: how far the strongest of the first three partials sits
+            // from where this key's partial should be, in cents. A piano
+            // holds it steady and close to 0; a voice wobbles and slides.
+            var bestH = -1
+            var bestA: Float = 0
+            for h in 0..<min(3, kb.bands.count) where amps[h] > bestA { bestA = amps[h]; bestH = h }
+            // Prefer the key's own fundamental: in a chord, upper partials
+            // of different notes crowd together and blur the reading.
+            if amps[0] > 0 && amps[0] >= 0.25 * bestA { bestH = 0 }
+            if bestH >= 0, let hz = spec.strongestPeakHz(from: kb.bands[bestH].lo, to: kb.bands[bestH].hi) {
+                let centre = (kb.bands[bestH].lo * kb.bands[bestH].hi).squareRoot()
+                cents[Piano.index(kb.midi)] = Float(1200 * log2(hz / centre))
+            }
             let threshold = Float(ratio) * strongest
             let fundOK = amps[0] > 0 && amps[0] >= threshold
             var ok = fundOK
@@ -172,6 +186,7 @@ public final class SpectralAnalyzer {
             fundamentalDB: fundamental,
             guardPartialDB: guardDB,
             strictFundamental: strict,
+            pitchCents: cents,
             flux: flux,
             isOnset: isOnset,
             rmsDB: Float(20 * log10(max(rms, 1e-10))),
@@ -318,6 +333,23 @@ final class Spectrum {
                 peakAmp.append(powf(10, peakDB / 20) * amplitudeScale)
             }
         }
+    }
+
+    /// Frequency of the strongest peak in [lo, hi], or nil.
+    func strongestPeakHz(from lo: Double, to hi: Double) -> Double? {
+        var low = 0, high = peakHz.count
+        while low < high {
+            let mid = (low + high) / 2
+            if peakHz[mid] < lo { low = mid + 1 } else { high = mid }
+        }
+        var best: Float = 0
+        var hz: Double?
+        var i = low
+        while i < peakHz.count && peakHz[i] <= hi {
+            if peakAmp[i] > best { best = peakAmp[i]; hz = peakHz[i] }
+            i += 1
+        }
+        return hz
     }
 
     /// Amplitude of the strongest peak with frequency in [lo, hi], or 0.

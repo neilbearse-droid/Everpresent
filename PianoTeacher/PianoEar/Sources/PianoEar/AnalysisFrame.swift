@@ -32,6 +32,10 @@ public struct AnalysisFrame: Sendable {
     /// True when the key's fundamental is at least `fundamentalMinRatio` of
     /// its strongest partial (strict test, used for wrong-note flags).
     public var strictFundamental: [Bool]
+    /// How far each key's strongest low partial sits from where it should
+    /// be, in cents (NaN when there is no peak). Steady and near 0 for a
+    /// piano; wobbling or off the grid for a voice.
+    public var pitchCents: [Float] = []
 
     /// Spectral flux (mean positive change in log magnitude, dB per bin).
     public var flux: Float

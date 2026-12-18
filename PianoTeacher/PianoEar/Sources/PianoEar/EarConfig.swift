@@ -98,6 +98,36 @@ public struct EarConfig: Sendable, Codable, Equatable {
     /// frames, counting the first. The attack of any note briefly smears
     /// energy over neighbouring keys for a frame or two; this filters that out.
     public var strikeConfirmFrames: Int = 3
+    /// Voice gate: talking and singing near the iPad must not count as
+    /// keys. A strike is confirmed over `voiceCheckFrames` frames; from
+    /// `voiceSkipFrames` in (once the attack has settled) the key's pitch
+    /// must average within `maxPitchOffsetCents` of the tuned key and drift
+    /// no more than `maxPitchSlopeCents` per frame. A piano string holds its
+    /// pitch on the key; a voice slides (speech, vibrato) or sits between keys.
+    public var voiceGate: Bool = true
+    public var voiceCheckFrames: Int = 11
+    public var voiceSkipFrames: Int = 4
+    public var maxPitchOffsetCents: Double = 15
+    public var maxPitchSlopeCents: Double = 3
+    /// Looser limits for bass keys (below `longWindowBelowMIDI`): their long
+    /// analysis window smears the pitch reading of a real note too.
+    public var bassMaxPitchOffsetCents: Double = 25
+    public var bassMaxPitchSlopeCents: Double = 6
+    /// After a sound is rejected as a voice, a broadband onset in the next
+    /// this-many seconds is not credited as a re-strike of a ringing key
+    /// (it was the voice starting).
+    public var voiceHoldSeconds: Double = 0.4
+    /// Keys below this are never treated as a voice (voices don't go that low).
+    public var voiceLowestMIDI: Int = 40
+    /// Expected keys struck within this of each other are a chord, and skip
+    /// the voice check: a voice makes one pitch at a time.
+    public var chordStartSeconds: Double = 0.3
+    /// A key next to (or an octave from) a piano note struck within this
+    /// many seconds skips the voice check: the fading neighbour blurs this
+    /// key's pitch reading (below middle C especially).
+    public var ringingNeighbourSeconds: Double = 1.5
+    /// ...unless a voice was heard within this many seconds.
+    public var voiceQuietSeconds: Double = 1.5
     /// After a strike, the same key cannot strike again for this many frames.
     public var refractoryFrames: Int = 10
     /// When true, a key strike also needs a broadband spectral-flux onset
@@ -149,6 +179,8 @@ public struct EarConfig: Sendable, Codable, Equatable {
     /// In a chord, a key credited as "re-struck while ringing" must gain at
     /// least this much level after the onset.
     public var ringingRestrikeRiseDB: Double = 1.5
+    /// The same for a single ringing note, when the voice gate is on.
+    public var singleRestrikeRiseDB: Double = 0.5
     /// Carry-over: a note struck at most this long before the next step is
     /// asked for still counts for it, if it came at least
     /// `carryOverGapSeconds` after the strike that finished the last step.

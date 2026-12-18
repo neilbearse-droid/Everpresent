@@ -59,6 +59,8 @@ public enum SyntheticFixtures {
         trials += soft(sampleRate: sampleRate)
         trials += pedal(sampleRate: sampleRate)
         trials += silence(sampleRate: sampleRate)
+        trials += voices(sampleRate: sampleRate)
+        trials += outOfTune(sampleRate: sampleRate)
         return trials
     }
 
@@ -280,6 +282,69 @@ public enum SyntheticFixtures {
                                 tuning: calibrated(p, &rng), steps: steps))
         }
         return trials
+    }
+
+    /// People talking and singing near the iPad. Alone, any verdict is a
+    /// false accept (the expected key sits right in the voice's range, the
+    /// worst case). Under a piano note, the note must still be heard.
+    static func voices(sampleRate: Double) -> [Trial] {
+        var trials: [Trial] = []
+        let kinds: [(String, Double)] = [("man", 110), ("woman", 210), ("child", 280), ("child", 340)]
+        var serial: UInt64 = 0
+        for (kname, hz) in kinds {
+            for style in [SynthVoice.Style.speech, .singing] {
+                for level in [-32.0, -22, -14] {
+                    serial += 1
+                    var rng = SeededRandom(seed: 70_000 + serial)
+                    let p = piano(&rng)
+                    let room = PianoSynth.render(notes: [], duration: 4, sampleRate: sampleRate, piano: p, seed: rng.next())
+                    let voice = VoiceSynth.render(SynthVoice(style: style, baseHz: hz, levelDBFS: level), start: 0.6, duration: 3.2,
+                                                  total: 4, sampleRate: sampleRate, seed: rng.next())
+                    let audio = Audio(samples: zip(room, voice).map { $0 + $1 }, sampleRate: sampleRate)
+                    let tuning = calibrated(p, &rng)
+                    let centre = Int((69 + 12 * log2(hz * 440 / p.a4Hz / 440)).rounded())
+                    let label = "\(kname) \(style == .speech ? "talking" : "singing") at \(Int(level)) dBFS"
+                    for target in [centre - 3, centre, centre + 2, centre + 5, centre + 12] where (36...96).contains(target) {
+                        trials.append(Trial(name: "\(label), expecting \(Piano.name(target))", category: "neg: voice", audio: audio, tuning: tuning,
+                                            steps: [Step(expected: [target], played: [], expectAt: 0.3, deadline: 4, required: 0)]))
+                    }
+                }
+            }
+        }
+        // A piano note while someone talks in the room.
+        for i in 0..<48 {
+            var rng = SeededRandom(seed: 80_000 + UInt64(i))
+            let p = piano(&rng)
+            let midi = Int(rng.uniform(48...84))
+            let hz = [110.0, 210, 280, 340][i % 4]
+            let level = [-34.0, -28, -22][i % 3]
+            let vel = [0.25, 0.4, 0.7][(i / 3) % 3]
+            let strike = rng.uniform(0.9...1.6)
+            let piano = PianoSynth.render(notes: [SynthNote(midi: midi, start: strike, velocity: vel)], duration: 3, sampleRate: sampleRate, piano: p, seed: rng.next())
+            let voice = VoiceSynth.render(SynthVoice(style: i % 6 == 5 ? .singing : .speech, baseHz: hz, levelDBFS: level), start: 0.4, duration: 2.4,
+                                          total: 3, sampleRate: sampleRate, seed: rng.next())
+            let audio = Audio(samples: zip(piano, voice).map { $0 + $1 }, sampleRate: sampleRate)
+            trials.append(Trial(name: "\(Piano.name(midi)) v\(vel) with talking at \(Int(level)) dBFS (\(Int(hz)) Hz)", category: "piano + talking",
+                                audio: audio, tuning: calibrated(p, &rng),
+                                steps: [Step(expected: [midi], played: [midi], expectAt: 0.3, deadline: 3, required: 1, strikeTimes: [strike])]))
+        }
+        return trials
+    }
+
+    /// A neglected piano: each key off by its own amount (calibration only
+    /// fixes the A). Real notes must still count, voice gate or not.
+    static func outOfTune(sampleRate: Double) -> [Trial] {
+        (0..<40).map { i in
+            var rng = SeededRandom(seed: 90_000 + UInt64(i))
+            var p = piano(&rng)
+            p.noteDetuneCents = 14
+            let midi = Int(rng.uniform(43...84))
+            let samples = PianoSynth.render(notes: [SynthNote(midi: midi, start: leadIn, velocity: [0.25, 0.45, 0.7][i % 3])],
+                                            duration: 1.4, sampleRate: sampleRate, piano: p, seed: rng.next())
+            return Trial(name: "\(Piano.name(midi)) on an out-of-tune piano", category: "out of tune", audio: Audio(samples: samples, sampleRate: sampleRate),
+                         tuning: calibrated(p, &rng),
+                         steps: [Step(expected: [midi], played: [midi], expectAt: 0.2, deadline: 1.4, required: 1, strikeTimes: [leadIn])])
+        }
     }
 
     /// Room noise only. Any verdict is a false accept.

@@ -31,6 +31,10 @@ final class EarSession {
     private(set) var lastLoudness: PeakMeter.Reading?
     private(set) var loudnessSerial = 0
     private(set) var calibration: Calibration?
+    /// Talking or singing the ear heard and ignored (EarLab shows the count;
+    /// the ear chip shows a "talking" hint for a moment).
+    private(set) var voicesIgnored = 0
+    private(set) var lastVoiceAt: Date?
 
     /// Audio session mode (see `MicrophoneInput.useMeasurementMode`).
     var measurementMode: Bool {
@@ -378,6 +382,10 @@ final class EarSession {
 
     private func apply(_ update: EarUpdate) {
         if let f = update.frame { frame = f; lastFrameAt = Date() }
+        if update.voices > 0, !isDemonstrating {
+            voicesIgnored += update.voices
+            lastVoiceAt = Date()
+        }
         // Anything heard during a demonstration is the iPad itself.
         if isDemonstrating { return }
         // A MIDI keyboard knows exactly what was played; ignore the mic's guesses.

@@ -45,7 +45,7 @@ struct DuetTests {
         #expect(r.session.wrongAttempts == 0, "\(id)")
         // Partners don't land together: the bottom part a bit early.
         let sloppy = LessonPlaythroughTests.play(d, leftHandEarly: 0.15)
-        #expect(sloppy.session.isFinished, "\(id) (bottom part early)")
+        #expect(sloppy.session.isFinished, "\(id) (bottom part early) stuck at \(sloppy.session.current)\n\(sloppy.log.suffix(8).joined(separator: "\n"))")
     }
 
     @Test func duetsAreNotFixItBugsAndCountForBadges() {

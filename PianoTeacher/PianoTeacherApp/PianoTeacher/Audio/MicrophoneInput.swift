@@ -24,6 +24,8 @@ struct EarUpdate: Sendable {
     var notes: [NoteEvent]
     /// How loud each correctly played note or chord got (dB above floor).
     var loudness: [PeakMeter.Reading] = []
+    /// Sounds the ear decided were someone talking or singing, not a key.
+    var voices: Int = 0
 }
 
 /// Everything that runs on the analysis queue: the spectral analyser, the
@@ -145,6 +147,7 @@ final class ListeningPipeline: @unchecked Sendable {
         var notes: [NoteEvent] = []
         var loudness: [PeakMeter.Reading] = []
         var latest: StrikeFrame?
+        var voices = 0
         while true {
             let n = scratch.withUnsafeMutableBufferPointer { ring.read(into: $0.baseAddress!, maxCount: $0.count) }
             if n == 0 { break }
@@ -158,6 +161,7 @@ final class ListeningPipeline: @unchecked Sendable {
             let frames = scratch.withUnsafeBufferPointer { analyzer.process(UnsafeBufferPointer(rebasing: $0[0..<n])) }
             for frame in frames {
                 let sf = checker.detector.process(frame)
+                voices += sf.voices.count
                 if let reading = meter.process(sf) { loudness.append(reading) }
                 if let v = checker.process(sf) {
                     verdicts.append(v)
@@ -170,9 +174,9 @@ final class ListeningPipeline: @unchecked Sendable {
             }
         }
         let now = Date()
-        if let onUpdate, !verdicts.isEmpty || !notes.isEmpty || !loudness.isEmpty || (latest != nil && now.timeIntervalSince(lastUIUpdate) > 1.0 / 30) {
+        if let onUpdate, !verdicts.isEmpty || !notes.isEmpty || !loudness.isEmpty || voices > 0 || (latest != nil && now.timeIntervalSince(lastUIUpdate) > 1.0 / 30) {
             lastUIUpdate = now
-            onUpdate(EarUpdate(frame: latest, verdicts: verdicts, notes: notes, loudness: loudness))
+            onUpdate(EarUpdate(frame: latest, verdicts: verdicts, notes: notes, loudness: loudness, voices: voices))
         }
     }
 }

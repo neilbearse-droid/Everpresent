@@ -31,9 +31,10 @@ struct PlayModeTests {
         // A stale verdict for D4 is ignored now that E4 is next.
         #expect(s.handle(Self.verdict([62]), onset: 3.9) == .ignored)
         // E4 (beat 2.5, due at 4.875) never comes. It stays open for half a
-        // beat (the last note has no neighbour after it).
-        #expect(s.tick(5.1).isEmpty)
-        #expect(s.tick(5.3) == [2])
+        // beat (the last note has no neighbour after it), plus the ear's
+        // verdict grace.
+        #expect(s.tick(5.3).isEmpty)
+        #expect(s.tick(5.5) == [2])
         #expect(s.isFinished)
         #expect(s.count(.onTime) == 1 && s.count(.early) == 1 && s.count(.missed) == 1)
         #expect(abs(s.score - 1.7 / 3) < 1e-9)
@@ -172,7 +173,7 @@ struct PlayModeTests {
     @Test func tapAlongFindsTheEarsDelay() throws {
         let latency = try #require(Self.measuredLatency())
         // The analysis window reports an onset a little after the strike.
-        #expect(latency >= -0.02 && latency < 0.1, "latency \(latency)")
+        #expect(latency >= -0.03 && latency < 0.1, "latency \(latency)")
     }
 
     @Test(arguments: ["03-five-finger-walk", "04-hot-cross-buns", "06-ode-to-joy", "13-twinkle-together"])

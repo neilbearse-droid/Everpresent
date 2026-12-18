@@ -25,6 +25,11 @@ public struct PlayTiming: Sendable, Equatable {
     /// Average offset over the last few notes beyond which Pip says "you're
     /// rushing" or "catch up".
     public var driftWarning: Double = 0.12
+    /// The ear decides a note ~0.15 s after it sounds (it listens a moment
+    /// longer to tell a piano from a voice). A step stays open this much
+    /// longer, so a late-but-counting note isn't marked missed before its
+    /// verdict arrives. Judging still uses the note's real onset time.
+    public var verdictGrace: Double = 0.2
     /// Bars of count-in before the first note.
     public var countInBars: Int = 1
 
@@ -173,7 +178,7 @@ public struct PlayModeSession: Sendable {
     /// missed. Returns the steps it marked; if any, listen for the next.
     public mutating func tick(_ now: Double) -> [Int] {
         var missed: [Int] = []
-        while !isFinished && now > time(ofStep: next) + lateLimit(next) {
+        while !isFinished && now > time(ofStep: next) + lateLimit(next) + timing.verdictGrace {
             judgements[next] = .missed
             missed.append(next)
             next += 1

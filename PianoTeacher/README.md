@@ -104,6 +104,25 @@ protocol NoteInputSource { var noteEvents: AsyncStream<NoteEvent>; func start() 
    that is still ringing is credited from the onset if nothing else was struck.
    Wrong notes are flagged only if loud, not a harmonic of anything sounding,
    and persistent for 80 ms.
+6. **Piano or voice?** (Dec 2026.) Before a strike counts, the ear watches the
+   key's pitch for about 110 ms (11 frames, skipping the first 4 while the
+   hammer settles). A piano string holds one steady pitch close to the key's
+   tuning. A voice doesn't: speech glides, singing wobbles (vibrato) and is
+   rarely spot on the key. If the pitch is more than 15 cents off the key
+   (25 in the bass), drifts more than 3 cents a frame (6 in the bass), or
+   keeps dropping out, it's a voice and is ignored. Keys below E2 skip the
+   check (voices don't go that low). Exceptions so real playing isn't slowed
+   down: a note of an expected chord, and a note right beside one just
+   played (whose ringing blurs the pitch). While someone is talking, the
+   "re-struck ringing note" credit is held off for 0.4 s. Knobs:
+   `voiceGate`, `voiceCheckFrames`, `maxPitchOffsetCents`… in `EarConfig`.
+   Cost: verdicts now arrive about 120–140 ms after the key instead of
+   about 50 ms, which is why Play mode keeps each step open 0.2 s longer
+   (`PlayTiming.verdictGrace`). Synthetic voices (men, women, children;
+   talking and singing; across the room and close) are in the harness as
+   `neg: voice` and `piano + talking`. Every voice from across the room is
+   ignored; loud singing right next to the iPad still gets through about one
+   time in five.
 
 ## Harness results (synthetic fixtures)
 

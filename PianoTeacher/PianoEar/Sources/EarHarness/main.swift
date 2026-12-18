@@ -14,6 +14,7 @@ import PianoEar
 var args = CommandLine.arguments.dropFirst()
 var showProblems = false
 var only: String?
+var config = EarConfig.default
 var realOnly = false
 var trace: String?
 var realDir = URL(fileURLWithPath: #filePath)
@@ -27,6 +28,22 @@ while let a = args.popFirst() {
     case "--real-only": realOnly = true
     case "--trace": trace = args.popFirst()
     case "--real": if let d = args.popFirst() { realDir = URL(fileURLWithPath: d) }
+    case "--set":
+        // --set name=value for a few tuning knobs.
+        if let kv = args.popFirst()?.split(separator: "="), kv.count == 2, let v = Double(kv[1]) {
+            switch kv[0] {
+            case "offset": config.maxPitchOffsetCents = v
+            case "slope": config.maxPitchSlopeCents = v
+            case "bassOffset": config.bassMaxPitchOffsetCents = v
+            case "bassSlope": config.bassMaxPitchSlopeCents = v
+            case "frames": config.voiceCheckFrames = Int(v)
+            case "skip": config.voiceSkipFrames = Int(v)
+            case "gate": config.voiceGate = v != 0
+            case "chord": config.chordStartSeconds = v
+            case "restrike": config.singleRestrikeRiseDB = v
+            default: print("unknown knob \(kv[0])")
+            }
+        }
     default:
         print("unknown option \(a)")
         exit(2)
@@ -47,7 +64,7 @@ if let trace {
     exit(0)
 }
 
-let results = Scorer.runAll(trials)
+let results = Scorer.runAll(trials, config: config)
 let report = ScoreReport(results: results)
 print(report.formatted(showProblems: showProblems))
 print(String(format: "\n%.1f s", Date().timeIntervalSince(started)))

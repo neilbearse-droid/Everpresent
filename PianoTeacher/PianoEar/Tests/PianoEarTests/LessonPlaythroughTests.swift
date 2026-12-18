@@ -88,7 +88,7 @@ struct LessonPlaythroughTests {
         return Result(session: session, log: log)
     }
 
-    static func lesson(_ id: String) -> Lesson { LessonLibrary.all.first { $0.id == id }! }
+    static func lesson(_ id: String) -> Lesson { LessonLibrary.all.first { $0.id == id } ?? Duets.lesson(id)! }
 
     @Test(arguments: LessonLibrary.all.map(\.id))
     func cleanPlaythroughEarnsThreeStars(_ id: String) {
