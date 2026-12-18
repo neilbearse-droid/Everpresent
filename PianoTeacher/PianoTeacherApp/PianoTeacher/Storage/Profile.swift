@@ -69,6 +69,8 @@ final class PlayerState {
             placementRequested = UserDefaults.standard.bool(forKey: Self.redoKey(currentID))
         }
     }
+    /// A new player was just added: the home screen opens their first song.
+    var startFirstSong = false
     /// A grown-up asked for the skills check again: the home screen offers it.
     private(set) var placementRequested = false
 

@@ -46,6 +46,7 @@ struct ExploreView: View {
                 Item(title: "Melody Maker", subtitle: "Write your own tune", symbol: "music.quarternote.3", color: .mint, route: .melodyMaker),
                 Item(title: "Piano Partners", subtitle: "Duets for two", symbol: "person.2.fill", color: .orange, route: .partners),
                 Item(title: "Free Play", subtitle: "Play anything, see the notes", symbol: "sparkles", color: .blue, route: .freePlay),
+                Item(title: "Your First Song", subtitle: "Middle C to a whole song in 5 minutes", symbol: "hand.wave.fill", color: .yellow, route: .firstSong),
             ]),
         ]
     }

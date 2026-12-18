@@ -43,6 +43,8 @@ enum Route: Hashable {
     case carols
     /// Note Sketch: write notes with the Apple Pencil.
     case noteSketch
+    /// The very first time at the piano (FirstSongView).
+    case firstSong
 }
 
 struct HomeView: View {
@@ -56,6 +58,13 @@ struct HomeView: View {
     @State private var editing: ProfileEditor.Target?
 
     /// A player who hasn't chosen a starting point or played anything yet.
+    /// A brand-new player: nothing on the home screen but their first song.
+    private var needsFirstSong: Bool {
+        guard let id = player.currentID else { return false }
+        return player.placement == nil && !player.placementRequested && !FirstSong.isDone(for: id)
+            && !results.contains(where: { $0.profileID == id })
+    }
+
     private var needsPlacement: Bool {
         player.placement == nil && player.currentID != nil
             && (player.placementRequested || !results.contains(where: { $0.profileID == player.currentID }))
@@ -94,6 +103,13 @@ struct HomeView: View {
                     GrownUpsButton { path.append(.parent) }
                 }
 
+                if profiles.isEmpty {
+                    WelcomeHero { editing = .new }
+                } else if needsFirstSong {
+                    FirstSongHero(name: player.name ?? "friend") { path.append(.firstSong) }
+                    Button("Already play a bit? Take the skills check instead") { path.append(.placement) }
+                        .font(.headline).foregroundStyle(.secondary)
+                } else {
                 // One first step at a time: set up the piano, then find a starting point.
                 if ear.calibration == nil {
                     Button { path.append(.calibration) } label: {
@@ -162,6 +178,7 @@ struct HomeView: View {
                     }
                 }
                 .frame(height: 230)
+                }
             }
             .padding(.horizontal, 36).padding(.vertical, 24)
             }
@@ -217,6 +234,7 @@ struct HomeView: View {
                 case .explore: ExploreView(path: $path)
                 case .carols: CarolsView(path: $path)
                 case .noteSketch: NoteSketchView()
+                case .firstSong: FirstSongView(path: $path)
                 case .placement: PlacementView(path: $path)
                 case .partners: PartnersView(path: $path)
                 case .fixIt(let id):
@@ -253,6 +271,15 @@ struct HomeView: View {
                 }
             }
             .sheet(item: $editing) { target in ProfileEditor(target: target).presentationSizing(.page) }
+            .onChange(of: player.startFirstSong) {
+                guard player.startFirstSong else { return }
+                player.startFirstSong = false
+                Task {
+                    // Let the sheet slide away first.
+                    try? await Task.sleep(for: .milliseconds(600))
+                    if needsFirstSong { path.append(.firstSong) }
+                }
+            }
         }
         .task {
             if ear.calibration == nil { ear.apply(PianoSetup.latest(in: modelContext)) }
@@ -355,6 +382,8 @@ extension HomeView {
             try? modelContext.save()
         }
         if spec == "scanFix" { ScanMusicView.smokeSample = true }
+        if spec == "firstSongWalk" { FirstSongView.smokeStage = .walk }
+        if spec == "firstSongDone" { FirstSongView.smokeStage = .playback }
         if spec == "recital" || spec == "myPieces" || spec == "recitalSetup" {
             // A sample imported piece (a course song under another name) and a plan.
             if var sample = LessonLibrary.lesson("12-ode-to-joy-together") {
@@ -453,6 +482,7 @@ extension HomeView {
         case "coach": .coach
         case "explore": .explore
         case "carols": .carols
+        case "firstSong", "firstSongWalk", "firstSongDone": .firstSong
         case "noteSketch", "noteSketchEdit": .noteSketch
         case "placement", "placementCheck", "placementResult": .placement
         case "placedPath": .path

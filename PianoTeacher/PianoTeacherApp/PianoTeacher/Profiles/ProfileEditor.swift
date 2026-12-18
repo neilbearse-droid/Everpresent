@@ -93,6 +93,8 @@ struct ProfileEditor: View {
             let p = Profile(name: trimmed, color: color, buddy: buddy)
             modelContext.insert(p)
             player.currentID = p.profileID
+            // Straight into their first song (see HomeView).
+            player.startFirstSong = true
         case .edit(let p):
             p.name = trimmed
             p.colorName = color.rawValue
