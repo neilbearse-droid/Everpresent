@@ -593,6 +593,9 @@ struct TeacherView: View {
             return Set(c.choices)
         }
         if phase == .demonstrating {
+            // By ear means by ear: the keys stay dark while the buddy plays,
+            // unless the kid asked to be shown.
+            if c.kind == .copyByEar && !revealed { return [] }
             return demoKeysNow()
         }
         guard phase == .listening else { return [] }
