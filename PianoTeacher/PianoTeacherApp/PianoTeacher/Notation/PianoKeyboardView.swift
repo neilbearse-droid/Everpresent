@@ -12,6 +12,9 @@ struct PianoKeyboardView: View {
     var showNames = true
     /// 0...1 per key (EarLab heat map), keyed by MIDI number.
     var heat: [Int: Double] = [:]
+    /// Finger numbers (1 = thumb … 5 = pinky) to show on keys, keyed by
+    /// MIDI number. Used to show where each hand starts.
+    var fingers: [Int: Int] = [:]
 
     var body: some View {
         Canvas { context, size in
@@ -52,6 +55,20 @@ struct PianoKeyboardView: View {
                                  at: CGPoint(x: rect.midX, y: h - 14))
                 }
             }
+            // Finger numbers: a purple badge near the top of each key.
+            func badge(_ m: Int, at p: CGPoint, size d: CGFloat) {
+                guard let f = fingers[m] else { return }
+                let r = CGRect(x: p.x - d / 2, y: p.y - d / 2, width: d, height: d)
+                var c = context
+                c.addFilter(.shadow(color: .purple.opacity(0.6), radius: 4))
+                c.fill(Path(ellipseIn: r), with: .color(.purple))
+                context.stroke(Path(ellipseIn: r), with: .color(.white), lineWidth: 2)
+                context.draw(Text("\(f)").font(.system(size: d * 0.58, weight: .heavy, design: .rounded)).foregroundStyle(.white),
+                             at: p)
+            }
+            for m in whites where !Piano.isBlack(m) {
+                badge(m, at: CGPoint(x: whiteX[m]! + w / 2, y: h * 0.78 - (showNames ? 10 : 0)), size: min(26, w * 0.78))
+            }
             for m in range where Piano.isBlack(m) {
                 guard let leftWhite = whiteX[m - 1] else { continue }
                 let bw = w * 0.6
@@ -73,6 +90,7 @@ struct PianoKeyboardView: View {
                     context.draw(Text(Piano.name(m)).font(.system(size: min(11, bw * 0.4), weight: .bold, design: .rounded)).foregroundStyle(.white),
                                  at: CGPoint(x: rect.midX, y: rect.maxY - 10))
                 }
+                badge(m, at: CGPoint(x: rect.midX, y: rect.maxY - (showNames ? 26 : 14)), size: min(22, bw * 0.9))
             }
         }
     }

@@ -42,6 +42,9 @@ struct LessonIntro: View {
                         .font(.display(64))
                         .fixedSize(horizontal: false, vertical: true)
                     Text(lesson.summary).font(.title2).foregroundStyle(.secondary)
+                    if let hands = HandPosition.instruction(HandPosition.start(of: lesson)) {
+                        HandsReadyCard(lesson: lesson, text: hands)
+                    }
                     HStack(spacing: 14) {
                         chip("\(challenges) challenges", "square.stack.3d.up.fill")
                         // About 20 seconds a challenge, rounded to whole minutes.
@@ -262,5 +265,38 @@ struct NewItemBanner: View {
         var o = player.outfit
         o[item.slot] = item.id
         return o
+    }
+}
+
+
+/// "Hands ready": where each hand starts, in words and on a little
+/// keyboard with finger numbers.
+struct HandsReadyCard: View {
+    let lesson: Lesson
+    let text: String
+
+    var body: some View {
+        let start = HandPosition.start(of: lesson)
+        var fingers: [Int: Int] = [:]
+        for h in start { for (i, k) in h.keys.enumerated() { fingers[k] = i + 1 } }
+        let keys = start.flatMap(\.keys)
+        var lo = (keys.min() ?? 60) - 2, hi = (keys.max() ?? 67) + 2
+        if hi - lo < 14 { lo -= (14 - (hi - lo)) / 2; hi = lo + 14 }
+        while Piano.isBlack(lo) { lo -= 1 }
+        while Piano.isBlack(hi) { hi += 1 }
+        return VStack(alignment: .leading, spacing: 10) {
+            Label("Hands ready", systemImage: "hand.raised.fingers.spread.fill")
+                .font(.headline.weight(.heavy))
+                .foregroundStyle(.purple)
+            Text(text).font(.title3.weight(.semibold))
+                .fixedSize(horizontal: false, vertical: true)
+            PianoKeyboardView(range: lo...hi, showNames: true, fingers: fingers)
+                .frame(height: 84)
+                .clipShape(RoundedRectangle(cornerRadius: 10))
+        }
+        .padding(16)
+        .glassPanel(cornerRadius: 22, tint: .purple.opacity(0.15))
+        .accessibilityElement(children: .combine)
+        .accessibilityLabel("Hands ready. \(text)")
     }
 }

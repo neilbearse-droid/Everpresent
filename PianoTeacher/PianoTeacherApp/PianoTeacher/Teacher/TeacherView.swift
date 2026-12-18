@@ -27,6 +27,10 @@ struct TeacherView: View {
     @State private var pickedWrong: Int?
     @State private var mistakesHere = 0
     @State private var revealed = false
+    /// Where the hands should be for the current challenge, and where they
+    /// were last told to go (so the buddy only speaks up when they move).
+    @State private var hands: [HandPosition] = []
+    @State private var toldHands: [HandPosition]? = nil
     @State private var lastXP = 0
     @State private var counter = 0
     @State private var startedAt = Date()
@@ -499,7 +503,8 @@ struct TeacherView: View {
                                   expected: litKeys(c),
                                   correct: phase == .correct ? (wait?.steps.last?.notes ?? []) : [],
                                   wrong: heardWrong,
-                                  showNames: showHelpers)
+                                  showNames: showHelpers,
+                                  fingers: fingerKeys)
                     .frame(height: 118)
                     .overlay {
                         KeySparks(range: keyboardRange, notes: sparkNotes, trigger: sparkSerial)
@@ -647,7 +652,7 @@ struct TeacherView: View {
     }
 
     private var keyboardRange: ClosedRange<Int> {
-        let notes = lesson.events.flatMap(\.notes) + (onScreen?.choices ?? [])
+        let notes = lesson.events.flatMap(\.notes) + (onScreen?.choices ?? []) + hands.flatMap(\.keys)
         var lo = (notes.min() ?? 60) - 4
         var hi = (notes.max() ?? 72) + 4
         if hi - lo < 24 { let pad = (24 - (hi - lo)) / 2; lo -= pad; hi += pad }
@@ -702,11 +707,13 @@ struct TeacherView: View {
         case .story: line = "Story time! Who made this music?"
         default: line = c.prompt
         }
+        let handsSaid = handCue(c)
         mood = .talking
         phase = .intro
         flow?.cancel()
         flow = Task {
-            try? await Task.sleep(for: .seconds(1.6))
+            // Extra time to read the hand position and get the hands there.
+            try? await Task.sleep(for: .seconds(handsSaid ? 4.0 : 1.6))
             guard !Task.isCancelled else { return }
             if c.demonstratesFirst {
                 await demonstrate(c)
@@ -717,6 +724,35 @@ struct TeacherView: View {
             }
             startListening(c)
         }
+    }
+
+    /// Hand position: work out where the hands go for this challenge and,
+    /// the first time or when they need to move, put it in the buddy's line.
+    @discardableResult
+    private func handCue(_ c: Challenge) -> Bool {
+        let plays: Set<Challenge.Kind> = [.findNote, .copyByEar, .listenAndCopy, .putTogether, .spotPractice, .readAndPlay, .rhythmEcho]
+        guard plays.contains(c.kind), !c.phrase.events.isEmpty else { hands = []; return false }
+        let now = HandPosition.start(of: c.phrase)
+        hands = now
+        guard !now.isEmpty, now != toldHands else { return false }
+        // Only mention hands that changed (or both, the first time).
+        let changed = toldHands == nil ? now : now.filter { p in !(toldHands ?? []).contains(p) }
+        if let say = HandPosition.instruction(changed) {
+            line = (toldHands == nil ? "Hands ready! " : "Move your hand! ") + say + " " + line
+            toldHands = now
+            return true
+        }
+        toldHands = now
+        return false
+    }
+
+    /// Finger numbers on the keyboard: while getting ready, or whenever
+    /// helpers are on.
+    private var fingerKeys: [Int: Int] {
+        guard phase == .intro || showHelpers else { return [:] }
+        var out: [Int: Int] = [:]
+        for h in hands { for (i, k) in h.keys.enumerated() { out[k] = i + 1 } }
+        return out
     }
 
     private func explainAgain(_ c: Challenge) {
@@ -1113,6 +1149,7 @@ struct TeacherView: View {
         run = custom.map { TeacherRun(lesson: lesson, challenges: $0) } ?? TeacherRun(lesson: lesson)
         earFirstTry = 0; greatRhythms = 0; duets = 0; spotDrills = 0; slips = []
         didSave = false
+        toldHands = nil
         startedAt = Date()
         begin()
     }
