@@ -84,23 +84,33 @@ struct HomeView: View {
                         .font(.title2.weight(.semibold))
                         .foregroundStyle(.secondary)
                         .contentTransition(.opacity)
+                    // The current player's streak sits under the greeting, so
+                    // the row below has room for everyone's names.
+                    if let current = profiles.first(where: { $0.profileID == player.currentID }) {
+                        StreakBadge(profile: current, logs: logs)
+                            .padding(.top, 6)
+                    }
                 }
 
                 // Players, plus the grown-up corner, all in one row at the top.
                 HStack(spacing: 16) {
-                    GlassGroup(spacing: 16) {
-                        HStack(spacing: 16) {
+                    // Names never squeeze: with many players the row scrolls.
+                    ScrollView(.horizontal) {
+                        GlassGroup(spacing: 12) {
                             PlayerPicker(profiles: profiles, editing: $editing)
-                            if let current = profiles.first(where: { $0.profileID == player.currentID }) {
-                                StreakBadge(profile: current, logs: logs)
-                            }
+                                .padding(.vertical, 6).padding(.horizontal, 4)
                         }
                     }
+                    .scrollIndicators(.hidden)
+                    .scrollClipDisabled()
                     Spacer(minLength: 0)
                     Button("Set up piano", systemImage: "slider.horizontal.3") { path.append(.calibration) }
                         .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
                         .glassButton()
+                        .fixedSize()
                     GrownUpsButton { path.append(.parent) }
+                        .fixedSize()
                 }
 
                 if profiles.isEmpty {
@@ -368,6 +378,13 @@ extension HomeView {
             editing = .new
             return
         }
+        if spec == "homeFamily" {
+            // Three kids with longer names: the name row must stay readable.
+            for (name, colour) in [("Alexandra", ProfileColor.orange), ("Benjamin", .green), ("Charlotte", .purple)] {
+                modelContext.insert(Profile(name: name, color: colour))
+            }
+            try? modelContext.save()
+        }
         if (spec == "arcade" || spec == "partners") && profiles.count < 2 {
             // A sibling with scores, so the leaderboard shows.
             let p = Profile(name: "Alex", color: .orange)
@@ -532,6 +549,8 @@ private struct PlayerPicker: View {
                         Circle().fill(p.color.gradient).frame(width: 26, height: 26)
                             .overlay(Text(String(p.name.prefix(1))).font(.caption.bold()).foregroundStyle(.white))
                         Text(p.name).font(.title3.bold())
+                            .lineLimit(1)
+                            .fixedSize()
                     }
                     .padding(.leading, 8).padding(.trailing, 18).padding(.vertical, 8)
                     .foregroundStyle(selected ? Color.primary : Color.secondary)
