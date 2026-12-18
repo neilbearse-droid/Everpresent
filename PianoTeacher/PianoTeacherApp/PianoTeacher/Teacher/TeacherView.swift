@@ -811,7 +811,7 @@ struct TeacherView: View {
         demoNotes = notes
         phase = .demonstrating
         mood = .dancing
-        await ear.demo(notes, then: wait?.expected ?? [])
+        await ear.demo(notes, then: wait?.expected ?? [], listen: c.kind != .explain)
     }
 
     private func startListening(_ c: Challenge) {

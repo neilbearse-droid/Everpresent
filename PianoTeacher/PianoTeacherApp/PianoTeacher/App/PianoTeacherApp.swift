@@ -18,6 +18,7 @@ struct PianoTeacherApp: App {
     var body: some Scene {
         WindowGroup {
             HomeView()
+                .overlay { ListenCue() }
                 .environment(ear)
                 .environment(voice)
                 .environment(player)

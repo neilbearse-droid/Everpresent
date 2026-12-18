@@ -196,7 +196,7 @@ struct PipSaysView: View {
                 try? await Task.sleep(for: .seconds(gap * 0.9))
                 lit = nil
             }
-            await ear.demo(notes, then: Self.set(game.expected))
+            await ear.demo(notes, then: Self.set(game.expected), listen: true)
             lights.cancel()
             lit = nil
             guard !Task.isCancelled else { return }

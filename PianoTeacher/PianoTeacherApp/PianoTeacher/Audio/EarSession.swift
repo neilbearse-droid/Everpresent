@@ -168,6 +168,11 @@ final class EarSession {
     /// True while the teacher is playing through the speaker. The ear
     /// judges nothing then, so the iPad never marks its own playing.
     private(set) var isDemonstrating = false
+    /// True while the teacher plays something the kid should listen to and
+    /// then copy (not chimes or applause).
+    private(set) var listening = false
+    /// Bumped when a listen-then-copy demo finishes: time for "Your turn!".
+    private(set) var yourTurnSerial = 0
     /// Seconds since the current demo started (for lighting keys), via
     /// `demoStartedAt`.
     private(set) var demoStartedAt: Date?
@@ -190,7 +195,7 @@ final class EarSession {
     /// Plays `notes` in the teacher's voice, in tune with the family piano.
     /// Returns when the sound has died away. The ear is deaf meanwhile and
     /// starts listening for `then` afterwards.
-    func demo(_ notes: [DemoNote], then expected: Set<Int>) async {
+    func demo(_ notes: [DemoNote], then expected: Set<Int>, listen: Bool = false) async {
         demoSerial += 1
         let serial = demoSerial
         mic.stopPlaying()
@@ -207,6 +212,8 @@ final class EarSession {
         }.value
         guard serial == demoSerial else { return }
         demoStartedAt = Date()
+        // "Listen, then copy me": the whole screen says so (see ListenCue).
+        listening = listen
         let length = Double(samples.count) / rate
         demoLength = length
         if mic.isRunning && mic.engineIsRunning {
@@ -230,6 +237,8 @@ final class EarSession {
         try? await Task.sleep(for: .milliseconds(250))
         guard serial == demoSerial else { return }
         isDemonstrating = false
+        if listening { yourTurnSerial += 1 }
+        listening = false
         demoStartedAt = nil
         // A screen that arrived during the demo wins over the demo's `then`.
         expect(expectSerial == expectAtStart ? expected : (lastExpected ?? []))
@@ -265,6 +274,7 @@ final class EarSession {
         }
         guard serial == demoSerial else { return }
         isDemonstrating = false
+        listening = false
         demoStartedAt = nil
         // Listen for whatever was asked for while the audience clapped.
         mic.pipeline.expect(lastExpected ?? [])
@@ -276,6 +286,7 @@ final class EarSession {
         demoSerial += 1
         mic.stopPlaying()
         isDemonstrating = false
+        listening = false
         demoStartedAt = nil
         // Back to listening for what the screen wants now.
         if wasDemo { mic.pipeline.expect(lastExpected ?? []) }

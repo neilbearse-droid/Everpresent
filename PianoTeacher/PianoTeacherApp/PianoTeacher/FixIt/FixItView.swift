@@ -100,7 +100,7 @@ struct FixItView: View {
         demoing = true
         line = "Listen first. Then copy me, nice and slow."
         Task {
-            await ear.demo(Teacher.demo(of: mission, tempoScale: 0.6), then: session.expected)
+            await ear.demo(Teacher.demo(of: mission, tempoScale: 0.6), then: session.expected, listen: true)
             demoing = false
             line = FixIt.streakLine(runs)
         }

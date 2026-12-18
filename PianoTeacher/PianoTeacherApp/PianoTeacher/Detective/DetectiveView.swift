@@ -176,7 +176,7 @@ struct DetectiveView: View {
         demoing = true
         ear.expect([])
         demoTask = Task {
-            await ear.demo(notes, then: [])
+            await ear.demo(notes, then: [], listen: true)
             guard !Task.isCancelled else { return }
             demoing = false
             after()
