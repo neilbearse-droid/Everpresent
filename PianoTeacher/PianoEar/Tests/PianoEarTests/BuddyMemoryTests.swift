@@ -61,3 +61,20 @@ import Testing
         #expect(goal.kind == .exam && goal.daysLeft == nil)
     }
 }
+
+@Suite struct ReminderTests {
+    @Test func remindersCountDownToTheRecital() {
+        let goal = NextGoal(kind: .recital, title: "Spring recital", detail: "Minuet in G", daysLeft: 3, progress: 0.5)
+        #expect(BuddyMemory.reminder(buddy: .pip, name: "Sam", goal: goal, daysAhead: 0).body.contains("3 days"))
+        #expect(BuddyMemory.reminder(buddy: .pip, name: "Sam", goal: goal, daysAhead: 2).body.contains("tomorrow"))
+        #expect(BuddyMemory.reminder(buddy: .pip, name: "Sam", goal: goal, daysAhead: 3).body.contains("day!"))
+        // After the recital: everyday reminders again.
+        #expect(!BuddyMemory.reminder(buddy: .pip, name: "Sam", goal: goal, daysAhead: 5).body.contains("recital"))
+    }
+
+    @Test func everydayRemindersVary() {
+        let bodies = Set((0..<7).map { BuddyMemory.reminder(buddy: .roo, name: "Alex", goal: nil, daysAhead: $0).body })
+        #expect(bodies.count == 7)
+        #expect(BuddyMemory.reminder(buddy: .roo, name: nil, goal: nil, daysAhead: 0).title == "Roo is at the piano")
+    }
+}

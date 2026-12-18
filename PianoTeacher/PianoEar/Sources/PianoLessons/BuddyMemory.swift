@@ -129,6 +129,33 @@ public enum BuddyMemory {
         return "Welcome back\(who)! Ready when you are."
     }
 
+    /// A practice reminder for a day `daysAhead` from now (0 = today), in
+    /// the buddy's voice. Counts the goal down; varies by day so it never
+    /// reads like a nag.
+    public static func reminder(buddy: Buddy, name: String?, goal: NextGoal?, daysAhead: Int) -> (title: String, body: String) {
+        let who = name ?? "friend"
+        let title = "\(buddy.name) is at the piano"
+        if let g = goal, let d = g.daysLeft.map({ $0 - daysAhead }), d >= 0,
+           g.kind == .recital || g.kind == .concert {
+            switch d {
+            case 0: return (title, "It's \(g.title) day! A gentle warm-up and one slow breath. You're ready, \(who).")
+            case 1: return (title, "\(g.title) is tomorrow. One easy run-through today, then rest.")
+            default: return (title, "\(d) days to \(g.title). Ten minutes today keeps \(g.detail) shining.")
+            }
+        }
+        let lines = [
+            "Ten minutes of piano today, \(who)? I've got a warm-up ready.",
+            "Your fingers remember more when you play a little every day. Come say hi!",
+            "I learned a new joke… just kidding, I learned a new warm-up. Want to try it?",
+            "Today's practice is ready: something new, something old, and something fun.",
+            "A tiny bit of practice beats a big bit once a week. See you at the piano?",
+            "Your piano misses you, \(who). So do I!",
+            "Quick one today? Even five minutes counts.",
+        ]
+        let seed = (daysAhead + who.count) % lines.count
+        return (title, lines[seed])
+    }
+
     /// A course song, a lesson, or one of my pieces, by title. Nil for
     /// drills and other behind-the-scenes ids.
     static func pieceTitle(_ id: String) -> String? {

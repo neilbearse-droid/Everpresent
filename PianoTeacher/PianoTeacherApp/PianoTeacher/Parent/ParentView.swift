@@ -8,6 +8,11 @@ import SwiftUI
 struct ParentView: View {
     @Environment(VoiceCommands.self) private var voice
     @Environment(PlayerState.self) private var player
+    @Environment(EarSession.self) private var ear
+    @AppStorage(Reminders.enabledKey) private var remindersOn = false
+    @AppStorage(Reminders.hourKey) private var reminderHour = 16
+    @AppStorage(Reminders.minuteKey) private var reminderMinute = 30
+    @State private var pairingKeyboard = false
     @Query(sort: \Profile.createdAt) private var profiles: [Profile]
     @Query private var logs: [PracticeLog]
     @Query(sort: \LessonResult.playedAt, order: .reverse) private var results: [LessonResult]
@@ -63,6 +68,33 @@ struct ParentView: View {
                         Toggle("Show note names and keyboard (helpers)", isOn: $showHelpers)
                         Toggle("Victory chimes", isOn: $chimes)
                         Toggle("Voice buttons (say \u{201C}Let\u{2019}s go\u{201D} to press)", isOn: Bindable(voice).enabled)
+                        Divider()
+                        Text("Practice reminders").font(.headline)
+                        Toggle("A daily nudge from \(player.buddy.name)", isOn: $remindersOn)
+                            .onChange(of: remindersOn) { _, on in
+                                Task {
+                                    if on, !(await Reminders.requestPermission()) { remindersOn = false }
+                                    Reminders.refresh(buddy: player.buddy, name: player.name, goal: nil, practisedToday: false)
+                                }
+                            }
+                        if remindersOn {
+                            DatePicker("Time", selection: Binding(
+                                get: { Calendar.current.date(from: DateComponents(hour: reminderHour, minute: reminderMinute)) ?? Date() },
+                                set: { d in
+                                    let c = Calendar.current.dateComponents([.hour, .minute], from: d)
+                                    reminderHour = c.hour ?? 16; reminderMinute = c.minute ?? 30
+                                    Reminders.refresh(buddy: player.buddy, name: player.name, goal: nil, practisedToday: false)
+                                }), displayedComponents: .hourAndMinute)
+                            Text("Skipped on days they've already practised. It counts down to a recital or concert when one is planned.")
+                                .font(.footnote).foregroundStyle(.secondary)
+                        }
+                        Divider()
+                        Text("Digital piano").font(.headline)
+                        LabeledContent("Keyboard", value: ear.keyboardName ?? "None connected")
+                        Button("Pair a Bluetooth MIDI keyboard", systemImage: "dot.radiowaves.left.and.right") { pairingKeyboard = true }
+                        Text("Plug a digital piano in with a USB cable (USB-C, or Apple's camera adapter), or pair it over Bluetooth. The app then reads the keys directly: every note heard perfectly, and how hard each key was pressed.")
+                            .font(.footnote).foregroundStyle(.secondary)
+                        Divider()
                         Stepper("Daily goal: \(dailyGoal) XP", value: $dailyGoal, in: 20...150, step: 10)
                         LabeledContent("Play-mode timing offset", value: "\(Int((latency * 1000).rounded())) ms")
                         Text("Run Timing Check from the home screen to measure it on this piano.")
@@ -92,6 +124,7 @@ struct ParentView: View {
         .screenBackground(.indigo)
         .navigationTitle("Grown-ups")
         .sheet(item: $editing) { target in ProfileEditor(target: target) }
+        .sheet(isPresented: $pairingKeyboard) { BluetoothMIDIPicker().ignoresSafeArea() }
     }
 }
 

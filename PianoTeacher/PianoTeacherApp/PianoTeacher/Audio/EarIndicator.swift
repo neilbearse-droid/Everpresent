@@ -7,6 +7,21 @@ struct EarIndicator: View {
     @Environment(EarSession.self) private var ear
 
     var body: some View {
+        if let name = ear.keyboardName {
+            // A digital piano: no guessing needed.
+            Label(name, systemImage: "pianokeys")
+                .font(.subheadline.bold())
+                .lineLimit(1)
+                .foregroundStyle(.green)
+                .padding(.horizontal, 14).padding(.vertical, 10)
+                .glassCapsule()
+                .accessibilityLabel("Listening to \(name)")
+        } else {
+            micChip
+        }
+    }
+
+    private var micChip: some View {
         TimelineView(.periodic(from: .now, by: 0.1)) { _ in
             let alive = ear.status == .running && ear.secondsSinceSound < 0.8
             let level = alive ? Double(max(0, min(1, (ear.frame?.loudestDB ?? 0) / 30))) : 0

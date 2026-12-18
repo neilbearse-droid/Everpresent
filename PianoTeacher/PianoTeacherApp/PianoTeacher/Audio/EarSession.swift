@@ -51,6 +51,15 @@ final class EarSession {
     @ObservationIgnored private var holders = 0
     @ObservationIgnored private var observers: [NSObjectProtocol] = []
 
+    // A digital piano plugged in by USB or Bluetooth MIDI. While one is
+    // connected its key presses are the truth and the microphone's guesses
+    // are ignored (the mic still runs, for the watchdog and recordings).
+    /// The keyboard's name, or nil when none is connected.
+    private(set) var keyboardName: String?
+    @ObservationIgnored private let keyboard = MIDIKeyboard()
+    @ObservationIgnored private var keys = KeyboardChecker()
+    @ObservationIgnored private var keyTicker: Task<Void, Never>?
+
     init() {
         measurementMode = UserDefaults.standard.object(forKey: "measurementMode") as? Bool ?? true
         mic.useMeasurementMode = measurementMode
@@ -58,6 +67,49 @@ final class EarSession {
             Task { @MainActor in self?.apply(update) }
         }
         observeAudioSession()
+        keyboard.start(onNote: { [weak self] midi, velocity, time in
+            Task { @MainActor in self?.keyPressed(midi, velocity: velocity, at: time) }
+        }, onChange: { [weak self] name in
+            Task { @MainActor in self?.keyboardChanged(name) }
+        })
+    }
+
+    // MARK: MIDI keyboard
+
+    private func keyboardChanged(_ name: String?) {
+        keyboardName = name
+        keyTicker?.cancel()
+        keyTicker = nil
+        guard name != nil else { return }
+        keys.expect(isDemonstrating ? [] : (lastExpected ?? []))
+        keyTicker = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .milliseconds(50))
+                self?.tickKeys()
+            }
+        }
+    }
+
+    private func keyPressed(_ midi: Int, velocity: Int, at time: TimeInterval) {
+        guard holders > 0, !isDemonstrating else { return }
+        let event = NoteEvent(midi: midi, onsetTime: time, confidence: 1, levelDB: KeyboardChecker.levelDB(velocity: velocity))
+        recentNotes = Array((recentNotes + [event]).suffix(24))
+        if keys.expected != (lastExpected ?? []) { keys.expect(lastExpected ?? []) }
+        if let (verdict, loudness) = keys.noteOn(midi, velocity: velocity, at: time) {
+            publish(verdict)
+            lastLoudness = loudness
+            loudnessSerial += 1
+        }
+    }
+
+    private func tickKeys() {
+        guard holders > 0, !isDemonstrating, let verdict = keys.tick(now: CACurrentMediaTime()) else { return }
+        publish(verdict)
+    }
+
+    private func publish(_ verdict: Verdict) {
+        lastVerdict = verdict
+        verdictSerial += 1
     }
 
     // MARK: Listening
@@ -85,7 +137,7 @@ final class EarSession {
         lastExpected = notes
         expectSerial += 1
         // During a demo the ear stays deaf; the demo's end applies this.
-        if !isDemonstrating { mic.pipeline.expect(notes) }
+        if !isDemonstrating { mic.pipeline.expect(notes); keys.expect(notes) }
     }
 
     /// Records raw microphone samples (the microphone must be running).
@@ -317,6 +369,8 @@ final class EarSession {
         if let f = update.frame { frame = f; lastFrameAt = Date() }
         // Anything heard during a demonstration is the iPad itself.
         if isDemonstrating { return }
+        // A MIDI keyboard knows exactly what was played; ignore the mic's guesses.
+        if keyboardName != nil { return }
         for v in update.verdicts {
             lastVerdict = v
             verdictSerial += 1

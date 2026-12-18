@@ -683,6 +683,11 @@ private struct ContinueHero: View {
         .padding(.horizontal, 26).padding(.vertical, 18)
         .frame(maxWidth: .infinity)
         .glassPanel(cornerRadius: 34, tint: player.tint.opacity(0.25))
+        .task(id: "\(player.currentID?.uuidString ?? "")-\(snap.doneToday)-\(goal.daysLeft ?? -1)") {
+            let start = Calendar.current.startOfDay(for: Date())
+            Reminders.refresh(buddy: player.buddy, name: player.name, goal: goal,
+                              practisedToday: snap.records.contains { $0.date >= start && $0.isPlaying })
+        }
     }
 
     private func nextGoal(_ records: [PlayRecord]) -> NextGoal {
