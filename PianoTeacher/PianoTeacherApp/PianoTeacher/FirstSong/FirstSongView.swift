@@ -394,8 +394,12 @@ struct FirstSongView: View {
         ear.expect([target[index]])
         switch stage {
         case .walk:
-            if index == 4 { say("Pinky on G! Now walk back down to your thumb: 4, 3, 2, 1.", .cheering) }
-            else if index == 1 { say("Yes! Keep going up, one finger at a time.", .cheering) }
+            switch index {
+            case 1: say("Yes! Keep going up, one finger at a time.", .cheering)
+            case 4: say("Last one up: finger 5, your pinky.", .listening)
+            case 5: say("Pinky on G! Now walk back down to your thumb: 4, 3, 2, 1.", .cheering)
+            default: break
+            }
         case .learn, .whole:
             let praise = ["Yes!", "Nice!", "That's it!", "Keep going!", "Beautiful!"]
             if index % 3 == 0 { say(praise[(index / 3) % praise.count] + " Follow the glowing key.", .cheering) }
