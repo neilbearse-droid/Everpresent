@@ -197,7 +197,7 @@ struct TeacherView: View {
 
     @ViewBuilder
     private var challengeArea: some View {
-        if let c = run.current {
+        if let c = onScreen {
             VStack(spacing: 16) {
                 HStack {
                     Label(title(for: c.kind), systemImage: symbol(for: c.kind))
@@ -494,7 +494,7 @@ struct TeacherView: View {
 
     private var bottomArea: some View {
         VStack(spacing: 14) {
-            if let c = run.current, c.listens {
+            if let c = onScreen, c.listens {
                 PianoKeyboardView(range: keyboardRange,
                                   expected: litKeys(c),
                                   correct: phase == .correct ? (wait?.steps.last?.notes ?? []) : [],
@@ -516,7 +516,7 @@ struct TeacherView: View {
                     }
             }
             HStack(spacing: 16) {
-                if let c = run.current, c.listens, phase == .listening {
+                if let c = onScreen, c.listens, phase == .listening {
                     if c.demonstratesFirst {
                         Button("Hear it again", systemImage: "speaker.wave.2.fill", action: replay)
                             .glassButton()
@@ -644,7 +644,7 @@ struct TeacherView: View {
     }
 
     private var keyboardRange: ClosedRange<Int> {
-        let notes = lesson.events.flatMap(\.notes) + (run.current?.choices ?? [])
+        let notes = lesson.events.flatMap(\.notes) + (onScreen?.choices ?? [])
         var lo = (notes.min() ?? 60) - 4
         var hi = (notes.max() ?? 72) + 4
         if hi - lo < 24 { let pad = (24 - (hi - lo)) / 2; lo -= pad; hi += pad }
@@ -671,8 +671,17 @@ struct TeacherView: View {
 
     // MARK: - Flow
 
+    /// The challenge on screen. While a right answer is being celebrated
+    /// the run has already moved on, but the screen must keep showing the
+    /// question just answered: drawing the next one in its "correct" state
+    /// would light up its answer before the kid has seen it.
+    private var onScreen: Challenge? {
+        phase == .correct ? (justDone ?? run.current) : run.current
+    }
+
     private func begin() {
         guard let c = run.current else { finish(); return }
+        justDone = nil
         heardWrong = []
         pickedWrong = nil
         mistakesHere = 0
@@ -890,6 +899,7 @@ struct TeacherView: View {
             // Reading an idea or a story: a quick, quiet step forward.
             ear.cancelDemo()
             withAnimation(.spring) {
+                justDone = c
                 lastXP = run.complete()
                 phase = .correct
             }
@@ -918,6 +928,7 @@ struct TeacherView: View {
         if c.kind == .nameNote, let a = c.answer { line = "Yes, that's \(letter(a))! " + line }
         mood = .cheering
         withAnimation(.spring) {
+            justDone = c
             lastXP = run.complete()
             phase = .correct
         }
@@ -1027,6 +1038,7 @@ struct TeacherView: View {
     }
 
     @State private var didSave = false
+    @State private var justDone: Challenge?
 
     private func finish() {
         ear.expect([])
