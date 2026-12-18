@@ -285,7 +285,9 @@ def seq(hand, items, fingers=None):
 R1 = RH_FINGER
 # ---- Learn lessons: a short example piece for each concept -----------------
 L += [
- song('learn-keyboard', 'Meet the Keyboard', 'Low and high, black-key groups, and middle C.', [
+ song('learn-hello-piano', 'Hello, Piano', 'Your very first minutes: how to sit, high and low, white and black keys.', [
+    seq('right', [('C5',q),('C5',q),('C5',h), ('C4',q),('C4',q),('C4',h), ('C5',q),('C4',q),('C5',q),('C4',q), ('C4',w)], {'C4':2,'C5':2})], 'right'),
+ song('learn-keyboard', 'Finding C', 'Black-key groups, every C, and middle C.', [
     seq('right', [('C4',q),('C4',q),('C4',h), ('C5',q),('C5',q),('C5',h), ('C4',w)], {'C4':1,'C5':1})], 'right'),
  song('learn-music-alphabet', 'The Music Alphabet', 'Seven letters, A to G, then they repeat.', [
     seq('right', [('C4',q),('D4',q),('E4',q),('F4',q), ('G4',h),('G4',h), ('G4',q),('F4',q),('E4',q),('D4',q), ('C4',w)], R1)], 'right'),
@@ -739,7 +741,7 @@ L.append(tune('song-riff-machine', 'Riff Machine', 'An original blues riff that 
 COURSE = [
  ('First Steps', 'Never played before? Start here.', [
    ('Meet the Keyboard', 'Low, high, and where C lives', 'blue',
-     ['learn-keyboard', 'learn-music-alphabet', '14-find-every-c', '01-middle-c', '02-c-d-e']),
+     ['learn-hello-piano', 'learn-keyboard', 'learn-music-alphabet', '14-find-every-c', '01-middle-c', '02-c-d-e']),
    ('Fingers and Beat', 'Finger numbers and a steady pulse', 'purple',
      ['learn-finger-numbers', 'learn-steady-beat', '03-five-finger-walk', 'practice-beat-patterns', '17-mary-had-a-little-lamb', 'song-jingle-bells-easy']),
    ('Reading Music', 'The treble staff, steps and skips', 'teal',
@@ -799,7 +801,7 @@ COURSE = [
  ]),
 ]
 CONCEPT_OF = {
- 'learn-keyboard':'keyboard', 'learn-music-alphabet':'music-alphabet', 'learn-finger-numbers':'finger-numbers',
+ 'learn-hello-piano':'hello-piano', 'learn-keyboard':'keyboard', 'learn-music-alphabet':'music-alphabet', 'learn-finger-numbers':'finger-numbers',
  'learn-steady-beat':'steady-beat', 'learn-treble-staff':'treble-staff', 'learn-steps-skips':'steps-skips',
  'learn-bass-clef':'bass-clef', 'learn-eighth-notes':'eighth-notes', 'learn-rests':'rests', 'learn-three-four':'three-four',
  'learn-hands-together':'hands-together', 'learn-intervals':'intervals', 'learn-sharps-flats':'sharps-flats',

@@ -30,6 +30,15 @@ struct CalibrationView: View {
                 Text(title).font(.display(42, weight: .bold)).multilineTextAlignment(.center)
                     .contentTransition(.opacity)
                 Text(detail).font(.title2).multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 700)
+                // Never played before? Show exactly which key.
+                if let key = keyToPlay {
+                    PianoKeyboardView(range: 53...76, expected: [key], showNames: true)
+                        .frame(maxWidth: 620)
+                        .frame(height: 110)
+                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                    Text("The glowing key, near the middle of your piano.")
+                        .font(.headline).foregroundStyle(.secondary)
+                }
             }
             .padding(36)
             .glassPanel(cornerRadius: 40)
@@ -63,6 +72,14 @@ struct CalibrationView: View {
         .onDisappear { ear.release() }
     }
 
+    private var keyToPlay: Int? {
+        switch step {
+        case .tuning: 69
+        case .loud, .soft: 60
+        default: nil
+        }
+    }
+
     private var title: String {
         switch step {
         case .intro: "Let's set up your piano"
@@ -77,13 +94,13 @@ struct CalibrationView: View {
     private var detail: String {
         switch step {
         case .intro:
-            "Put the iPad on the music stand where it will sit during lessons. This takes about 30 seconds."
+            "Put the iPad on the music stand where it will sit during lessons. A grown-up can help with this part. It takes about 30 seconds."
         case .silence:
             busy ? "Listening to the room for 2 seconds..." : "When you press Start, keep the room quiet for 2 seconds."
         case .tuning:
-            busy ? "Listening..." : "Press Start, then play A (the white key between G and B, just above middle C) once and let it ring."
+            busy ? "Listening..." : "Find the group of THREE black keys nearest the middle of the piano. Press Start, then play the white key between the 2nd and 3rd of them, once, and let it ring."
         case .loud:
-            busy ? "Listening..." : "Press Start, then play middle C as loudly as you comfortably can."
+            busy ? "Listening..." : "Middle C is the white key just left of the two black keys nearest the middle of the piano. Press Start, then play it as loudly as you comfortably can."
         case .soft:
             busy ? "Listening..." : "Press Start, then play middle C as softly as you can while still making a sound."
         case .done:

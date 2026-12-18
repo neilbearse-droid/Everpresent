@@ -24,11 +24,21 @@ struct TeacherTests {
             #expect(run.first?.kind == .findNote)
         case .learn:
             // Explain first; every check comes after something was explained.
-            #expect((6...12).contains(run.count), "\(id): \(run.count) challenges")
+            // The very first lesson is longer: it starts from zero.
+            #expect((6...(id == "learn-hello-piano" ? 14 : 12)).contains(run.count), "\(id): \(run.count) challenges")
             #expect(run.first?.kind == .explain)
             #expect(run.filter { $0.kind == .explain }.count >= 2)
         }
-        #expect(run.last?.kind == .readAndPlay)
+        // Before the staff is taught, the lesson ends by copying lit keys.
+        let reads = lesson.lessonKind != .learn || (Concepts.concept(lesson.concept)?.readsMusic ?? true)
+        #expect(run.last?.kind == (reads ? .readAndPlay : .listenAndCopy), "\(id)")
+        // Nothing asks to read music before reading is taught.
+        if Teacher.beforeStaff(lesson) {
+            let asksToRead = run.contains { $0.prompt.lowercased().contains("from the music") || $0.prompt.lowercased().contains("read") }
+            #expect(!asksToRead, "\(id)")
+            let follows = run.filter { $0.kind == .readAndPlay }.allSatisfy { $0.followKeys }
+            #expect(follows, "\(id)")
+        }
         #expect(run.map(\.id) == Array(0..<run.count))
         // Never two of the same kind in a row in songs and practice: it
         // should feel varied. (Learn lessons follow the concept's steps.)
@@ -348,4 +358,22 @@ struct TeacherTests {
             #expect(r.session.isFinished && r.session.wrongAttempts == 0, "\(id)\n\(r.log.suffix(5).joined(separator: "\n"))")
         }
     }
+}
+
+/// The very first lesson starts from zero: sitting, any key, low and high,
+/// black keys, with nothing to read.
+@Test func firstLessonStartsFromZero() throws {
+    let lesson = try #require(LessonLibrary.all.first { $0.id == "learn-hello-piano" })
+    #expect(Course.units.first?.lessonIDs.first == "learn-hello-piano")
+    let run = Teacher.challenges(for: lesson)
+    let anyKeys = run.filter { $0.kind == .playAny }
+    #expect(anyKeys.count >= 3)
+    #expect(anyKeys.first?.choices.isEmpty == true, "first: any key at all")
+    let hinted = anyKeys.allSatisfy { $0.hint != nil }
+    #expect(hinted)
+    let reading = run.contains { $0.kind == .readAndPlay || $0.kind == .findNote || $0.kind == .nameNote }
+    #expect(!reading)
+    // No playing before the first explanation.
+    let opensWithIdeas = run.prefix(3).allSatisfy { $0.kind == .explain }
+    #expect(opensWithIdeas)
 }

@@ -221,6 +221,8 @@ struct TeacherView: View {
                     rhythmCard(c)
                 case .improvise:
                     improvCard(c)
+                case .playAny:
+                    anyKeyCard(c)
                 case .copyByEar:
                     earCard(c)
                 case .explain:
@@ -313,6 +315,31 @@ struct TeacherView: View {
         .padding(30)
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .glassPanel(cornerRadius: 32)
+    }
+
+    /// Play any key: a big friendly hand, and the key that was heard.
+    private func anyKeyCard(_ c: Challenge) -> some View {
+        VStack(spacing: 22) {
+            Image(systemName: phase == .correct ? "hand.thumbsup.fill" : "hand.point.down.fill")
+                .font(.system(size: 80))
+                .foregroundStyle(phase == .correct ? Color.green : Color.accentColor)
+                .symbolEffect(.bounce, options: .repeating.speed(0.4), isActive: phase == .listening)
+            Text(c.prompt)
+                .font(.title.weight(.bold))
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            if let m = improvNotes.last {
+                Text(Piano.isBlack(m) ? "Black key" : (m < 48 ? "Low" : (m > 72 ? "High" : "Middle")))
+                    .font(.title3.weight(.heavy))
+                    .padding(.horizontal, 18).padding(.vertical, 8)
+                    .glassCapsule(tint: phase == .correct ? .green : .orange)
+                    .transition(.scale.combined(with: .opacity))
+            }
+        }
+        .padding(30)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .glassPanel(cornerRadius: 32)
+        .animation(.spring(duration: 0.35, bounce: 0.4), value: improvNotes)
     }
 
     /// Copy by ear: no notation, just a row of dots for the notes to find.
@@ -564,6 +591,7 @@ struct TeacherView: View {
         case .copyByEar: "Copy by ear"
         case .putTogether: "Put it together"
         case .improvise: "Duet"
+        case .playAny: "Your turn"
         case .spotPractice: "Tricky bit"
         case .listenAndCopy: "Listen and copy"
         case .whichNote: "Ear training"
@@ -582,6 +610,7 @@ struct TeacherView: View {
         case .copyByEar: "ear.and.waveform"
         case .putTogether: "link"
         case .improvise: "music.quarternote.3"
+        case .playAny: "hand.point.up.left.fill"
         case .spotPractice: "scope"
         case .listenAndCopy: "repeat"
         case .whichNote: "ear"
@@ -606,12 +635,13 @@ struct TeacherView: View {
         guard phase == .listening else { return [] }
         if c.kind == .rhythmEcho { return c.answer.map { [$0] } ?? [] }
         if c.kind == .improvise { return Set(c.choices) }
+        if c.kind == .playAny { return revealed || mistakesHere >= 2 ? Set(c.choices) : [] }
         guard let wait else { return [] }
         // By ear: no lit keys until the kid asks or gets stuck.
         if c.kind == .copyByEar { return revealed || mistakesHere >= 2 ? wait.expected : [] }
         // Helpers on: always show the next keys. Off: only after a
         // couple of misses or "Show me".
-        if showHelpers || revealed || mistakesHere >= 2 || c.kind == .findNote { return wait.expected }
+        if showHelpers || revealed || mistakesHere >= 2 || c.kind == .findNote || c.followKeys { return wait.expected }
         return []
     }
 
@@ -652,7 +682,14 @@ struct TeacherView: View {
     }
 
     private var keyboardRange: ClosedRange<Int> {
-        let notes = lesson.events.flatMap(\.notes) + (onScreen?.choices ?? []) + hands.flatMap(\.keys)
+        // Play any key: show a stretch of keys (e.g. the low end) only
+        // when it is one run of keys, not every black key on the piano.
+        var choices = onScreen?.choices ?? []
+        if onScreen?.kind == .playAny {
+            let ok = !choices.isEmpty && (choices.max()! - choices.min()! + 1 == choices.count)
+            choices = ok ? choices.filter { (36...96).contains($0) } : []
+        }
+        let notes = lesson.events.flatMap(\.notes) + choices + hands.flatMap(\.keys)
         var lo = (notes.min() ?? 60) - 4
         var hi = (notes.max() ?? 72) + 4
         if hi - lo < 24 { let pad = (24 - (hi - lo)) / 2; lo -= pad; hi += pad }
@@ -731,7 +768,9 @@ struct TeacherView: View {
     @discardableResult
     private func handCue(_ c: Challenge) -> Bool {
         let plays: Set<Challenge.Kind> = [.findNote, .copyByEar, .listenAndCopy, .putTogether, .spotPractice, .readAndPlay, .rhythmEcho]
-        guard plays.contains(c.kind), !c.phrase.events.isEmpty else { hands = []; return false }
+        // Hand positions come after finger numbers are taught.
+        let fingersOrder = LessonLibrary.all.first { $0.id == "learn-finger-numbers" }?.order ?? 0
+        guard plays.contains(c.kind), !c.phrase.events.isEmpty, lesson.order >= fingersOrder else { hands = []; return false }
         let now = HandPosition.start(of: c.phrase)
         hands = now
         guard !now.isEmpty, now != toldHands else { return false }
@@ -798,6 +837,10 @@ struct TeacherView: View {
             improvSince = ear.recentNotes.last?.onsetTime ?? -.infinity
             ear.expect([])
             line = "Your turn! Answer me."
+        case .playAny:
+            improvNotes = []
+            improvSince = ear.recentNotes.last?.onsetTime ?? -.infinity
+            ear.expect([])
         default:
             ear.expect(wait?.expected ?? [])
             if c.demonstratesFirst {
@@ -826,6 +869,12 @@ struct TeacherView: View {
     /// Help: Pip plays the next note(s) and lights the keys. Costs XP.
     private func showMe() {
         guard let c = run.current else { return }
+        if c.kind == .playAny {
+            run.noteHelp()
+            revealed = true
+            line = c.choices.isEmpty ? "Any key works! Press one down with your pointer finger." : "I've lit up keys you can use. Play any one of them."
+            return
+        }
         if c.kind == .rhythmEcho || c.kind == .improvise {
             // No single right note: just play it again, slower for rhythm.
             run.noteHelp()
@@ -1059,8 +1108,11 @@ struct TeacherView: View {
     }
 
     /// Improvise: collect what the kid plays; done once they come home.
+    /// Play any key: done as soon as one of the allowed keys sounds.
     private func heardNotes() {
-        guard phase == .listening, let c = run.current, c.kind == .improvise else { return }
+        guard phase == .listening, let c = run.current else { return }
+        if c.kind == .playAny { heardAnyKey(c); return }
+        guard c.kind == .improvise else { return }
         let fresh = ear.recentNotes.filter { $0.onsetTime > improvSince }
         guard let last = fresh.last else { return }
         improvSince = last.onsetTime
@@ -1074,6 +1126,35 @@ struct TeacherView: View {
         } else if improvNotes.count >= ImprovJudge.minimumNotes + 4 {
             line = "Love it! Now land on \(letter(home)) to finish."
         }
+    }
+
+    private func heardAnyKey(_ c: Challenge) {
+        let fresh = ear.recentNotes.filter { $0.onsetTime > improvSince }
+        guard let last = fresh.last else { return }
+        improvSince = last.onsetTime
+        let notes = fresh.map(\.midi)
+        if let hit = notes.first(where: { c.choices.isEmpty || c.choices.contains($0) }) {
+            improvNotes = [hit]
+            spark([hit])
+            succeed(c)
+            line = Self.anyKeyPraise(hit, counter: counter) + " " + line
+        } else {
+            improvNotes = [last.midi]
+            heardWrong = [last.midi]
+            mistakesHere += 1
+            mood = .oops
+            line = (c.hint ?? "Nearly! Try another key.") + (mistakesHere >= 2 ? " I've lit up some keys for you." : "")
+        }
+    }
+
+    /// "Low and rumbly!", "That's a black key!", "That's C!"
+    private static func anyKeyPraise(_ m: Int, counter: Int) -> String {
+        let letter = Piano.name(m).filter { !$0.isNumber && $0 != "-" }.replacingOccurrences(of: "#", with: "♯")
+        if Piano.isBlack(m) { return "That's a black key!" }
+        if m % 12 == 0 { return m == 60 ? "That's middle C!" : "That's a C!" }
+        if m < 48 { return "Low and rumbly!" }
+        if m > 72 { return "High and tinkly!" }
+        return "You played \(letter)!"
     }
 
     @State private var didSave = false

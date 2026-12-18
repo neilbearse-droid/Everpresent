@@ -1,6 +1,6 @@
 {
  "id": "15-steps-and-skips",
- "order": 14,
+ "order": 15,
  "title": "Steps and Skips",
  "summary": "A step goes to the next key; a skip jumps over one.",
  "tempo": 80,

@@ -131,6 +131,9 @@ public struct Challenge: Sendable, Identifiable, Equatable {
         case quiz
         /// Story time: who wrote the song, when, and one surprising fact.
         case story
+        /// Press a key: any key in `choices` counts (empty means any key at
+        /// all). For the very first minutes at a piano.
+        case playAny
     }
 
     public var id: Int
@@ -158,6 +161,11 @@ public struct Challenge: Sendable, Identifiable, Equatable {
     public var show: Concept.Show = .nothing
     /// `story` (and its history `quiz`): the card it is about.
     public var storyID: String? = nil
+    /// `playAny`: a nudge after a key outside `choices`.
+    public var hint: String? = nil
+    /// Light the next keys whatever the helper setting (before the kid
+    /// can read music).
+    public var followKeys = false
 
     public init(id: Int, kind: Kind, phrase: Lesson, choices: [Int], answer: Int?,
                 rhythm: [Double] = [], repeats: Int = 1, prompt: String) {
@@ -175,9 +183,9 @@ public struct Challenge: Sendable, Identifiable, Equatable {
     /// The kid answers on the piano (not for naming, quizzes or explaining).
     public var listens: Bool { kind != .nameNote && kind != .quiz && kind != .explain && kind != .story }
     /// Judged note by note in wait mode (the others have their own rules).
-    public var usesWaitMode: Bool { listens && kind != .rhythmEcho && kind != .improvise }
+    public var usesWaitMode: Bool { listens && kind != .rhythmEcho && kind != .improvise && kind != .playAny }
     /// The notation is hidden (learning by ear).
-    public var hidesScore: Bool { kind == .copyByEar || kind == .rhythmEcho || kind == .improvise }
+    public var hidesScore: Bool { kind == .copyByEar || kind == .rhythmEcho || kind == .improvise || kind == .playAny }
 }
 
 /// A note to play through the speaker during a demonstration.
@@ -201,15 +209,33 @@ public enum Teacher {
     /// `previous` is the lesson before it on the path, for the review warm-up.
     public static func challenges(for lesson: Lesson, previous: Lesson? = nil) -> [Challenge] {
         let previous = previous ?? previousLesson(before: lesson)
+        var run: [Challenge]
         switch lesson.lessonKind {
         case .learn:
-            if let concept = Concepts.concept(lesson.concept) { return learn(lesson, concept: concept) }
+            if let concept = Concepts.concept(lesson.concept) { run = learn(lesson, concept: concept) }
+            else { run = song(lesson, previous: previous) }
         case .practice:
-            return practice(lesson, concept: Concepts.concept(lesson.concept), previous: previous)
+            run = practice(lesson, concept: Concepts.concept(lesson.concept), previous: previous)
         case .song:
-            break
+            run = song(lesson, previous: previous)
         }
-        return song(lesson, previous: previous)
+        // Before the staff is taught, "read the music" means "follow the
+        // lit keys": the keys always light up and the words say so.
+        if beforeStaff(lesson) {
+            for i in run.indices where run[i].kind == .readAndPlay {
+                run[i].followKeys = true
+                run[i].prompt = "Showtime! Play the whole thing yourself: follow the keys as they light up."
+            }
+        }
+        return run
+    }
+
+    /// True for lessons on the path before "The Treble Staff": the kid can't
+    /// read music yet.
+    public static func beforeStaff(_ lesson: Lesson) -> Bool {
+        let ids = Course.units.flatMap(\.lessonIDs)
+        guard let i = ids.firstIndex(of: lesson.id), let staff = ids.firstIndex(of: "learn-treble-staff") else { return false }
+        return i < staff
     }
 
     /// The lesson before this one on the path (for review).
@@ -263,7 +289,20 @@ public enum Teacher {
                 var c = Challenge(id: 0, kind: .quiz, phrase: lesson, choices: [], answer: answer, prompt: question)
                 c.options = options
                 add(c)
+            case .anyKey(let keys, let text, let hint):
+                var c = Challenge(id: 0, kind: .playAny, phrase: single(lesson, notes: [60], hand: .right),
+                                  choices: keys, answer: nil, prompt: text)
+                c.hint = hint
+                add(c)
             }
+        }
+        guard !lesson.events.isEmpty else { return out }
+        // Before the kid can read music, finish by copying: watch the keys
+        // light up, then play the same.
+        if !concept.readsMusic {
+            add(Challenge(id: 0, kind: .listenAndCopy, phrase: lesson, choices: [], answer: nil,
+                          prompt: "Let's make music! Watch the keys light up as I play, then play the same keys."))
+            return out
         }
         // Then use it in a little piece: hear it with the music, then read it.
         let phrases = Self.phrases(of: lesson)

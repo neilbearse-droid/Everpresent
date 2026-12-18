@@ -28,7 +28,7 @@ exam a human teacher is still needed.
 
 | Stage | Units | Concepts | Songs |
 |---|---|---|---|
-| **First Steps** (never played) | Meet the Keyboard · Fingers and Beat · Reading Music · The Left Hand | keyboard geography, music alphabet, finger numbers, steady beat (♩ 𝅗𝅥 𝅝), treble staff, steps and skips, bass clef | Middle C, Mary Had a Little Lamb, Au Clair de la Lune, Lightly Row, Middle C Position |
+| **First Steps** (never played) | Meet the Keyboard (starts with "Hello, Piano": how to sit, any key, low and high) · Fingers and Beat · Reading Music · The Left Hand | keyboard geography, music alphabet, finger numbers, steady beat (♩ 𝅗𝅥 𝅝), treble staff, steps and skips, bass clef | Middle C, Mary Had a Little Lamb, Au Clair de la Lune, Lightly Row, Middle C Position |
 | **Prep A** | Rhythm Grows · Three Beats · Hands Together | eighth notes, rests, 3/4 and the dotted half, hands together | Hot Cross Buns, Frère Jacques, When the Saints, Amazing Grace, Twinkle, Yankee Doodle |
 | **Prep B** | Intervals · Sharps and Flats · First Chords | 2nds to 5ths (melodic and harmonic), sharps, flats, naturals, triads | Au Clair (hands together), Meet F♯ / B♭, Jingle Bells |
 | **Level 1** | Key Signatures · Dotted Rhythms · Major and Minor | G and F major, dotted quarter, major vs minor five-finger patterns | Minuet in G (both hands), Ode to Joy (both hands), Happy Birthday, Hall of the Mountain King |

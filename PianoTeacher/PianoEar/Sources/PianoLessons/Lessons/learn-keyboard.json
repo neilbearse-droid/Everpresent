@@ -1,8 +1,8 @@
 {
  "id": "learn-keyboard",
- "order": 1,
- "title": "Meet the Keyboard",
- "summary": "Low and high, black-key groups, and middle C.",
+ "order": 2,
+ "title": "Finding C",
+ "summary": "Black-key groups, every C, and middle C.",
  "tempo": 80,
  "timeSignature": [
   4,

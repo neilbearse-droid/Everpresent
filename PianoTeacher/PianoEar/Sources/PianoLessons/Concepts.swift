@@ -34,6 +34,9 @@ public struct Concept: Sendable {
         case echo([Double], key: Int, String)
         /// A multiple-choice question (no piano).
         case quiz(String, [String], answer: Int)
+        /// Press any of these keys (empty: any key at all). The hint is what
+        /// the buddy says after a key outside them.
+        case anyKey([Int], String, hint: String)
     }
 
     /// What practice lessons drill.
@@ -57,6 +60,9 @@ public struct Concept: Sendable {
     public var title: String
     public var steps: [Step]
     public var drill: Drill
+    /// False for the first ideas, before the staff is taught: the lesson
+    /// ends by copying lit keys instead of reading music.
+    public var readsMusic: Bool { !Concepts.beforeStaff.contains(id) }
 }
 
 /// MIDI number from a name like "C4", "F#3" or "Bb4".
@@ -75,7 +81,14 @@ public func midi(_ name: String) -> Int {
 
 private func m(_ names: String) -> [Int] { names.split(separator: " ").map { midi(String($0)) } }
 
+/// Every key on the piano whose note is one of these pitch classes
+/// (0 = C … 11 = B), e.g. every C, or every black key.
+private func everyKey(_ classes: Set<Int>) -> [Int] { (21...108).filter { classes.contains($0 % 12) } }
+
 public enum Concepts {
+    /// Ideas taught before the treble staff: no reading music yet.
+    public static let beforeStaff: Set<String> = ["hello-piano", "keyboard", "music-alphabet", "finger-numbers", "steady-beat"]
+
     public static func concept(_ id: String?) -> Concept? {
         guard let id else { return nil }
         return all.first { $0.id == id }
@@ -83,18 +96,42 @@ public enum Concepts {
 
     public static let all: [Concept] = [
         // MARK: First Steps
-        Concept(id: "keyboard", title: "The keyboard", steps: [
-            .explain("Left is low, right is high. Listen to the difference.", .keys(m("C2 C6"))),
-            .ear(m("C3 D5"), answer: midi("D5"), "Which did I play: the low one or the high one?"),
-            .explain("The black keys come in groups of two and three. They're your map.", .keys(m("C#4 D#4 F#4 G#4 A#4"))),
-            .explain("C is the white key just left of every group of two black keys.", .keys(m("C3 C4 C5"))),
-            .explain("The C nearest the middle of the piano is middle C. It's home base.", .keys([60])),
+        Concept(id: "hello-piano", title: "Hello, piano", steps: [
+            .explain("Welcome! Sit on the front half of the bench, facing the middle of the piano. Feet flat on the floor.", .nothing),
+            .explain("Sit far enough back that your elbows are just in front of your tummy when your hands rest on the keys.", .nothing),
+            .explain("The keyboard at the bottom of my screen is a picture of your piano. When a key lights up there, find the same key on your piano.", .keys([60])),
+            .explain("Use one finger for now, your pointer. Press a key down with the tip of your finger, then let it come back up.", .nothing),
+            .anyKey([], "Press any key you like. Any one at all!", hint: "Press one key down firmly, then let it go."),
+            .explain("Every key makes a different sound. Keys on the left sound low, like a bear. Keys on the right sound high, like a bird.", .keys(m("C2 C6"))),
+            .anyKey(Array(21...47), "Play any key way down on the left. Make a low, rumbly sound.",
+                    hint: "Go further left, down to the low, growly end."),
+            .anyKey(Array(73...108), "Now play any key way up on the right. Make a high, tinkly sound.",
+                    hint: "Go further right, up to the high, tinkly end."),
+            .ear(m("C3 D5"), answer: midi("D5"), "Listen. Did I play a low key or a high key? Play the one you heard."),
+            .explain("The piano has white keys and black keys. The black keys are thinner and sit further back.", .keys(m("C#4 D#4 F#4 G#4 A#4"))),
+            .anyKey(everyKey([1, 3, 6, 8, 10]), "Play any black key.",
+                    hint: "Try one of the thin black keys that sit further back."),
+            .quiz("Where are the low sounds on a piano?", ["On the left", "On the right", "In the middle"], answer: 0),
+        ], drill: Concept.Drill(notes: m("C4"), earSets: [m("C3 D5"), m("G3 E5")])),
+
+        Concept(id: "keyboard", title: "Finding C", steps: [
+            .explain("Look closely at the black keys. They come in little groups: two together, then three together, again and again.", .keys(m("C#4 D#4 F#4 G#4 A#4"))),
+            .anyKey(everyKey([1, 3]), "Find a group of TWO black keys. Play either one.",
+                    hint: "Look for two black keys side by side, with a gap on each side."),
+            .anyKey(everyKey([6, 8, 10]), "Now find a group of THREE black keys. Play any one of them.",
+                    hint: "Look for three black keys in a row."),
+            .explain("Find a group of two black keys. The white key just to the left of it is C. Every group of two has a C beside it.", .keys(m("C3 C4 C5"))),
+            .anyKey(everyKey([0]), "Play any C you can find.",
+                    hint: "Find two black keys together, then play the white key just to their left."),
+            .explain("The C closest to the middle of the piano, right in front of you, is called middle C. It's home base.", .keys([60])),
             .find([60], "Find middle C and play it."),
+            .explain("Seven white keys to the right of middle C is the next C. It sounds like middle C, only higher.", .keys([60, 72])),
             .find([72], "Now find the next C up."),
         ], drill: Concept.Drill(notes: m("C3 C4 C5"), earSets: [m("C3 D5"), m("G3 E5")])),
 
         Concept(id: "music-alphabet", title: "The music alphabet", steps: [
-            .explain("Music uses just seven letters: A B C D E F G. Then it starts again.", .keys(m("A3 B3 C4 D4 E4 F4 G4"))),
+            .explain("Every white key has a letter name. Music uses just seven letters: A B C D E F G. Then it starts again.", .keys(m("A3 B3 C4 D4 E4 F4 G4"))),
+            .explain("Start on middle C and walk right, one white key at a time: C, D, E, F, G, A, B, and then C again.", .keys(m("C4 D4 E4 F4 G4 A4 B4 C5"))),
             .quiz("What comes after G?", ["H", "A", "C"], answer: 1),
             .explain("D sits between the two black keys. E is just right of them.", .keys(m("D4 E4"))),
             .find([62], "Play D: between the two black keys."),
