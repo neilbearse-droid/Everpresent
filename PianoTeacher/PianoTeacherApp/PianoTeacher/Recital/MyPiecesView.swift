@@ -133,7 +133,7 @@ struct MyPiecesView: View {
             .buttonStyle(.plain)
             if showHow {
                 VStack(alignment: .leading, spacing: 8) {
-                    step(1, "Tap Scan sheet music and photograph each page, flat and in good light.")
+                    step(1, "Tap Scan sheet music and photograph each page, flat and in good light. Got a PDF? Choose “Open a PDF” there instead.")
                     step(2, "Check what I read next to the photo. Tap any wrong note to fix it.")
                     step(3, "Page too hard? Tap Ask Claude to read it (needs internet and a grown-up's key).")
                     step(4, "Or import a MusicXML file from a scanning or notation app.")

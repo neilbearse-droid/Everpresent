@@ -1,6 +1,8 @@
+import PDFKit
 import PhotosUI
 import PianoLessons
 import SwiftUI
+import UniformTypeIdentifiers
 import VisionKit
 
 /// Scan music: photograph the pages a teacher handed out. The iPad reads
@@ -14,6 +16,7 @@ struct ScanMusicView: View {
     @State private var pages: [UIImage] = []
     @State private var camera = false
     @State private var picked: [PhotosPickerItem] = []
+    @State private var choosingPDF = false
     @State private var reading = false
     @State private var score: SheetScore?
     @State private var confidence = 1.0
@@ -65,6 +68,16 @@ struct ScanMusicView: View {
                 if !images.isEmpty { read(images, flatten: true) }
             }
         }
+        .fileImporter(isPresented: $choosingPDF, allowedContentTypes: [.pdf]) { result in
+            guard case .success(let url) = result else { return }
+            let images = Self.pages(ofPDF: url)
+            if images.isEmpty {
+                error = "That PDF didn't open. Try saving it again, or take photos of the pages instead."
+            } else {
+                // PDF pages are already flat and straight: no flattening needed.
+                read(images, flatten: false)
+            }
+        }
         .alert("Couldn't read that", isPresented: Binding(get: { error != nil }, set: { if !$0 { error = nil } })) {
             Button("OK") { error = nil }
         } message: {
@@ -102,6 +115,12 @@ struct ScanMusicView: View {
                     }
                     .glassButton(tint: .purple)
                     .controlSize(.large)
+                    Button { choosingPDF = true } label: {
+                        Label("Open a PDF from my teacher", systemImage: "doc.richtext").font(.title3.bold()).frame(maxWidth: .infinity)
+                    }
+                    .glassButton(tint: .indigo)
+                    .controlSize(.large)
+                    .voiceButton("Open a PDF") { choosingPDF = true }
                     tips
                 }
                 Spacer(minLength: 0)
@@ -131,7 +150,7 @@ struct ScanMusicView: View {
             Text("For the best result").font(.headline)
             tip("sun.max", "Bright, even light with no shadow across the page.")
             tip("rectangle.portrait", "The whole page in the photo, as flat and straight as you can.")
-            tip("music.note", "Printed music reads best. Pencil marks are fine.")
+            tip("music.note", "Printed music reads best. Pencil marks are fine. A PDF reads best of all.")
             tip("wand.and.stars", "You'll check every note before it's saved. Hard pages can be sent to Claude to read.")
         }
         .font(.subheadline)
@@ -141,6 +160,36 @@ struct ScanMusicView: View {
 
     private func tip(_ icon: String, _ text: String) -> some View {
         Label { Text(text) } icon: { Image(systemName: icon).foregroundStyle(player.tint) }
+    }
+
+    /// Draws each page of a PDF (up to 8) as a crisp white image, the same
+    /// size a good photo would be, for the sheet reader.
+    static func pages(ofPDF url: URL) -> [UIImage] {
+        let scoped = url.startAccessingSecurityScopedResource()
+        defer { if scoped { url.stopAccessingSecurityScopedResource() } }
+        guard let document = PDFDocument(url: url) else { return [] }
+        var images: [UIImage] = []
+        for i in 0..<min(document.pageCount, 8) {
+            guard let page = document.page(at: i) else { continue }
+            let bounds = page.bounds(for: .mediaBox)
+            guard bounds.width > 0 else { continue }
+            let scale = 2400 / bounds.width
+            let size = CGSize(width: bounds.width * scale, height: bounds.height * scale)
+            let format = UIGraphicsImageRendererFormat()
+            format.scale = 1
+            let image = UIGraphicsImageRenderer(size: size, format: format).image { context in
+                UIColor.white.setFill()
+                context.fill(CGRect(origin: .zero, size: size))
+                let cg = context.cgContext
+                // PDF space is upside down compared with UIKit.
+                cg.translateBy(x: 0, y: size.height)
+                cg.scaleBy(x: scale, y: -scale)
+                cg.translateBy(x: -bounds.minX, y: -bounds.minY)
+                page.draw(with: .mediaBox, to: cg)
+            }
+            images.append(image)
+        }
+        return images
     }
 
     private func read(_ images: [UIImage], flatten: Bool) {
