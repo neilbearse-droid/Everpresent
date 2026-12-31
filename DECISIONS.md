@@ -3,6 +3,78 @@
 Spec §11.7: when the spec is ambiguous, choose the smaller interpretation and
 note it here.
 
+## M75 — Three-consultant sweep: defects fixed, methodology questions listed (2026-12-31)
+
+Three reviewers read the app on three lenses (is the measurement valid; does
+the "what to do" layer work; the product a client touches and the market).
+About 36 findings. Each one acted on here was first confirmed in the code.
+Outside facts in the reviews came from search summaries, not opened pages
+(most hosts are blocked from the build session), so none is used as fact
+below unless the code itself shows it.
+
+**Fixed (plain defects, no change to what is measured):**
+
+1. **Run cost reached clients.** The client runs table had a Cost column,
+   `GET /api/tenant/runs` and the run detail returned `cost_usd` and every
+   cost counter, the raw answer carried its cost, and the run email printed
+   "Run cost". Every tenant route now returns a run through `client_run`
+   (no cost, no cost counters); the table takes `showCost` like the detail
+   view; the email gives the spend alert as a percentage only.
+2. **Rotation stalled.** The unforced-probe slice and the paraphrase offset
+   rotated on the global run id, which steps by however many runs other
+   tenants started. With ids stepping by 3, a tenant with 6, 12, 15 or 30
+   questions probed the same third forever. Both now rotate on the tenant's
+   own run count.
+3. **"Stale" would flip tomorrow.** An undated page was stale when its
+   newest year was before the current year, so on 1 January every page
+   whose newest year is 2026 joined the "fix your pages" card. Stale is now
+   a full year behind.
+4. **Files counted as pages AI reads.** `/robots.txt`, the favicon, sitemaps
+   and assets qualified for "pages AI reads but never cites". Only page
+   paths do now.
+5. **Unverified claims in client copy and the draft prompt.** "Enforced in
+   the June and August 2026 spam updates" and "Search Engine Land's
+   September 2026 experiments" are gone (no update has been tied to those
+   formats; neither source was read). The note keeps the dated policy
+   clarification and says the rest is our judgement. "Without
+   Claude-SearchBot, Claude can't show your pages" now says "less likely",
+   which is what M67 already knew.
+6. **Landing page.** "Gemini (browser)" is removed (no adapter exists); the
+   "four times this October" line is undated.
+7. **Cut-off answers are now visible.** An answer that hits the length cap
+   was stored as complete. Every parser now sets `truncated`, the result
+   row keeps it (m46), and the admin run page shows the count. Nothing is
+   excluded or retried yet: that is a methodology question, below.
+
+**Not changed: each needs a decision, because it moves a number clients
+see or what they are told to do.** In rough order of how much it distorts:
+
+- ChatGPT's and Perplexity's headline is the forced-search answer; the
+  unforced one (what most users get) has about a ninth of the data.
+- "Named" counts a brand inside a source link and after "avoid"; a link to
+  godaddy.com counts for GoDaddy while one to hostinger.com does not count
+  for Hostinger (the capitalisation rule).
+- A search that shows no AI Overview counts as "not named", at weight 20.
+- API engines are asked with no user location, so Canadian clients are
+  probably measured as US users.
+- "Real change" is re-tested every run with no correction over time; a
+  simulated steady brand showed a false verdict in nearly every year.
+- The trend chart's visibility score uses invented weights and jumps 25
+  points on one first-place mention.
+- "Proven" on a fix can be awarded to noise (the control is compared by
+  eye, verdicts are re-read every run for 28 days), and the Action Plan
+  still shows the older proof calculation beside the new one.
+- Sub-search "absent" rests on one re-asked answer; found / not-found on
+  Google's top ten for the verbatim question.
+- Sentiment, stability, "winnable now" and the AI Overview type are
+  uncalibrated labels; "not recommended" reads as positive.
+- Crawler plays count unverified (spoofable) hits; the bot table lacks
+  OAI-AdsBot and has undocumented tokens; the access audit's user-agent
+  test fails on any site with fake-bot protection.
+- Product: clients cannot edit anything (nine "ask your contact" dead
+  ends); onboarding is about ten operator steps; drafts are not kept on
+  screen; no API, MCP server or scheduled export; one country, English.
+
 ## M74 — What the money bought; the twin is kept until the model changes (2026-12-07, landed after M73)
 
 1. **Cost by kind of call.** A run's spend was booked per engine only. Each

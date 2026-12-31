@@ -37,6 +37,7 @@ from engine.retrievers.openai_api import (
     ParsedCitation,
     ParsedResponse,
     RetrievalOutcome,
+    responses_truncated,
     should_retry_transport,
 )
 
@@ -117,6 +118,7 @@ def _parse_agent_payload(payload: dict[str, Any]) -> ParsedResponse:
         output_tokens=int(usage.get("output_tokens") or 0),
         model=payload.get("model", ""),
         fanout_queries=fanout,
+        truncated=responses_truncated(payload),
     )
 
 

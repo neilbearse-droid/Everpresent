@@ -31,11 +31,20 @@ export function StatusBadge({ status }: { status: Run["status"] }) {
   );
 }
 
+function cutOff(counts: Record<string, number>): number {
+  return Object.entries(counts)
+    .filter(([k]) => k.startsWith("truncated:"))
+    .reduce((n, [, v]) => n + (v ?? 0), 0);
+}
+
 export function RunsTable({
   runs,
   hrefBase,
   renderActions,
+  showCost = false,
 }: {
+  /** Admin only. Run cost is internal (it reveals the margin). */
+  showCost?: boolean;
   runs: Run[];
   hrefBase: string;
   /** Admin only: a control per row (e.g. Resume on a failed run). */
@@ -54,7 +63,7 @@ export function RunsTable({
           <th>Started by</th>
           <th>Engines</th>
           <th>Answers</th>
-          <th>Cost</th>
+          {showCost && <th>Cost</th>}
           <th>Started</th>
             {renderActions && <th></th>}
         </tr>
@@ -88,7 +97,7 @@ export function RunsTable({
                 </span>
               )}
             </td>
-            <td className="tabular-nums">${run.cost_usd.toFixed(2)}</td>
+            {showCost && <td className="tabular-nums">${(run.cost_usd ?? 0).toFixed(2)}</td>}
             <td className="whitespace-nowrap text-[var(--text-2)]">
               {run.started_at ? new Date(run.started_at).toLocaleString() : "—"}
             </td>
@@ -118,8 +127,13 @@ export function RunDetailView({
       <div className="mb-6 flex flex-wrap items-center gap-3 text-sm text-[var(--text-2)]">
         <StatusBadge status={run.status} />
         <span>started by: {run.trigger}</span>
-        {showCost && <span>cost: ${run.cost_usd.toFixed(4)}</span>}
+        {showCost && <span>cost: ${(run.cost_usd ?? 0).toFixed(4)}</span>}
         <span>citations: {run.counts.citations ?? 0}</span>
+        {showCost && cutOff(run.counts) > 0 && (
+          <span title="Answers that stopped at the length cap, so the end is missing">
+            cut off at the length cap: {cutOff(run.counts)}
+          </span>
+        )}
         {run.error && <span className="text-[var(--warn-t)]">{run.error}</span>}
       </div>
       {cost && cost.engines.length > 0 && (

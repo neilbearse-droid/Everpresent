@@ -567,10 +567,10 @@ def action_plan(session: Session, tenant_id: int) -> dict:
 
 # Queries whose natural self-published answer is a self-ranked list: "best X",
 # "top 10 X", "cheapest X", "X alternatives", with or without a count or year.
-# Google extended its spam policies to manipulating generative AI responses on
-# 15 May 2026 and enforced them in the June and August 2026 spam updates;
-# self-ranked "best of" lists and scaled "alternatives" pages are the exposed
-# formats. Comparison questions ("X vs Y") are not in this set: the brief
+# Google says its spam policies apply to attempts to manipulate generative AI
+# responses (clarified 15 May 2026). No update has been tied to these formats,
+# so the note states the policy and our reasoning, nothing more. Comparison
+# questions ("X vs Y") are not in this set: the brief
 # itself asks for an honest comparison table. For the listed forms the safe
 # play is earned placement on third-party lists, not publishing your own
 # ranking.
@@ -587,12 +587,10 @@ def _spam_risk(query: str) -> dict | None:
         "level": "high",
         "note": (
             "Don't answer this with your own ranked 'best X' list or an "
-            "'alternatives' page. These earn few AI mentions and carry spam risk: in "
-            "Search Engine Land's September 2026 experiments, placement on third-party "
-            "lists drove far more AI mentions than brands' own lists, and Google's spam "
-            "policies have covered manipulating AI answers since May 15, 2026, enforced "
-            "in the June and August 2026 spam updates; self-ranked 'best of' lists and "
-            "scaled 'alternatives' pages are the exposed formats. Earn a place "
+            "'alternatives' page. Google clarified on May 15, 2026 that its spam policies "
+            "apply to attempts to manipulate AI answers. Self-ranked 'best of' lists "
+            "and scaled 'alternatives' pages are the formats most open to that reading "
+            "(our judgement; no study measures it). Earn a place "
             "on the third-party pages engines already cite (target sources), and "
             "publish an honest comparison that says where competitors fit better."
         ),

@@ -18,7 +18,6 @@ export const ENGINES = {
   seen: [
     "ChatGPT (browser)",
     "Perplexity (browser)",
-    "Gemini (browser)",
     "Copilot (browser)",
     "Google AI Overviews",
     "Google AI Mode",
@@ -41,7 +40,7 @@ export const PROBLEMS: { title: string; body: string }[] = [
   {
     title: "It changes without notice.",
     body:
-      "Engines changed how they answer four times this October alone. What was true about your visibility in September might not hold now, and there's no announcement.",
+      "Engines change the models behind their answers several times a year. What was true about your visibility last quarter might not hold now, and there's no announcement.",
   },
 ];
 

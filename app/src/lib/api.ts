@@ -146,7 +146,8 @@ export type Run = {
   mode_set: string[];
   started_at: string | null;
   finished_at: string | null;
-  cost_usd: number;
+  /** Admin routes only: client payloads never carry cost. */
+  cost_usd?: number;
   counts: Record<string, number>;
   error: string | null;
   created_at: string;
@@ -201,7 +202,8 @@ export type RawEnvelope = {
   persona_prompt: string;
   model: string;
   parsed_text: string;
-  cost_usd: number;
+  /** Admin routes only. */
+  cost_usd?: number;
   response: unknown;
 };
 

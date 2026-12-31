@@ -350,6 +350,8 @@ class Result(SQLModel, table=True):
     # Extraction is a paid call, so an answer that carries the current
     # version is never sent again. "" = not extracted.
     entities_version: str = Field(default="")
+    # The answer hit the length cap and is cut off part-way (m46).
+    truncated: bool = Field(default=False)
     created_at: datetime = Field(default_factory=utcnow)
 
 

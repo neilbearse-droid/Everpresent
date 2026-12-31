@@ -114,6 +114,17 @@ class ParsedResponse:
     # M6). A domain the engines read but skipped is competitive intel. Kept
     # separate from `citations` so citation counts stay clean.
     consulted_sources: list[ParsedCitation] = field(default_factory=list)
+    # The answer stopped at the length cap, so it is cut off part-way. A brand
+    # named lower down a list would read as "not named"; recorded so the share
+    # of cut-off answers can be seen and, if it matters, acted on.
+    truncated: bool = False
+
+
+def responses_truncated(payload: dict[str, Any]) -> bool:
+    """A Responses-style body (OpenAI, Meta, Perplexity's Agent API) that ran
+    out of output budget."""
+    reason = str((payload.get("incomplete_details") or {}).get("reason") or "")
+    return payload.get("status") == "incomplete" and "max" in reason and "token" in reason
 
 
 @dataclass
@@ -179,6 +190,7 @@ def parse_responses_payload(payload: dict[str, Any]) -> ParsedResponse:
         model=payload.get("model", ""),
         fanout_queries=fanout_queries,
         consulted_sources=consulted,
+        truncated=responses_truncated(payload),
     )
 
 

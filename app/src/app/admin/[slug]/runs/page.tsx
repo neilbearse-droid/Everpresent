@@ -41,7 +41,7 @@ export default async function AdminRunsPage({
         </div>
         <TriggerRunButton slug={slug} />
       </header>
-      <RunsTable runs={payload.data.runs} hrefBase={`/admin/${slug}/runs`}
+      <RunsTable runs={payload.data.runs} hrefBase={`/admin/${slug}/runs`} showCost
         renderActions={(run) =>
           run.status === "failed" ? <ResumeRunButton slug={slug} runId={run.id} /> : null
         }

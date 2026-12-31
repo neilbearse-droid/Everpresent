@@ -173,7 +173,10 @@ def own_pages(session: Session, tenant_id: int, days: int = WINDOW_DAYS) -> dict
             refused = c["http_status"] in (401, 403, 429)
             r["flags"].append("blocks our checker" if refused and r["bot_reads"] > 0
                               else "unreachable")
-        if c and c["status"] == "ok" and not c["has_updated_date"] and c["latest_year"] < year:
+        # A full year behind, not merely "before this year": otherwise every
+        # undated page whose newest year is last year turns stale on 1 January.
+        if (c and c["status"] == "ok" and not c["has_updated_date"]
+                and c["latest_year"] < year - 1):
             r["flags"].append("stale")
         if has_logs and r["cited"] and r["bot_reads"] == 0:
             r["flags"].append("not read by AI search bots")

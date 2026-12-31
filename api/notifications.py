@@ -27,7 +27,6 @@ def notify_run_complete(session: Session, run: Run, tenant: Tenant) -> bool:
         f"{counts.get('failed', 0)} failed.",
         f"Mentions: {counts.get('mentions', 0)} · citations: {counts.get('citations', 0)} · "
         f"questions classified: {counts.get('classified_queries', 0)}.",
-        f"Run cost: ${run.cost_usd:.4f}.",
     ]
     if run.error:
         lines += ["", f"Note: {run.error}"]
@@ -49,8 +48,10 @@ def notify_run_complete(session: Session, run: Run, tenant: Tenant) -> bool:
     if cap > 0 and month_spend >= CAP_ALERT_THRESHOLD * cap:
         lines += [
             "",
-            f"SPEND ALERT: ${month_spend:.2f} of the ${cap:.2f} monthly cap used "
-            f"({month_spend / cap:.0%}). Runs stop dispatching at the cap.",
+            # No dollar figures: this email goes to the client's addresses,
+            # and what a run costs is internal.
+            f"SPEND ALERT: {month_spend / cap:.0%} of this month's measurement "
+            "allowance is used. Runs pause when it reaches 100%.",
         ]
     lines += ["", "The summary PDF and per-result CSV are attached."]
 

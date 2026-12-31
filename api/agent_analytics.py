@@ -6,6 +6,7 @@ Ingest keeps ONLY AI-bot lines, aggregated per (day, bot, path, status):
 human traffic and IP addresses are never stored.
 """
 
+import re
 from collections import defaultdict
 from collections.abc import Callable, Iterable
 from datetime import UTC, datetime, timedelta
@@ -182,6 +183,19 @@ def _is_blocked(status: int) -> bool:
     return status in _BLOCKED or status >= 500
 
 
+# Requests every crawler makes that are not a page anyone could cite.
+_NOT_A_PAGE = re.compile(
+    r"(?:^/(?:robots\.txt|favicon\.ico|ads\.txt|llms\.txt|sitemap[^/]*|\.well-known/.*)$"
+    r"|\.(?:css|js|mjs|map|json|xml|txt|ico|png|jpe?g|gif|webp|avif|svg|woff2?|ttf|otf|"
+    r"mp4|webm|zip|gz)$)",
+    re.IGNORECASE,
+)
+
+
+def _is_page_path(path: str) -> bool:
+    return not _NOT_A_PAGE.search((path or "").split("?", 1)[0])
+
+
 def agent_analytics(session: Session, tenant_id: int, days: int = 30) -> dict[str, Any]:
     since = datetime.now(UTC) - timedelta(days=days)
     since_day = since.date().isoformat()
@@ -256,7 +270,7 @@ def agent_analytics(session: Session, tenant_id: int, days: int = 30) -> dict[st
     read_not_cited = sorted(
         (p for p in pages.values()
          if p["cited"] == 0 and (p["search"] + p["user"]) > 0 and p["path"] != OTHER_PATH
-         and not _broken(p)),
+         and _is_page_path(p["path"]) and not _broken(p)),
         key=lambda p: (-(p["search"] + p["user"]), p["path"]),
     )[:15]
     # Cited in answers but erroring for bots, or not fetched at all lately:

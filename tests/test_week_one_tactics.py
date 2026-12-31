@@ -230,8 +230,11 @@ def test_spam_risk_is_for_self_ranked_lists_not_comparisons():
     risk = _spam_risk("best crm")
     assert risk is not None
     note = risk["note"]
-    assert "May 15, 2026" in note and "June and August 2026 spam updates" in note
-    assert "self-ranked 'best of' lists" in note and "scaled 'alternatives' pages" in note
+    # The clarification is dated; no update has been tied to these formats, so
+    # the note must not claim enforcement.
+    assert "May 15, 2026" in note and "spam updates" not in note
+    assert "Self-ranked 'best of' lists" in note and "scaled 'alternatives' pages" in note
+    assert "our judgement" in note
     assert "September 2026 spam" not in note
 
 
@@ -264,5 +267,5 @@ def test_meta_plays_state_nothing_unverified():
 def test_drafter_writes_for_a_reader_and_dates_the_spam_policy():
     assert "write for a reader who wants the facts" in DRAFT_SYSTEM
     assert "designed to be cited" not in DRAFT_SYSTEM
-    assert "May 15, 2026" in DRAFT_SYSTEM and "June and August 2026 spam updates" in DRAFT_SYSTEM
+    assert "May 15, 2026" in DRAFT_SYSTEM and "spam updates" not in DRAFT_SYSTEM
     assert "2026 spam policy targets both" not in DRAFT_SYSTEM

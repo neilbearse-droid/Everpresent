@@ -122,6 +122,7 @@ def parse_gemini_payload(payload: dict[str, Any]) -> ParsedResponse:
         model=payload.get("modelVersion", ""),
         # Gemini is the richest fan-out source: the exact sub-queries it ran.
         fanout_queries=queries if candidates else [],
+        truncated=bool(candidates) and candidates[0].get("finishReason") == "MAX_TOKENS",
     )
 
 

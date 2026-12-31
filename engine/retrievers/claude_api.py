@@ -127,6 +127,7 @@ def parse_claude_payload(payload: dict[str, Any]) -> ParsedResponse:
         model=payload.get("model", ""),
         consulted_sources=consulted,
         fanout_queries=fanout,
+        truncated=payload.get("stop_reason") == "max_tokens",
     )
 
 

@@ -469,3 +469,103 @@ def test_twin_is_rebought_after_the_backstop_even_on_the_same_model(db_session, 
         db_session.add(r)
     db_session.commit()
     assert _twin_run(db_session, monkeypatch, tenant, "m-1") == 2
+
+
+# --- what a run cost never reaches a client ----------------------------------
+
+
+def test_client_run_payloads_carry_no_cost(db_session):
+    from api.runs_service import client_run, run_detail_payload
+
+    tenant = Tenant(name="Acme", slug="acme")
+    db_session.add(tenant)
+    db_session.commit()
+    run = Run(tenant_id=tenant.id, trigger="schedule", status=RunStatus.complete,
+              cost_usd=3.21,
+              counts={"planned": 4, "completed": 4, "cost:openai_api": 3.0,
+                      "kind_cost:repeat": 1.2, "kind_n:repeat": 2,
+                      "reprobe_cost:gemini_api": 0.2, "mode_b_cost_usd": 0.01,
+                      "fanout_reprobe_cost_usd": 0.2, "billed_failures": 1})
+    db_session.add(run)
+    db_session.commit()
+
+    seen = client_run(run)
+    assert "cost_usd" not in seen
+    assert seen["counts"] == {"planned": 4, "completed": 4}
+    assert seen["status"] == "complete" and seen["id"] == run.id
+
+    detail = run_detail_payload(db_session, run)
+    assert "cost_usd" not in detail["run"] and "cost_by_engine" not in detail
+    # The admin payload still has all of it.
+    admin = run_detail_payload(db_session, run, with_cost=True)
+    assert admin["run"].cost_usd == 3.21 and admin["cost_by_engine"]["total_usd"] == 3.21
+
+
+# --- consultant sweep, December 2026 -----------------------------------------
+
+
+def test_cut_off_answers_are_flagged_by_every_parser():
+    from engine.retrievers.claude_api import parse_claude_payload
+    from engine.retrievers.gemini_api import parse_gemini_payload
+    from engine.retrievers.openai_api import parse_responses_payload
+    from engine.retrievers.perplexity_api import parse_perplexity_payload
+
+    msg = [{"type": "message", "content": [{"type": "output_text", "text": "Wix, then"}]}]
+    cut = {"status": "incomplete", "incomplete_details": {"reason": "max_output_tokens"},
+           "output": msg}
+    assert parse_responses_payload(cut).truncated is True
+    assert parse_responses_payload({"status": "completed", "output": msg}).truncated is False
+    assert parse_perplexity_payload(cut).truncated is True
+    text = [{"type": "text", "text": "Wix, then"}]
+    assert parse_claude_payload({"content": text, "stop_reason": "max_tokens"}).truncated is True
+    assert parse_claude_payload({"content": text, "stop_reason": "end_turn"}).truncated is False
+    cand = {"content": {"parts": [{"text": "Wix, then"}]}}
+    assert parse_gemini_payload(
+        {"candidates": [{**cand, "finishReason": "MAX_TOKENS"}]}).truncated is True
+    assert parse_gemini_payload(
+        {"candidates": [{**cand, "finishReason": "STOP"}]}).truncated is False
+
+
+def test_only_pages_count_as_pages_ai_reads():
+    from api.agent_analytics import _is_page_path
+
+    for path in ("/", "/pricing", "/guide/setup", "/docs/api.html", "/whitepaper.pdf"):
+        assert _is_page_path(path), path
+    for path in ("/robots.txt", "/favicon.ico", "/sitemap.xml", "/sitemap-posts.xml",
+                 "/assets/app.js", "/static/site.css?v=3", "/img/logo.png",
+                 "/.well-known/security.txt", "/llms.txt"):
+        assert not _is_page_path(path), path
+
+
+def test_probe_rotation_follows_the_tenants_own_runs(db_session, job_env, monkeypatch):  # noqa: F811
+    """Another tenant's runs sit between this tenant's, so its run ids step by
+    two. Rotating on the id would probe the same third forever (6 questions,
+    2 probed a run, ids stepping by 3 would never move); rotating on the
+    tenant's own run count covers every question in three runs."""
+    from engine.retrievers.openai_api import RetrievalOutcome, parse_responses_payload
+    from tests.test_runs import FIXTURE, NOSEARCH_PAYLOAD
+    from worker.jobs import run_mode_a
+
+    async def _fake(persona_prompt, query_text, *, api_key, model, timeout_s,
+                    web_search=True, force_search=True):
+        payload = FIXTURE if web_search else NOSEARCH_PAYLOAD
+        return RetrievalOutcome(payload=payload, parsed=parse_responses_payload(payload),
+                                latency_ms=42)
+
+    monkeypatch.setattr("engine.retrievers.openai_api.retrieve", _fake)
+    tenant = make_tenant(db_session, queries=6, personas=1)
+    tenant.plan = "diagnose"
+    other = make_tenant(db_session, slug="other", org="org_other", queries=1, personas=1)
+    db_session.add(tenant)
+    db_session.commit()
+
+    seen: set[str] = set()
+    for _ in range(3):
+        run_id = _pending_run(db_session, tenant)
+        run_mode_a(run_id)
+        seen |= {r.query_text for r in db_session.exec(select(Result).where(
+            Result.run_id == run_id, Result.variant == ResultVariant.natural)).all()}
+        # Two of the other tenant's runs in between: this tenant's ids step by 3.
+        for _n in range(2):
+            run_mode_a(_pending_run(db_session, other))
+    assert seen == {f"smith query {i}" for i in range(6)}

@@ -681,6 +681,10 @@ def _persist_a_outcome(run_id: int, tenant_slug: str, index: int, item: dict[str
             # the configured one: aliases, defaults, silent upgrades).
             result.served_model = (outcome.parsed.model or "")[:120]
             result.requested_model = str(item.get("model", ""))[:120]
+            if outcome.parsed.truncated:
+                result.truncated = True
+                key = f"truncated:{wi.surface}"
+                counts[key] = int(counts.get(key, 0)) + 1
             result.response_hash = hashlib.sha256(
                 outcome.parsed.text.encode("utf-8")
             ).hexdigest()
@@ -872,6 +876,15 @@ async def _run_mode_a(run_id: int) -> None:
         if limits.max_personas is not None:
             personas = personas[: limits.max_personas]
         month_spent_before = month_spend_usd(session, run.tenant_id)
+        # This tenant's own run count drives the paraphrase and probe
+        # rotation. Run ids are shared by every tenant, so they step by
+        # however many runs others started in between; rotating on them could
+        # land on the same slice run after run and never cover the rest.
+        run_ordinal = int(session.exec(
+            select(func.count()).select_from(Run).where(
+                Run.tenant_id == run.tenant_id, col(Run.id) < run_id,
+                col(Run.started_at).is_not(None))
+        ).one() or 0)
         # A resumed run (status set back to pending after a kill) already
         # holds some answers: they are kept, and their cells are not re-asked.
         done_cells = _a_done_cells(session, run_id)
@@ -993,7 +1006,7 @@ async def _run_mode_a(run_id: int) -> None:
                 for r in range(1, extra + 1):
                     work.append(_AWorkItem(
                         qid, qtext, pid, pname, pprompt, pseg, s, ResultVariant.search,
-                        asked_text=pool[(r - 1 + run_id) % len(pool)],
+                        asked_text=pool[(r - 1 + run_ordinal) % len(pool)],
                     ))
     baseline = _baseline_persona(personas)
     if baseline is not None and limits.diagnosis:
@@ -1020,7 +1033,7 @@ async def _run_mode_a(run_id: int) -> None:
         # Rotate the probed slice run to run, so over a few runs every question
         # gets an unforced answer (the "what users see" rate needs all of them,
         # not the same first third forever).
-        start = (run_id * n_probe) % len(queries)
+        start = (run_ordinal * n_probe) % len(queries)
         probe_queries = (queries[start:] + queries[:start])[:n_probe]
         bpid, bpname, bpprompt, bpseg = baseline
         work += [

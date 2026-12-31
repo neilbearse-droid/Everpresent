@@ -642,15 +642,17 @@ def report_xlsx(ctx: Ctx, session: Db) -> Response:
 
 
 @router.get("/runs")
-def runs(ctx: Ctx, session: Db) -> list[Run]:
-    return list(
-        session.exec(
+def runs(ctx: Ctx, session: Db) -> list[dict]:
+    from api.runs_service import client_run
+
+    return [
+        client_run(r) for r in session.exec(
             select(Run)
             .where(Run.tenant_id == ctx.tenant_id)
             .order_by(Run.id.desc())  # pyright: ignore[reportAttributeAccessIssue, reportOptionalMemberAccess]
             .limit(100)
         ).all()
-    )
+    ]
 
 
 @router.get("/runs/{run_id}")
@@ -669,4 +671,5 @@ def result_raw(result_id: int, ctx: Ctx, session: Db) -> dict:
     envelope = read_raw_envelope(result.raw_uri, session=session) if result.raw_uri else None
     if envelope is None:
         raise HTTPException(status_code=404, detail="Raw payload not available")
-    return envelope
+    # What the answer cost is internal (it reveals the margin).
+    return {k: v for k, v in envelope.items() if k != "cost_usd"}

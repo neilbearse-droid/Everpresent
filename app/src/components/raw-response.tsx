@@ -21,7 +21,7 @@ export function RawResponseView({
         <p className="mt-4 text-xs text-[var(--text-3)]">
           {surfaceLabel(envelope.surface)}
           {envelope.mode === "import" ? " · imported" : ""} · {envelope.model}
-          {showCost && ` · $${envelope.cost_usd.toFixed(5)}`}
+          {showCost && ` · $${(envelope.cost_usd ?? 0).toFixed(5)}`}
         </p>
       </section>
 

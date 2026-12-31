@@ -775,7 +775,11 @@ def _agent_plays(
                 p = Play(
                     f"crawler:{bot}:absent", "crawler_access",
                     f"Let {bot} in: it hasn't visited in {a['days']} days",
-                    f"Without {bot}, {engine} can't show your pages.",
+                    # "Less likely", not "can't": Anthropic says blocking its
+                    # search bot may reduce visibility, and Claude also searches
+                    # through Brave's index (M67).
+                    f"{engine} uses {bot} to read your pages; without it they are "
+                    "less likely to appear.",
                     0, *_ev("access"),
                     [f"Check robots.txt allows {bot} (you can still block training-only "
                      "bots like GPTBot)",

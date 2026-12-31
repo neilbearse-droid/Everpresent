@@ -377,6 +377,25 @@ def cost_by_engine(session: Session, run: Run, results: list[Result]) -> dict:
     }
 
 
+# Counters that say what a run cost. Cost is internal: it reveals the margin.
+_COST_COUNT_PREFIXES = ("cost:", "reprobe_cost:", "kind_cost:", "kind_n:")
+_COST_COUNT_KEYS = frozenset({"mode_b_cost_usd", "fanout_reprobe_cost_usd",
+                              "cost_breakdown_source", "billed_failures"})
+
+
+def client_run(run: Run) -> dict:
+    """A run as a client may see it: everything but what it cost. Every
+    tenant-facing route returns runs through this, never the row itself."""
+    # Field by field, not model_dump: that skips attributes the session has
+    # expired, and a row read after a commit would come back half empty.
+    data = {name: getattr(run, name) for name in type(run).model_fields if name != "cost_usd"}
+    data["counts"] = {
+        k: v for k, v in (run.counts or {}).items()
+        if not k.startswith(_COST_COUNT_PREFIXES) and k not in _COST_COUNT_KEYS
+    }
+    return data
+
+
 def run_detail_payload(session: Session, run: Run, *, with_cost: bool = False) -> dict:
     results = session.exec(
         select(Result).where(Result.run_id == run.id).order_by(Result.id)  # pyright: ignore[reportArgumentType]
@@ -388,7 +407,7 @@ def run_detail_payload(session: Session, run: Run, *, with_cost: bool = False) -
         ).all():
             citations_by_result.setdefault(citation.result_id, []).append(citation)
     payload = {
-        "run": run,
+        "run": run if with_cost else client_run(run),
         "results": [
             {
                 "result": r,
