@@ -18,6 +18,8 @@ const PAGES = [
   "/dashboard/fanout",
   "/dashboard/whitespace",
   "/dashboard/action-plan",
+  "/dashboard/drafts",
+  "/dashboard/settings",
   "/dashboard/runs",
   "/admin",
   "/admin/waitlist",
@@ -51,7 +53,10 @@ for (const path of PAGES) {
 test("overview shows the weekly briefing with seeded data", async ({ page }) => {
   await page.goto("/dashboard");
   // Exact: the breadcrumb ("Where you stand / Overview") carries the same words.
-  await expect(page.getByText("Where you stand", { exact: true })).toBeVisible();
+  // Visible only: the phone menu holds the same group title, hidden on desktop.
+  await expect(
+    page.getByText("Where you stand", { exact: true }).locator("visible=true").first(),
+  ).toBeVisible();
   await expect(page.getByText("This week")).toBeVisible();
 });
 
