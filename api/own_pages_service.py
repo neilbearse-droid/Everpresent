@@ -1,11 +1,12 @@
 """Your Pages (m33): the brand's own pages that AI answers use, and whether
-each one is fit for it. Newer engines check facts on the brand's own site
-(2026 vendor studies saw ChatGPT send much of its searching there), so a stale price or an error on
-the help center now lands directly in the answer.
+each one is fit for it. Engines that search read the brand's own site for
+facts, so a stale price or an error on the help center can land directly in
+the answer.
 
 One row per own page, joining:
   cited   — how often our sampled answers linked it, by which engines
   crawl   — reachable? when last checked? updated date? newest year named?
+            did Brave return it when searched for its own URL?
   facts   — statements that contradict the brand's fact sheet
   bots    — AI search/user fetches and error responses (Agent Analytics)
   first-party — Google/Bing/Cloudflare numbers the tenant imported
@@ -13,7 +14,7 @@ plus pages first-party data shows in AI features that our samples never
 saw cited.
 """
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from typing import Any
 
 from sqlalchemy import func
@@ -34,6 +35,27 @@ from engine.processing.citations import domain_is_owned
 
 WINDOW_DAYS = 30
 MAX_ROWS = 60
+# A page whose own "updated" date is older than this is stale.
+STALE_AFTER_DAYS = 365
+
+
+def is_stale(features: dict[str, Any], today: date) -> bool:
+    """Whether a crawled page looks out of date. The page's own modified date
+    decides when the crawl captured one (`updated_on`: schema dateModified,
+    else the visible "Updated ..." line). A page that shows an updated date
+    we could not read as a date is given the benefit of the doubt. Only a
+    page with no date at all falls back to the newest year its text names,
+    and then it must be a full year behind: "before this year" would turn
+    every such page stale on 1 January."""
+    stamp = str(features.get("updated_on") or "")
+    if stamp:
+        try:
+            return (today - date.fromisoformat(stamp)).days > STALE_AFTER_DAYS
+        except ValueError:
+            pass
+    if features.get("has_updated_date"):
+        return False
+    return int(features.get("latest_year") or 0) < today.year - 1
 
 
 def _owned(session: Session, tenant_id: int) -> list[str]:
@@ -57,6 +79,7 @@ def own_pages(session: Session, tenant_id: int, days: int = WINDOW_DAYS) -> dict
 
     owned = _owned(session, tenant_id)
     since = datetime.now(UTC) - timedelta(days=days)
+    today = datetime.now(UTC).date()
     pages: dict[str, dict[str, Any]] = {}
 
     def row(path: str) -> dict[str, Any]:
@@ -109,10 +132,13 @@ def own_pages(session: Session, tenant_id: int, days: int = WINDOW_DAYS) -> dict
         crawl = {"status": pp.status, "http_status": pp.http_status,
                  "checked": pp.fetched_at.date().isoformat() if pp.fetched_at else None,
                  "has_updated_date": bool(f.get("has_updated_date")),
+                 "updated_on": str(f.get("updated_on") or ""),
+                 "stale": is_stale(f, today),
                  "latest_year": int(f.get("latest_year") or 0),
                  "has_price": bool(f.get("has_price")),
                  "noindex": bool(f.get("noindex")),
-                 # True/False when Brave was asked; None when it wasn't.
+                 # True/False: whether Brave returned the page when searched for
+                 # its own URL (not an index test); None when it wasn't asked.
                  "brave_indexed": f.get("brave_indexed")}
         if r["crawl"] is None or (crawl["checked"] or "") >= (r["crawl"]["checked"] or ""):
             r["crawl"] = crawl
@@ -155,7 +181,6 @@ def own_pages(session: Session, tenant_id: int, days: int = WINDOW_DAYS) -> dict
                                                           for k, v in metrics.items()}})
     unseen.sort(key=lambda u: -sum(u["first_party"].values()))
 
-    year = datetime.now(UTC).year
     out = []
     for r in pages.values():
         c = r["crawl"]
@@ -166,6 +191,9 @@ def own_pages(session: Session, tenant_id: int, days: int = WINDOW_DAYS) -> dict
             # that searches can retrieve it however often it was cited before.
             r["flags"].append("noindex")
         if c and c["status"] == "ok" and c["brave_indexed"] is False:
+            # The flag's name is a key the Pages screen matches on. What was
+            # observed is narrower: Brave didn't return the page for a search
+            # of its own URL.
             r["flags"].append("not in Brave")
         if c and c["status"] != "ok":
             # Bot protection often turns away our checker while AI bots get
@@ -173,10 +201,7 @@ def own_pages(session: Session, tenant_id: int, days: int = WINDOW_DAYS) -> dict
             refused = c["http_status"] in (401, 403, 429)
             r["flags"].append("blocks our checker" if refused and r["bot_reads"] > 0
                               else "unreachable")
-        # A full year behind, not merely "before this year": otherwise every
-        # undated page whose newest year is last year turns stale on 1 January.
-        if (c and c["status"] == "ok" and not c["has_updated_date"]
-                and c["latest_year"] < year - 1):
+        if c and c["status"] == "ok" and c["stale"]:
             r["flags"].append("stale")
         if has_logs and r["cited"] and r["bot_reads"] == 0:
             r["flags"].append("not read by AI search bots")

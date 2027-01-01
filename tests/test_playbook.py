@@ -65,6 +65,9 @@ def test_missing_and_erroring_search_bots_become_crawler_plays(db_session):
     by_ref = {p.gap_ref: p for p in _agent_plays(db_session, t.id)}
     assert "crawler:PerplexityBot:errors" in by_ref  # 100% errors
     refused = by_ref["crawler:PerplexityBot:errors"]
+    # Changed in the crawler sweep: ingested without IP verification, so the
+    # card says the requests are unverified instead of asserting a block.
+    assert "(unverified)" in refused.title and "none matched" in refused.action_text
     assert refused.category == "structure" and refused.control == "own"
     assert refused.priority > by_ref["broken_pages"].priority  # an engine shut out > hygiene
     assert not any(r.startswith("crawler:OAI-SearchBot") for r in by_ref)

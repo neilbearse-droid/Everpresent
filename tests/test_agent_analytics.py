@@ -158,7 +158,7 @@ def test_summarized_csv_counts_every_request(db_session):
 def test_report_joins_crawls_to_citations(db_session):
     t = _tenant(db_session)
     lines = (
-        [combined("1.1.1.1", "/guide", 200, UA_SEARCH)] * 5      # read, never cited
+        [combined("1.1.1.1", "/guide", 200, UA_SEARCH)] * 5      # crawled, never cited
         + [combined("1.1.1.1", "/pricing", 500, UA_USER)] * 2    # cited but erroring
         + [combined("1.1.1.1", "/old", 200, UA_GPT)]
         + [combined("1.1.1.1", "/dead", 404, UA_SEARCH)] * 3    # broken, not "losing"
@@ -185,7 +185,9 @@ def test_report_joins_crawls_to_citations(db_session):
     rep = agent_analytics(db_session, t.id)
     assert rep["has_data"] and rep["total_hits"] == 11
     assert rep["by_purpose"]["search"] == 8 and rep["by_purpose"]["user"] == 2
-    assert [p["path"] for p in rep["read_not_cited"]] == ["/guide"]
+    # Changed in the crawler sweep: an index crawl (and anything unverified)
+    # is not a fetch made while answering someone, so /guide no longer counts.
+    assert rep["read_not_cited"] == []
     risk = {x["path"]: x["reason"] for x in rep["cited_at_risk"]}
     assert "error" in risk["/pricing"] and "not fetched" in risk["/about"]
     assert not any("grounding" in path for path in risk)

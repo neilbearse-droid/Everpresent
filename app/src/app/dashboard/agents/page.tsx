@@ -35,7 +35,7 @@ export default async function AgentsPage() {
 
   // The lead: how much AI bots read your site and why, then the one fix:
   // broken pages first (bots keep asking and citing someone else), then the
-  // pages read most but never cited.
+  // pages assistants fetched for answers that no measured answer cites.
   const lead =
     !d || !d.has_data
       ? {
@@ -51,7 +51,7 @@ export default async function AgentsPage() {
           return {
             tells:
               rnc.length > 0
-                ? `AI bots read ${rnc.length} of your pages and never cite ${rnc.length === 1 ? "it" : "them"}.`
+                ? `Assistants fetched ${rnc.length} of your pages while answering someone, and no measured answer cites ${rnc.length === 1 ? "it" : "them"}.`
                 : `AI bots made ${d.total_hits.toLocaleString()} requests in ${d.days} days${topCompany ? `, ${topCompany.company} most` : ""}.`,
             act:
               broken.length > 0
@@ -144,7 +144,7 @@ export default async function AgentsPage() {
           <section className="blueprint mb-6 grid-cols-1 lg:grid-cols-2">
             <div>
               <div className="bp-bar">
-                <span>Read by AI, never cited</span>
+                <span>Fetched for an answer, not cited</span>
                 <span>{d.read_not_cited.length}</span>
               </div>
               {d.read_not_cited.length === 0 ? (
@@ -155,12 +155,12 @@ export default async function AgentsPage() {
                     {d.read_not_cited.map((p) => (
                       <tr key={p.path}>
                         <td className="break-all font-mono text-[12.5px] font-medium">{p.path}</td>
-                        <td className="whitespace-nowrap tabular-nums">{(p.search + p.user).toLocaleString()} reads</td>
+                        <td className="whitespace-nowrap tabular-nums">{p.answer_reads.toLocaleString()} verified fetches</td>
                         <td className="text-right">
                           <AddToPlan
                             gapRef={`bot:${p.path}`}
                             title={`Answer directly on ${p.path}`}
-                            actionText={`AI bots read ${p.path} ${(p.search + p.user).toLocaleString()} times and never cite it. Put a direct, dated answer at the top.`}
+                            actionText={`${p.answer_by.length ? p.answer_by.join(", ") : "An assistant"} fetched ${p.path} ${p.answer_reads.toLocaleString()} times while answering someone, and no measured answer cites it. Put a direct, dated answer at the top.`}
                             link="/dashboard/agents"
                           />
                         </td>

@@ -18,7 +18,7 @@ from sqlalchemy import select as sa_select
 from sqlmodel import Session, col, select
 
 from api.models import AgentTrafficDaily, BrandProfile, Citation
-from engine.agents.bots import PURPOSES, Bot, classify_user_agent
+from engine.agents.bots import ANSWER_FETCH_BOTS, BOT_BY_NAME, PURPOSES, Bot, classify_user_agent
 from engine.agents.logparse import LogParser
 from engine.agents.verify import ip_in, ranges_for
 
@@ -196,6 +196,28 @@ def _is_page_path(path: str) -> bool:
     return not _NOT_A_PAGE.search((path or "").split("?", 1)[0])
 
 
+# "Fetched while answering someone, never cited" needs at least this many
+# verified answer fetches in the window: one or two is too few to act on.
+MIN_ANSWER_READS = 3
+
+# The assistant each answer-fetch bot works for, as a client would say it.
+_ASSISTANT = {"OpenAI": "ChatGPT", "Anthropic": "Claude", "Perplexity": "Perplexity"}
+
+
+def _is_answer_read(bot: str, status: int) -> bool:
+    """A request that delivered the page to a bot fetching for someone's
+    question. Only the verified share of such a cell is counted."""
+    return bot in ANSWER_FETCH_BOTS and (200 <= status < 300 or status == 304)
+
+
+def cited_own_paths(session: Session, tenant_id: int, days: int = 30) -> list[str]:
+    """The brand's own page paths AI answers cited lately, most cited first:
+    the paths worth checking against robots.txt beside the homepage."""
+    since = datetime.now(UTC) - timedelta(days=days)
+    cited = _owned_paths_cited(session, tenant_id, since)
+    return [p for p, _n in sorted(cited.items(), key=lambda kv: (-kv[1], kv[0]))]
+
+
 def agent_analytics(session: Session, tenant_id: int, days: int = 30) -> dict[str, Any]:
     since = datetime.now(UTC) - timedelta(days=days)
     since_day = since.date().isoformat()
@@ -224,11 +246,18 @@ def agent_analytics(session: Session, tenant_id: int, days: int = 30) -> dict[st
     verified = 0
     for bot, company, purpose, raw_path, status, hits_, ver_ in cells:
         hits, ver = int(hits_ or 0), int(ver_ or 0)
+        known = BOT_BY_NAME.get(bot)
         by_purpose[purpose] += hits
         c = by_company.setdefault(company, {"company": company, "hits": 0})
         c["hits"] += hits
         b = by_bot.setdefault(bot, {"bot": bot, "company": company, "purpose": purpose,
-                                    "hits": 0, "verified": 0, "errors": 0, "blocked": 0})
+                                    "hits": 0, "verified": 0, "errors": 0, "blocked": 0,
+                                    # `blocked` counts every request claiming the
+                                    # bot's name; `verified_blocked` only those
+                                    # from the operator's published addresses.
+                                    "verified_blocked": 0,
+                                    "verifiable": bool(known and known.ip_list_url),
+                                    "documented": bool(known and known.documented)})
         b["hits"] += hits
         b["verified"] += ver
         verified += ver
@@ -237,9 +266,13 @@ def agent_analytics(session: Session, tenant_id: int, days: int = 30) -> dict[st
         # 403, 407, 429) are an access rule turning a bot away, reported per
         # bot. Mixing them told people to redirect pages that were only blocked.
         p = pages.setdefault(path, {"path": path, "hits": 0, "user": 0, "search": 0,
-                                    "training": 0, "agent": 0, "errors": 0, "refused": 0})
+                                    "training": 0, "agent": 0, "errors": 0, "refused": 0,
+                                    "answer_reads": 0, "answer_by": set()})
         p["hits"] += hits
         p[purpose] = p.get(purpose, 0) + hits
+        if ver and _is_answer_read(bot, status):
+            p["answer_reads"] += ver
+            p["answer_by"].add(_ASSISTANT.get(company, company))
         if status >= 400:
             errors += hits
             b["errors"] += hits
@@ -249,6 +282,7 @@ def agent_analytics(session: Session, tenant_id: int, days: int = 30) -> dict[st
                 p["errors"] += hits
         if _is_blocked(status):
             b["blocked"] += hits
+            b["verified_blocked"] += ver
 
     series_rows = session.exec(
         select(col(T.date), col(T.purpose), func.sum(T.hits))
@@ -261,17 +295,22 @@ def agent_analytics(session: Session, tenant_id: int, days: int = 30) -> dict[st
     cited = _owned_paths_cited(session, tenant_id, since)
     for path, p in pages.items():
         p["cited"] = cited.get(path, 0)
+        p["answer_by"] = sorted(p["answer_by"])
 
     def _broken(p: dict) -> bool:
         return p["errors"] * 2 > p["hits"]
 
-    # Read by answer engines (search/user fetches) but never cited: the page is
-    # being considered and losing — the best content-fix targets.
+    # Fetched while answering someone, and no measured answer cites it. Only
+    # verified fetches by the answer-fetch bots count (ANSWER_FETCH_BOTS):
+    # an index crawl such as Googlebot's happens to every page and says
+    # nothing about answers, and an unverified request may be an impostor.
+    # A fetch is not proof the page was retrieved for a tracked question, so
+    # this is a lead to look at, not a measured loss.
     read_not_cited = sorted(
         (p for p in pages.values()
-         if p["cited"] == 0 and (p["search"] + p["user"]) > 0 and p["path"] != OTHER_PATH
-         and _is_page_path(p["path"]) and not _broken(p)),
-        key=lambda p: (-(p["search"] + p["user"]), p["path"]),
+         if p["cited"] == 0 and p["answer_reads"] >= MIN_ANSWER_READS
+         and p["path"] != OTHER_PATH and _is_page_path(p["path"]) and not _broken(p)),
+        key=lambda p: (-p["answer_reads"], p["path"]),
     )[:15]
     # Cited in answers but erroring for bots, or not fetched at all lately:
     # the citation is at risk.

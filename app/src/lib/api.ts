@@ -744,7 +744,11 @@ export type AccessAuditAgent = {
   agent: string;
   role: string;
   kind: string;
+  /** True only when robots.txt allows every checked path. */
   allowed: boolean;
+  /** The checked paths (homepage and cited pages) robots.txt disallows. */
+  disallowed_paths?: string[];
+  paths_checked?: number;
   mentioned: boolean;
 };
 
@@ -765,9 +769,11 @@ export type AccessAuditDomain = {
   status_normal: number | null;
   /** GPTBot's status (training crawler); the per-bot probes are in ua_probes. */
   status_bot: number | null;
-  /** True when a search-class crawler is refused by user agent. */
+  /** Always false: a probe from our address cannot show a real crawler is blocked. */
   ua_blocked: boolean;
-  ua_probes?: { agent: string; kind: string; status: number | null; blocked: boolean }[];
+  /** Our test request under a bot's user agent was refused. Inconclusive. */
+  ua_inconclusive?: boolean;
+  ua_probes?: { agent: string; kind: string; status: number | null; blocked: boolean; refused?: boolean }[];
   rendering: AccessRendering;
   entity: {
     has_sameas: boolean;
@@ -829,6 +835,10 @@ export type AgentPage = {
   agent: number;
   errors: number;
   cited: number;
+  /** Verified fetches by ChatGPT-User, Claude-User or Perplexity-User that got the page. */
+  answer_reads: number;
+  /** The assistants those fetches were for. */
+  answer_by: string[];
 };
 
 export type AgentAnalytics =

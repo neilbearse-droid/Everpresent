@@ -53,18 +53,18 @@ def test_access_audit_probes_the_search_crawlers_and_keeps_gptbot_as_training():
 
 
 def test_search_refusal_fails_and_training_refusal_warns():
+    # Changed in the crawler sweep: our probe sends a bot's name from our own
+    # address, which fake-bot protection refuses, so a refusal is reported as
+    # inconclusive and no longer moves the grade. The Cloudflare-defaults
+    # sentence (an unread outside claim) is gone.
     ok = {agent: 200 for agent, _ua, _kind in UA_PROBES}
     agents = evaluate_robots("")
-    # Browser 200, GPTBot 403, every search bot 200: the post-September-2026
-    # Cloudflare default. A warn, worded as training-only.
-    grade, issues = summarize(agents, ua_probes=ua_verdicts(200, {**ok, "GPTBot": 403}),
-                              has_llms_txt=True, has_json_ld=True, robots_status=200)
-    assert grade == "warn" and "training-only" in issues[0]
-    # One search bot refused: fail, and the issue says what the cause usually is.
-    grade, issues = summarize(agents, ua_probes=ua_verdicts(200, {**ok, "bingbot": 403}),
-                              has_llms_txt=True, has_json_ld=True, robots_status=200)
-    assert grade == "fail"
-    assert "bingbot (403)" in issues[0] and "September 2026 defaults allow search" in issues[0]
+    for refused in ("GPTBot", "bingbot"):
+        grade, issues = summarize(agents, ua_probes=ua_verdicts(200, {**ok, refused: 403}),
+                                  has_llms_txt=True, has_json_ld=True, robots_status=200)
+        assert grade == "pass"
+        assert issues[0].startswith("Inconclusive") and f"{refused} (403)" in issues[0]
+        assert "Cloudflare" not in issues[0]
 
 
 def test_disallow_googlebot_is_a_live_block():
@@ -77,8 +77,9 @@ def test_json_ld_absence_never_moves_the_grade():
     grade, issues = summarize(evaluate_robots(""), has_llms_txt=True, has_json_ld=False,
                               robots_status=200)
     assert grade == "pass"
+    # Changed in the crawler sweep: the unread "studies in 2026" claim is gone.
     assert issues == ["No JSON-LD on the homepage. It may help Google identify the brand as "
-                      "an entity; studies in 2026 found no effect on AI citations."]
+                      "an entity; we have no evidence that it changes AI citations."]
 
 
 # ---------------------------------------------------------------- WHY wiring (B6), grades (row 38)
@@ -159,7 +160,10 @@ def test_agent_play_priorities_and_grades(db_session, monkeypatch):
     # carry product rationale (moderate) and rank under a blocked crawler.
     monkeypatch.setattr(aa, "agent_analytics", lambda *_a, **_k: _analytics(
         by_bot=[{"bot": "OAI-SearchBot", "hits": 500, "blocked": 0}],
-        read_not_cited=[{"path": "/pricing", "search": 40, "user": 2}],
+        # Changed in the crawler sweep: the page rows carry verified answer
+        # fetches; index crawls (search) no longer count.
+        read_not_cited=[{"path": "/pricing", "search": 40, "user": 2, "answer_reads": 42,
+                         "answer_by": ["ChatGPT"]}],
         broken_pages=[{"path": "/old", "errors": 30}],
         cited_at_risk=[{"path": "/guide", "cited": 3, "reason": "HTTP 500 errors"}]))
     by_ref = {p.gap_ref: p for p in _agent_plays(db_session, tid)}
@@ -170,7 +174,7 @@ def test_agent_play_priorities_and_grades(db_session, monkeypatch):
     assert any("'block AI bots' setting" in s for s in absent[0].steps)
     assert not any("AI-bot blocking" in s for s in absent[0].steps)
     assert by_ref["read_not_cited"].category == "content"
-    assert "fetched these pages 42 times" in by_ref["read_not_cited"].impact["basis"]
+    assert "fetched this page 42 times" in by_ref["read_not_cited"].impact["basis"]
     assert (by_ref["broken_pages"].evidence, by_ref["broken_pages"].why) == evidence("broken")
     assert all(p.priority > by_ref["broken_pages"].priority for p in absent)
     assert by_ref["at_risk:/guide"].evidence == evidence("broken")[0]
