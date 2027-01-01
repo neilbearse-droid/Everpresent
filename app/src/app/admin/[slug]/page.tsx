@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import { apiFetch, type Me, type ReadinessPayload, type TenantDetail } from "@/lib/api";
 import { setAIFeatures, setFanoutReprobe, setGovernance, setSearchCountry, toggleSurface } from "../actions";
 import { AccessAuditPanel } from "./access-audit-panel";
+import { LearningPanel } from "./learning-panel";
 import { BrandFactsPanel, type BrandFact } from "./brand-facts-panel";
 import { ClerkOrgForm } from "./clerk-org-form";
 import { CrawlPagesButton } from "./crawl-pages-button";
@@ -397,6 +398,8 @@ export default async function TenantAdminPage({
           </p>
           <NotifyEmailsForm slug={tenant.slug} emails={tenant.notify_emails.join(", ")} />
         </section>
+
+        <LearningPanel slug={tenant.slug} />
 
         <section className="card p-5">
           <h2 className="mb-3 font-medium">AI access audit</h2>

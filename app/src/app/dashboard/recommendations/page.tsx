@@ -1,5 +1,14 @@
 import Link from "next/link";
-import { apiFetch, type Me, type RecImpact, type RecTarget, type Recommendation } from "@/lib/api";
+import {
+  apiFetch,
+  type KindTrackRecord,
+  type Me,
+  type RecImpact,
+  type RecLearned,
+  type RecTarget,
+  type Recommendation,
+  type TrackRecordPayload,
+} from "@/lib/api";
 import {
   AREAS,
   AREA_LABEL,
@@ -97,11 +106,15 @@ export default async function RecommendationsPage({
 }: {
   searchParams: Promise<{ area?: string; rec?: string }>;
 }) {
-  const [{ area, rec: openRec }, me, recs] = await Promise.all([
+  const [{ area, rec: openRec }, me, recs, learning] = await Promise.all([
     searchParams,
     apiFetch<Me>("/api/me"),
     apiFetch<Recommendation[]>("/api/tenant/recommendations"),
+    apiFetch<TrackRecordPayload>("/api/tenant/learning"),
   ]);
+  // The measured track record of each kind of fix. Only kinds with enough
+  // outcomes are in it; if it can't be read the cards simply show no line.
+  const records = learning.data?.kinds ?? {};
   if (recs.status === 403) {
     return (
       <NoOrgNotice
@@ -271,6 +284,12 @@ export default async function RecommendationsPage({
                 under Visits from AI.
               </p>
               <p>
+                Once enough fixes of one kind have reached their 28-day verdict against a control
+                on this platform, that record adjusts how likely we take the fix to be, within a
+                limit, and the card shows the counts. With too few outcomes our judgement stands
+                unchanged and the card says nothing.
+              </p>
+              <p>
                 High marks the recommendations that together carry the first half of the
                 projected impact on this list, medium the next third, low the rest. Use it to
                 decide what to do first; it does not predict how many points you will gain.
@@ -290,6 +309,7 @@ export default async function RecommendationsPage({
                   key={block.rec.id}
                   rec={block.rec}
                   rank={rankOf.get(block.rec.id) ?? 0}
+                  record={records[block.rec.branch || block.rec.category]}
                   linked={String(block.rec.id) === openRec}
                 />
               ) : (
@@ -311,6 +331,7 @@ export default async function RecommendationsPage({
                           key={rec.id}
                           rec={rec}
                           rank={rankOf.get(rec.id) ?? 0}
+                          record={records[rec.branch || rec.category]}
                           linked={String(rec.id) === openRec}
                         />
                       ))}
@@ -464,7 +485,18 @@ function Meter({ band }: { band: NonNullable<RecImpact["band"]> }) {
   );
 }
 
-function PlayCard({ rec, rank, linked = false }: { rec: Recommendation; rank: number; linked?: boolean }) {
+function PlayCard({
+  rec,
+  rank,
+  record,
+  linked = false,
+}: {
+  rec: Recommendation;
+  rank: number;
+  record?: KindTrackRecord;
+  linked?: boolean;
+}) {
+  const learned = (rec.impact as (RecImpact & { learned?: RecLearned }) | null)?.learned;
   const areaLabel = AREA_LABEL[rec.category] ?? (rec.branch === "manual" ? "Added by you" : "");
   const band = rec.impact?.band;
   const evidence = EVIDENCE[rec.evidence];
@@ -528,6 +560,21 @@ function PlayCard({ rec, rank, linked = false }: { rec: Recommendation; rank: nu
           {rec.why && (
             <p className="mt-3 text-[12px] leading-snug text-[var(--text-3)]">
               <span className="font-medium">The evidence:</span> {rec.why}
+            </p>
+          )}
+          {/* A track record across fixes of this kind, with its counts. It is
+              not evidence about this client's case, so it sits apart from the
+              evidence line and never changes the grade. */}
+          {record?.line && (
+            <p className="mt-1.5 text-[12px] leading-snug text-[var(--text-3)]">
+              <span className="font-medium">Track record:</span> {record.line}
+              {learned && learned.factor !== 1 && (
+                <>
+                  {" "}
+                  This record {learned.factor < 1 ? "lowered" : "raised"} the card&apos;s projected
+                  impact (x{learned.factor}).
+                </>
+              )}
             </p>
           )}
         </div>

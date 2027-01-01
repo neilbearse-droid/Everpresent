@@ -1314,3 +1314,58 @@ export type WaitlistReport = {
   counts: Record<string, number>;
   statuses: string[];
 };
+
+// ---- Stream S6: recommendations that learn from measured outcomes ----------
+
+/** On a card's impact record when measured outcomes for this kind of fix
+ * moved its projected impact: by what factor, and on how many outcomes. */
+export type RecLearned = {
+  kind: string;
+  trials: number;
+  successes: number;
+  factor: number;
+};
+
+/** The track record of one kind of fix: counts only. `line` is the sentence
+ * a card shows. */
+export type KindTrackRecord = {
+  trials: number;
+  successes: number;
+  own_trials: number;
+  own_successes: number;
+  line: string;
+};
+
+/** Only kinds with enough measured outcomes are present. */
+export type TrackRecordPayload = {
+  min_trials: number;
+  kinds: Record<string, KindTrackRecord>;
+  note: string;
+};
+
+export type CalibrationRow = {
+  kind: string;
+  /** The table's odds recorded on the measured fixes; null with no trials. */
+  prior: number | null;
+  trials: number;
+  successes: number;
+  tenants: number;
+  posterior: number | null;
+  applied: boolean;
+  capped: boolean;
+  factor: number | null;
+  status: string;
+  own_trials: number;
+  own_successes: number;
+  left_out: Record<string, number>;
+  left_out_total: number;
+};
+
+export type CalibrationPayload = {
+  kinds: CalibrationRow[];
+  reasons: Record<string, string>;
+  prior_strength: number;
+  min_trials: number;
+  max_step: number;
+  since: string;
+};
