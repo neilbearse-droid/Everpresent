@@ -1,3 +1,4 @@
+import type React from "react";
 import { apiFetch, rangeQuery, type Me, type OutcomePayload, type Proof } from "@/lib/api";
 import { ProofSection } from "./proof";
 import { DashNav } from "@/components/dash-nav";
@@ -21,22 +22,65 @@ export default async function OutcomePage({
   }
   const d = out.data;
 
-  const notReady = (tells: string, act: string) => (
+  // The fix experiments lead: they are what this page can show for every
+  // client, with or without Google Analytics. Visits come second.
+  const items = proof.data?.items ?? [];
+  const proven = items.filter((it) => it.status === "proven").length;
+  const read = items.filter((it) => it.final).length;
+  const days = proof.data?.window_days ?? 28;
+  const plural = (n: number) => (n === 1 ? "fix" : "fixes");
+  const proofLead =
+    items.length === 0
+      ? {
+          tells: "No fixes recorded yet, so there is nothing to measure.",
+          act: "Mark a recommendation done when you ship its fix.",
+          href: "/dashboard/recommendations",
+          hrefLabel: "Recommendations",
+          tone: "neutral" as const,
+        }
+      : {
+          tells:
+            read > 0
+              ? `${proven} of ${read} ${plural(read)} read at ${days} days beat the control.`
+              : `${items.length} ${plural(items.length)} being measured; none has reached its ${days}-day verdict.`,
+          act: "Ship the next fix and mark its recommendation done.",
+          href: "/dashboard/action-plan",
+          hrefLabel: "Action Plan",
+          tone: (proven > 0 ? "good" : "neutral") as "good" | "neutral",
+        };
+
+  const shell = (visits: React.ReactNode) => (
     <main className="mx-auto max-w-[1400px] px-6 pb-16">
       <DashNav active="Visits from AI" isSuperadmin={me.data?.is_superadmin} withDateRange />
-      <PageLead tells={tells} act={act} />
+      <PageLead {...proofLead} />
       {proof.data && <ProofSection p={proof.data} />}
+      <h2 className="mb-3 mt-8 text-sm font-medium text-[var(--text-2)]">
+        Visits from AI (Google Analytics)
+      </h2>
+      {visits}
     </main>
+  );
+  const visitsNote = (text: string) => (
+    <section className="card p-4 text-[13.5px] leading-relaxed text-[var(--text-2)]">{text}</section>
   );
 
   if (!d || !d.connected) {
-    return notReady(
-      "Waiting for Google Analytics.",
-      "Ask your EverPresent contact to connect your GA4 property.",
+    // What connecting takes, as the admin form and the nightly pull have it:
+    // the property ID, and Viewer access for the service account that reads it.
+    return shell(
+      visitsNote(
+        "Google Analytics is not connected, so visits that arrive from AI answers are not shown. " +
+          "Connecting it takes two things: your GA4 property ID, entered by your EverPresent contact, " +
+          "and Viewer access to that property for the EverPresent service account. Visits then appear here after the next nightly pull.",
+      ),
     );
   }
   if (!d.has_data) {
-    return notReady("GA4 is connected; the first pull runs tonight.", "Come back tomorrow.");
+    return shell(
+      visitsNote(
+        "Google Analytics is connected. No AI-referred visits are recorded for these dates yet; the pull runs nightly.",
+      ),
+    );
   }
 
   const maxSessions = Math.max(...d.series.map((s) => s.sessions), 1);
@@ -57,22 +101,13 @@ export default async function OutcomePage({
         : secondHalf < firstHalf * 0.9
           ? "falling"
           : "flat";
-  const lead = {
-    tells: `AI engines sent ${d.totals.sessions.toLocaleString()} ${d.totals.sessions === 1 ? "visit" : "visits"}${
-      topEngine ? `, mostly from ${topEngine.engine}` : ""
-    }${direction ? `, ${direction}` : ""}.`,
-    act: d.totals.sessions === 0 ? "Check that engines naming you also link you." : "Ship a fix and mark its recommendation done.",
-    href: d.totals.sessions === 0 ? "/dashboard/engines" : "/dashboard/action-plan",
-    hrefLabel: d.totals.sessions === 0 ? "Engines" : "Action Plan",
-    tone: (direction === "rising" ? "good" : direction === "falling" ? "bad" : "neutral") as "good" | "bad" | "neutral",
-  };
+  const visitsLine = `AI engines sent ${d.totals.sessions.toLocaleString()} ${
+    d.totals.sessions === 1 ? "visit" : "visits"
+  }${topEngine ? `, mostly from ${topEngine.engine}` : ""}${direction ? `, ${direction}` : ""}.`;
 
-  return (
-    <main className="mx-auto max-w-[1400px] px-6 pb-16">
-      <DashNav active="Visits from AI" isSuperadmin={me.data?.is_superadmin} withDateRange />
-      <PageLead {...lead} />
-      {proof.data && <ProofSection p={proof.data} />}
-
+  return shell(
+    <>
+      <p className="mb-4 text-[14px] text-[var(--text)]">{visitsLine}</p>
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <div className="card p-4">
           <div className="text-3xl font-semibold tabular-nums">{d.totals.sessions.toLocaleString()}</div>
@@ -89,7 +124,7 @@ export default async function OutcomePage({
       </div>
 
       <section className="mb-6 card p-4">
-        <h2 className="mb-3 text-sm font-medium text-[var(--text-2)]">By engine</h2>
+        <h3 className="mb-3 text-sm font-medium text-[var(--text-2)]">By engine</h3>
         <table className="w-full text-left text-sm">
           <thead className="text-xs text-[var(--text-3)]">
             <tr>
@@ -128,9 +163,9 @@ export default async function OutcomePage({
       </section>
 
       <section className="card p-4">
-        <h2 className="mb-4 text-sm font-medium text-[var(--text-2)]">
+        <h3 className="mb-4 text-sm font-medium text-[var(--text-2)]">
           Daily sessions · visibility score above each bar
-        </h2>
+        </h3>
         {gaps.map((g) => (
           <p key={g.start} className="mb-3 text-xs text-[var(--text-3)]">
             <span className="font-semibold text-[var(--text-2)]">{g.label}:</span> {g.engine} undercounted
@@ -161,6 +196,6 @@ export default async function OutcomePage({
           <span>{d.series[d.series.length - 1]?.date}</span>
         </div>
       </section>
-    </main>
+    </>,
   );
 }

@@ -490,11 +490,8 @@ def proof_route(ctx: Ctx, session: Db) -> dict:
             "changes": recent_changes(session, ctx.tenant_id)}
 
 
-@router.get("/interventions")
-def list_interventions(ctx: Ctx, session: Db) -> dict:
-    return dashboards_service.interventions_report(session, ctx.tenant_id)
-
-
+# Fixes are logged and removed here; what each one did is read from /proof,
+# the only place it is calculated, so a fix has one result on every screen.
 @router.post("/interventions", status_code=201)
 def create_intervention(payload: InterventionCreate, ctx: Ctx, session: Db) -> Intervention:
     """Mark a fix for a question shipped (Action Plan). When the question has

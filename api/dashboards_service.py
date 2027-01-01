@@ -66,10 +66,7 @@ from api.dashboards.measurement import (  # noqa: F401
     kpi_scorecard,
     mention_rates,
 )
-from api.dashboards.outcome import (  # noqa: F401
-    interventions_report,
-    outcome,
-)
+from api.dashboards.outcome import outcome  # noqa: F401
 from api.dashboards.overview import (  # noqa: F401
     MAX_MOVERS,
     SERIES_BREAKS,

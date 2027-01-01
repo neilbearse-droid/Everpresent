@@ -627,28 +627,6 @@ export type ActionPlan = {
   summary: Record<string, number>;
 };
 
-export type InterventionsReport = {
-  interventions: {
-    id: number;
-    query: string;
-    description: string;
-    url: string;
-    shipped_at: string;
-    created_by: string;
-    before_rate: number | null;
-    after_rate: number | null;
-    delta: number | null;
-    control_delta: number | null;
-    newly_visible: string[];
-    awaiting: boolean;
-  }[];
-  aggregate: {
-    measured: number;
-    avg_delta: number;
-    avg_control_delta: number | null;
-  } | null;
-};
-
 export type RoutingReport = {
   brand_name: string;
   observed: boolean;
@@ -1153,6 +1131,10 @@ export type ProofSignal = {
   delta_pts?: number | null;
   control_delta_pts?: number | null;
   net_pts?: number | null;
+  /** The 95% range and p-value of net_pts; null when there is no control. */
+  net_low_pts?: number | null;
+  net_high_pts?: number | null;
+  net_p_value?: number | null;
   change_pct?: number | null;
   control_change_pct?: number | null;
   verdict: string;
@@ -1170,8 +1152,29 @@ export type ProofItem = {
   path: string;
   shipped_at: string;
   window_days: number;
-  status: "proven" | "early" | "no_change" | "worse" | "awaiting" | "confounded";
+  /** proven, improved, no_change, worse and not_enough_data are verdicts,
+   * given once when the after-window is full. awaiting, measuring and early
+   * are looks before that. confounded can be either. */
+  status:
+    | "proven"
+    | "improved"
+    | "no_change"
+    | "worse"
+    | "not_enough_data"
+    | "early"
+    | "measuring"
+    | "awaiting"
+    | "confounded";
   headline: string;
+  /** True once the after-window is full: the status is the verdict. */
+  final: boolean;
+  /** The date the verdict is read (ISO). */
+  verdict_on: string;
+  /** Why a rise is "improved" and not "proven". */
+  capped_by: "" | "no_control" | "overlap" | "multiple_comparisons";
+  has_control: boolean;
+  /** Other fixes measured on the same answers in the same weeks. */
+  overlaps: { id: number; description: string; shipped_at: string }[];
   signals: ProofSignal[];
   /** Engine changes inside this window; their answers were left out. */
   breaks?: { date: string; surface: string; label: string; note: string }[];
@@ -1199,8 +1202,6 @@ export type ProofItem = {
     delta_pts: number | null;
     verdict: string;
   }[];
-  /** Days after the ship date at which the change first passed the test. */
-  days_to_effect: number | null;
   /** What the crawl saw change on the fix's page. */
   changes: { kind: string; summary: string; url: string; detected_at: string }[];
 };

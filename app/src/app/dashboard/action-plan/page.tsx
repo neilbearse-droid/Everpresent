@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { apiFetch, type ActionPlan, type InterventionsReport, type Me, type Recommendation } from "@/lib/api";
+import { apiFetch, type ActionPlan, type Me, type Proof, type Recommendation } from "@/lib/api";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
 import { ScreenLead } from "@/components/screen-lead";
@@ -8,6 +8,7 @@ import { Bullets, Delta, EngineMark, ExtLink, Linkify, shortUrl } from "@/compon
 import { AddToPlan } from "@/components/plan-buttons";
 import { CONTROL_LABEL, rankedList, recHref } from "@/lib/recs";
 import { MarkShipped } from "./mark-shipped";
+import { statusLabel } from "../outcome/proof";
 
 // Format a backend YYYY-MM-DD into the app's friendly date style, matching the
 // runs table and date picker (§audit low). Parsed in local time so the day
@@ -44,7 +45,7 @@ export default async function ActionPlanPage() {
   const [me, plan, proof, recs] = await Promise.all([
     apiFetch<Me>("/api/me"),
     apiFetch<ActionPlan>("/api/tenant/action-plan"),
-    apiFetch<InterventionsReport>("/api/tenant/interventions"),
+    apiFetch<Proof>("/api/tenant/proof"),
     apiFetch<Recommendation[]>("/api/tenant/recommendations"),
   ]);
   if (plan.status === 403) {
@@ -440,89 +441,46 @@ export default async function ActionPlanPage() {
             </div>
           </section>
 
-          {/* Proof — the fix→proof loop */}
-          {(proof.data?.interventions.length ?? 0) > 0 && (
+          {/* What shipped fixes did: the same result the Visits from AI
+              page shows, read from the same endpoint, so a fix has one
+              number wherever it is looked at. */}
+          {(proof.data?.items.length ?? 0) > 0 && (
             <section className="card p-4">
-              <h2 className="mb-3 text-sm font-medium text-[var(--text-2)]">
-                Results of shipped fixes
-              </h2>
-              {proof.data!.aggregate && (
-                <div className="mb-4 flex flex-wrap gap-2 text-xs">
-                  <span className="chip">
-                    {proof.data!.aggregate.measured} measured
-                  </span>
-                  <span className="chip">
-                    fixed <Delta value={proof.data!.aggregate.avg_delta} unit=" pts" />
-                  </span>
-                  {proof.data!.aggregate.avg_control_delta !== null && (
-                    <span className="chip">
-                      untouched <Delta value={proof.data!.aggregate.avg_control_delta} unit=" pts" />
-                    </span>
-                  )}
-                </div>
+              <div className="mb-3 flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-sm font-medium text-[var(--text-2)]">Results of shipped fixes</h2>
+                <Link href="/dashboard/outcome" className="bp-link text-xs">
+                  Before and after for each fix →
+                </Link>
+              </div>
+              {proof.data!.summary && (
+                <p className="mb-3 text-[13px] text-[var(--text-2)]">{proof.data!.summary}</p>
               )}
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
                   <thead className="text-[var(--text-2)]">
                     <tr>
-                      <th className="py-2 pr-4">Question</th>
+                      <th className="py-2 pr-4">Fix</th>
                       <th className="pr-4">Shipped</th>
-                      <th className="pr-4">Before → after</th>
-                      <th className="pr-4">Lift</th>
-                      <th>Newly visible</th>
+                      <th className="pr-4">Result</th>
+                      <th>What happened</th>
                     </tr>
                   </thead>
                   <tbody>
-                    {proof.data!.interventions.map((iv) => (
-                      <tr key={iv.id} className="border-t border-[var(--border)] align-top">
+                    {proof.data!.items.map((it) => (
+                      <tr key={it.id} className="border-t border-[var(--border)] align-top">
                         <td className="max-w-xs py-2.5 pr-4 font-semibold">
-                          {iv.query}
-                          {iv.url && (
+                          {it.description || it.query}
+                          {it.url && (
                             <span className="ml-2 text-xs font-normal">
-                              <ExtLink href={iv.url}>fix</ExtLink>
+                              <ExtLink href={it.url}>fix</ExtLink>
                             </span>
                           )}
                         </td>
-                        <td className="pr-4 text-xs tabular-nums text-[var(--text-2)]">
-                          {fmtDay(iv.shipped_at)}
+                        <td className="whitespace-nowrap pr-4 text-xs tabular-nums text-[var(--text-2)]">
+                          {fmtDay(it.shipped_at)}
                         </td>
-                        {iv.awaiting ? (
-                          <td colSpan={3} className="text-xs text-[var(--text-3)]">
-                            Measuring from the next run.
-                          </td>
-                        ) : (
-                          <>
-                            <td className="pr-4 text-xs tabular-nums">
-                              {iv.before_rate ?? "—"}% → {iv.after_rate ?? "—"}%
-                            </td>
-                            <td className="pr-4 text-xs tabular-nums">
-                              {iv.delta === null ? (
-                                <span className="text-[var(--text-3)]">no baseline</span>
-                              ) : (
-                                <Delta value={iv.delta} unit=" pts" />
-                              )}
-                              {iv.delta !== null && iv.control_delta !== null && (
-                                <span className="ml-1.5 text-[var(--text-3)]">
-                                  untouched {iv.control_delta >= 0 ? "+" : ""}
-                                  {iv.control_delta}
-                                </span>
-                              )}
-                            </td>
-                            <td className="text-xs text-[var(--text-2)]">
-                              {iv.newly_visible.length ? (
-                                <span className="flex gap-1">
-                                  {iv.newly_visible.map((x) => (
-                                    <span key={x} title={surfaceLabel(x)}>
-                                      <EngineMark surface={x} size={16} />
-                                    </span>
-                                  ))}
-                                </span>
-                              ) : (
-                                "—"
-                              )}
-                            </td>
-                          </>
-                        )}
+                        <td className="whitespace-nowrap pr-4 text-xs font-semibold">{statusLabel(it)}</td>
+                        <td className="text-xs text-[var(--text-2)]">{it.headline}</td>
                       </tr>
                     ))}
                   </tbody>

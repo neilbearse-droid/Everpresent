@@ -11,7 +11,11 @@ Changes that can move answers ("material") become experiments. On the
 brand's own page they attach to the fix someone logged for that page, or
 open a "detected" fix when nobody did. On a rival's page they open a
 detected fix measured on that rival's mentions: someone else's experiment,
-read for free. Nothing here calls a model or the network."""
+read for free. Every experiment is one more test that can pass by chance,
+so they are opened sparingly: a new heading alone is recorded but is not
+material (only a section that answers a sub-search the brand is absent from
+is), and one page opens at most one experiment per crawl. Nothing here
+calls a model or the network."""
 
 import hashlib
 import json
@@ -151,9 +155,13 @@ def diff(old: dict[str, Any], new: dict[str, Any], *, owner: str,
             out.append(_change("subquestion_covered", f"Now has a section for “{q}”", True,
                                question=q))
         if added and old["headings"] and not covered:
+            # Recorded, not material: pages gain and rename headings all the
+            # time, and a heading that answers none of the sub-searches the
+            # brand is missing from gives no reason to expect answers to
+            # move. A real rewrite still shows as content_expanded.
             shown = ", ".join(f"“{h}”" for h in added[:3])
             more = f" and {len(added) - 3} more" if len(added) > 3 else ""
-            out.append(_change("sections_added", f"New sections: {shown}{more}", True,
+            out.append(_change("sections_added", f"New sections: {shown}{more}", False,
                                added=added[:10]))
 
     if flipped_on("noindex"):
@@ -306,13 +314,15 @@ def _recommendation_for_page(session: Session, tenant_id: int, url: str,
 
 def _open_experiments(session: Session, tenant_id: int, changes: list[PageChange]) -> int:
     """Turn a crawl's material changes into experiments: attach them to the
-    logged fix for the same page, or open a detected one."""
+    logged fix for the same page, or open a detected one. A change that is
+    not material never opens one; on the brand's own page it is still shown
+    on the fix already open for that page."""
     from api import fixes_service
     from api.proof_service import page_path
 
     by_page: dict[tuple[str, str], list[PageChange]] = defaultdict(list)
     for ch in changes:
-        if not ch.material:
+        if not ch.material and ch.owner != "brand":
             continue
         if ch.owner == "brand" or ch.kind in ("brand_added", "brand_removed"):
             # The brand's own page, or the brand turning up on (or dropping
@@ -324,8 +334,17 @@ def _open_experiments(session: Session, tenant_id: int, changes: list[PageChange
         elif ch.kind == "rival_added":
             for name in ch.detail.get("added") or []:
                 by_page[(ch.url, name)].append(ch)
+    # One page, one experiment per crawl. A page where the brand and two
+    # rivals all turned up would otherwise open three tests on one event.
+    # The brand's comes first; otherwise the first rival by name.
+    first_for_page: dict[str, str] = {}
+    for url, subject in sorted(by_page):
+        first_for_page.setdefault(url, subject)
     opened = 0
     for (url, subject), group in by_page.items():
+        if first_for_page[url] != subject:
+            continue
+        material = [ch for ch in group if ch.material]
         first = group[0]
         detected = _as_utc(first.detected_at)
         since = _as_utc(first.changed_after)
@@ -342,8 +361,10 @@ def _open_experiments(session: Session, tenant_id: int, changes: list[PageChange
                 continue
             if match is None or (item.source == "logged" and match.source != "logged"):
                 match = item
-        summary = "; ".join(dict.fromkeys(ch.summary for ch in group))
+        summary = "; ".join(dict.fromkeys(ch.summary for ch in material))
         if match is None:
+            if not material:
+                continue  # nothing here is expected to move answers
             rec = (None if subject else
                    _recommendation_for_page(session, tenant_id, url, first.owner))
             questions = _questions_citing(session, tenant_id, url, detected)
@@ -353,7 +374,7 @@ def _open_experiments(session: Session, tenant_id: int, changes: list[PageChange
                 session, tenant_id, rec=rec, description=summary, url=url, shipped_at=shipped,
                 by="crawl", source="detected", questions=questions, subject=subject)
             opened += 1
-        elif match.source == "detected" and summary not in match.description:
+        elif match.source == "detected" and summary and summary not in match.description:
             match.description = f"{match.description}; {summary}"[:2000]
             session.add(match)
         for ch in group:

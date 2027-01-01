@@ -4,17 +4,22 @@ import { AREA_LABEL, BAND_LABEL } from "@/lib/recs";
 import { Delta, ExtLink, Linkify, shortUrl } from "@/components/ui";
 import { removeFix } from "./actions";
 
+// "Proven" is reserved for a lift that beat a control at the full window.
+// Everything before the window is full is a look, not a verdict.
 const STATUS: Record<ProofItem["status"], string> = {
-  proven: "Real lift",
-  early: "Early signal",
-  no_change: "No change yet",
+  proven: "Proven lift",
+  improved: "Improved, not proven",
+  no_change: "No effect shown",
   worse: "Down",
-  awaiting: "Measuring",
+  not_enough_data: "Not enough data",
+  early: "Early signal",
+  measuring: "Measuring",
+  awaiting: "Too early to read",
   confounded: "Confounded",
 };
-// A wrong fact is fixed when it is said less often: "Real lift" would misread.
+// A wrong fact is fixed when it is said less often: "lift" would misread.
 const STATUS_LOWER: Partial<Record<ProofItem["status"], string>> = {
-  proven: "Real drop",
+  proven: "Proven drop",
   worse: "Up",
 };
 
@@ -29,10 +34,16 @@ function SignalRow({ s }: { s: ProofSignal }) {
   const after = s.after === null ? "—" : rate ? `${s.after}%` : s.after.toLocaleString();
   const change = rate ? <Delta value={s.delta_pts} unit=" pts" /> : <Delta value={s.change_pct} unit="%" />;
   const control = rate
-    ? signed(s.control_delta_pts, " pts")
+    ? s.control_delta_pts === null || s.control_delta_pts === undefined
+      ? "no control"
+      : signed(s.control_delta_pts, " pts")
     : s.kind === "count"
       ? signed(s.control_change_pct, "%")
       : "n/a";
+  const range =
+    rate && s.net_low_pts != null && s.net_high_pts != null
+      ? `difference ${signed(s.net_pts, "")}, 95% range ${signed(s.net_low_pts, "")} to ${signed(s.net_high_pts, "")}`
+      : "";
   const lower = Boolean(s.lower_is_better);
   const bad = lower ? s.verdict === "up" : s.verdict === "down" || s.verdict === "down vs control";
   const good = lower ? s.verdict === "down" : s.verdict === "up" || s.verdict === "up vs control";
@@ -51,7 +62,10 @@ function SignalRow({ s }: { s: ProofSignal }) {
         )}
       </td>
       <td className="tabular-nums">{change}</td>
-      <td className="tabular-nums text-[var(--text-2)]">{control}</td>
+      <td className="tabular-nums text-[var(--text-2)]">
+        {control}
+        {range && <span className="block text-[11px] text-[var(--text-3)]">{range}</span>}
+      </td>
       <td>
         {bad ? (
           <span className="bp-neg">{s.verdict}</span>
@@ -65,7 +79,7 @@ function SignalRow({ s }: { s: ProofSignal }) {
   );
 }
 
-function statusLabel(it: ProofItem) {
+export function statusLabel(it: ProofItem) {
   return (it.metric === "wrong_fact" && STATUS_LOWER[it.status]) || STATUS[it.status];
 }
 
@@ -76,7 +90,8 @@ function FixCard({ it }: { it: ProofItem }) {
     detected ? "Seen by the crawl; nobody logged it" : "Logged",
     AREA_LABEL[it.category],
     it.predicted?.band ? `Predicted: ${BAND_LABEL[it.predicted.band].toLowerCase()}` : "",
-    it.status === "proven" && it.days_to_effect ? `Showed within ${it.days_to_effect} days` : "",
+    it.final ? "" : `Verdict on ${it.verdict_on}`,
+    it.overlaps.length > 0 ? "Shares its questions with another fix" : "",
   ].filter(Boolean);
   return (
     <div className="border-t border-[var(--line)] first:border-t-0">
@@ -187,7 +202,7 @@ function RivalRow({ it }: { it: ProofItem }) {
         </span>
       </div>
       <p className="mt-1 text-[13px] text-[var(--text-2)]">
-        <span className="mr-2 text-xs font-semibold text-[var(--text-3)]">{STATUS[it.status]}</span>
+        <span className="mr-2 text-xs font-semibold text-[var(--text-3)]">{statusLabel(it)}</span>
         <Linkify text={it.headline} />
       </p>
       {s && s.before !== null && s.after !== null && (
@@ -237,8 +252,9 @@ function ChangesTable({ rows }: { rows: PageChangeRow[] }) {
   );
 }
 
-/** Each fix, logged or detected: before vs after, against a control. Then
- * what rivals changed, and every change the crawl has seen on cited pages. */
+/** Each fix, logged or detected: before vs after, against a control, with
+ * the verdict given once at the full window. Then what rivals changed, and
+ * every change the crawl has seen on cited pages. */
 export function ProofSection({ p }: { p: Proof }) {
   const rivals = p.rival_items ?? [];
   const changes = p.changes ?? [];
@@ -248,7 +264,7 @@ export function ProofSection({ p }: { p: Proof }) {
         <div>
           <div className="bp-bar">
             <span>Proof: fixes, before and after</span>
-            <span>{p.window_days} days either side of each date</span>
+            <span>{p.window_days} days either side of each date · verdict at day {p.window_days}</span>
           </div>
           {p.items.length === 0 ? (
             <p className="p-4 text-sm text-[var(--text-2)]">

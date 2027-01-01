@@ -4,8 +4,10 @@ For each logged intervention, compares equal windows before and after the
 ship date on every signal we hold, each against a control:
 
   mentions     brand named in answers to the fixed query, vs all untouched
-               non-branded queries. Tested for a real change (two-proportion
-               test), and reported as a difference-in-differences.
+               non-branded queries. The before/after change is tested
+               (two-proportion test), and so is the difference between that
+               change and the control's (a bootstrap over questions,
+               engine.processing.proofstats).
   bot reads    AI bots fetching the fixed page (indexing + live user fetches),
                vs every other page. Needs Agent Analytics logs.
   search AI    Search Console / Bing AI impressions or citations for the
@@ -22,6 +24,23 @@ that have nothing to do with the fix. That engine's answers are kept only
 from the state the fix shipped in, on both sides of the ship date; when
 that removes most of the data or no lift remains, the fix is "confounded"
 rather than proven.
+
+What "proven" takes. A fix is read once, when its after-window is full
+(WINDOW_DAYS after the ship date); until then the most it can show is an
+"early signal", because a verdict re-read after every run and kept the
+first time it passes will pass by chance sooner or later. At the verdict:
+
+  proven       the fixed answers rose, AND the rise beats the control's by
+               more than chance (the 95% range of the difference excludes
+               zero), AND that still holds once every fix read at the same
+               time is corrected for together (Benjamini-Hochberg), AND no
+               other fix shipped on the same questions in the window.
+  improved     the fixed answers rose, but one of those is missing: there
+               is no control (a wrong fact, one page's citations, a
+               site-wide fix), or another fix shares the questions, or the
+               result does not survive the correction. Said in the headline.
+  no_change    no rise, or a rise the control matched.
+  not_enough_data   fewer than 30 answers on a side.
 """
 
 from collections import defaultdict
@@ -43,7 +62,8 @@ from api.models import (
     ResultVariant,
 )
 from engine.analytics.ga4 import tracking_gaps
-from engine.processing.stats import change_verdict
+from engine.processing.proofstats import Cell, benjamini_hochberg, did_interval
+from engine.processing.stats import MIN_ANSWERS_FOR_CHANGE, change_verdict
 
 WINDOW_DAYS = 28
 MIN_AFTER_DAYS = 7
@@ -62,13 +82,19 @@ def page_path(url: str) -> str:
     return path
 
 
-def _windows(shipped: date, today: date, days: int) -> tuple[date, date, date, int]:
-    """(before_start, after_start, after_end_exclusive, length): equal-length
-    windows either side of the ship day; the ship day itself is excluded."""
+Window = tuple[date, date, date, date, int]
+
+
+def _windows(shipped: date, today: date, days: int) -> Window:
+    """(before_start, before_end, after_start, after_end, length): two
+    windows of `length` days either side of the ship day, ends exclusive.
+    The ship day is in neither: answers from that day can't be placed before
+    or after the change, so before is [ship - length, ship) and after is
+    [ship + 1, ship + 1 + length)."""
     after_start = shipped + timedelta(days=1)
     length = max(0, min(days, (today - after_start).days + 1))
     after_end = after_start + timedelta(days=length)
-    return shipped - timedelta(days=length), after_start, after_end, length
+    return shipped - timedelta(days=length), shipped, after_start, after_end, length
 
 
 def _rate(k: int, n: int) -> float | None:
@@ -82,17 +108,17 @@ def _pct_change(before: float, after: float) -> float | None:
 
 
 def _count_signal(label: str, cells: dict[str, dict[str, float]], target: str,
-                  w: tuple[date, date, date, int], source_note: str) -> dict[str, Any]:
+                  w: Window, source_note: str) -> dict[str, Any]:
     """Daily totals for `target` vs every other key in `cells` (key -> date -> value)."""
-    b0, a0, a1, _ = w
+    b0, b1, a0, a1, _ = w
 
     def total(keys: list[str], lo: date, hi: date) -> float:
         lo_s, hi_s = lo.isoformat(), hi.isoformat()
         return sum(v for k in keys for d, v in cells.get(k, {}).items() if lo_s <= d < hi_s)
 
     others = [k for k in cells if k != target]
-    before, after = total([target], b0, a0), total([target], a0, a1)
-    cb, ca = total(others, b0, a0), total(others, a0, a1)
+    before, after = total([target], b0, b1), total([target], a0, a1)
+    cb, ca = total(others, b0, b1), total(others, a0, a1)
     change, control = _pct_change(before, after), _pct_change(cb, ca)
     if target not in cells or before + after == 0:
         verdict = "no data"
@@ -111,10 +137,6 @@ def _count_signal(label: str, cells: dict[str, dict[str, float]], target: str,
 
 # Kinds of fix whose outcome is a page being cited, not the brand being named.
 PAGE_PLAYS = frozenset({"refresh", "own_page", "broken_page"})
-# The after-window is re-tested at each of these lengths: the first one where
-# the change passes the test is how long the fix took to show.
-HORIZONS = (7, 14, 21, 28)
-
 _SIGNAL_LABEL = {"mentions": "Named in answers", "wrong_fact": "Stated wrong in answers",
                  "page_cited": "Answers citing the page"}
 
@@ -139,12 +161,38 @@ def _scope_of(item: Intervention) -> tuple[set[str], set[str]]:
     return questions, set(item.families or [])
 
 
+def shares_scope(a: Intervention, b: Intervention, days: int = WINDOW_DAYS) -> bool:
+    """Are two fixes measured on the same answers at the same time, so that
+    one lift would be credited to both? True when they are about the same
+    subject, shipped within a window of each other, and either share a
+    question (on engines they have in common) or are both wide fixes on the
+    same engines judged on the same measure.
+
+    A fix for named questions and a wide one (an engine, the whole site) do
+    not count: the wide one moves the other's control as much as its
+    questions, which the comparison against the control already removes."""
+    if a.subject != b.subject:
+        return False
+    if abs((a.shipped_at.date() - b.shipped_at.date()).days) > days:
+        return False
+    (qa, fa), (qb, fb) = _scope_of(a), _scope_of(b)
+    if fa and fb and not fa & fb:
+        return False
+    if qa and qb:
+        return bool(qa & qb)
+    if qa or qb:
+        return False
+    ma, mb = metric_for(a), metric_for(b)
+    return ma == mb and (ma[0] != "page_cited" or page_path(a.url) == page_path(b.url))
+
+
 def intervention_proof(session: Session, tenant_id: int, days: int = WINDOW_DAYS,
                        today: date | None = None) -> dict[str, Any]:
     """Every logged or detected fix, measured the same way: equal windows
     either side of the ship date on the answers the fix was for, against a
     control where one exists (the untouched questions, or the other engines
-    for an engine-wide fix), with engine changes trimmed out."""
+    for an engine-wide fix), with engine changes trimmed out. The verdict is
+    given once, when the after-window is full (see the module docstring)."""
     from api.dashboards.common import _off_score_query_texts, _owned_domains
     from api.dashboards.overview import engine_breaks
     from api.engine_weights import FAMILY_LABELS, family_of
@@ -267,7 +315,9 @@ def intervention_proof(session: Session, tenant_id: int, days: int = WINDOW_DAYS
     for item in ledger:
         shipped = item.shipped_at.date()
         w = _windows(shipped, today, days)
-        b0, a0, a1, length = w
+        b0, b1, a0, a1, length = w
+        final = length >= days
+        verdict_on = (shipped + timedelta(days=days)).isoformat()
         metric, fact_id = metrics[item.id]
         lower_better = metric == "wrong_fact"
         good, bad = ("down", "up") if lower_better else ("up", "down")
@@ -339,18 +389,45 @@ def intervention_proof(session: Session, tenant_id: int, days: int = WINDOW_DAYS
             return k, n
 
         only = fams or None
-        kb, nb = tally(treated_q, b0, a0, only=only)
+        c_only = only if not control_without else None
+        c_without = control_without or None
+        kb, nb = tally(treated_q, b0, b1, only=only)
         ka, na = tally(treated_q, a0, a1, only=only)
-        ckb, cnb = tally(control_q, b0, a0, only=only if not control_without else None,
-                         without=control_without or None)
-        cka, cna = tally(control_q, a0, a1, only=only if not control_without else None,
-                         without=control_without or None)
+        ckb, cnb = tally(control_q, b0, b1, only=c_only, without=c_without)
+        cka, cna = tally(control_q, a0, a1, only=c_only, without=c_without)
         delta = round(100.0 * (ka / na - kb / nb), 1) if na and nb else None
         cdelta = round(100.0 * (cka / cna - ckb / cnb), 1) if cna and cnb else None
         test = change_verdict(kb, nb, ka, na)
+        # A control is only a control with enough answers on both sides.
+        has_control = min(cnb, cna) >= MIN_ANSWERS_FOR_CHANGE
+        # Is the treated change different from the control's? Numerically
+        # bigger is not enough: the difference itself is tested, resampling
+        # questions because one question's answers move together.
+        did: dict[str, Any] | None = None
+        if has_control and min(nb, na) >= MIN_ANSWERS_FOR_CHANGE:
+            t_cells: list[Cell] = [
+                (*tally({q}, b0, b1, only=only), *tally({q}, a0, a1, only=only))
+                for q in sorted(treated_q)]
+            c_cells: list[Cell] = [
+                (*tally({q}, b0, b1, only=c_only, without=c_without),
+                 *tally({q}, a0, a1, only=c_only, without=c_without))
+                for q in sorted(control_q)]
+            paired = bool(control_without)  # the same questions, other engines
+            if paired:
+                kept = [(t, c) for t, c in zip(t_cells, c_cells, strict=True)
+                        if t[1] + t[3] + c[1] + c[3]]
+                t_cells, c_cells = [t for t, _ in kept], [c for _, c in kept]
+            else:
+                t_cells = [c for c in t_cells if c[1] + c[3]]
+                c_cells = [c for c in c_cells if c[1] + c[3]]
+            did = did_interval(t_cells, c_cells, seed=item.id or 0, paired=paired)
+        beats = did is not None and (did["high_pts"] < 0 if lower_better
+                                     else did["low_pts"] > 0)
+        trails = did is not None and (did["low_pts"] > 0 if lower_better
+                                      else did["high_pts"] < 0)
         # The same test over every answer, to say whether a lift was there
         # before the trim, and how much data the engine changes cost.
-        kb_all, nb_all = tally(treated_q, b0, a0, only=only, trim={})
+        kb_all, nb_all = tally(treated_q, b0, b1, only=only, trim={})
         ka_all, na_all = tally(treated_q, a0, a1, only=only, trim={})
         test_all = change_verdict(kb_all, nb_all, ka_all, na_all)
         lost_most = bool(regime) and 2 * (nb + na) < nb_all + na_all
@@ -362,12 +439,12 @@ def intervention_proof(session: Session, tenant_id: int, days: int = WINDOW_DAYS
                     else "the engine state the fix shipped in")
             left_out = f"{labels} answers limited to {when} (engine change on {dates})"
 
-        # Per engine, and how long the change took to show.
+        # Per engine.
         engine_fams = sorted({family_of(s) for q in treated_q for _d, _r, s in by_query.get(q, ())
                               if not fams or family_of(s) in fams})
         by_engine = []
         for fam in engine_fams:
-            fkb, fnb = tally(treated_q, b0, a0, only={fam})
+            fkb, fnb = tally(treated_q, b0, b1, only={fam})
             fka, fna = tally(treated_q, a0, a1, only={fam})
             if not fnb + fna:
                 continue
@@ -379,16 +456,6 @@ def intervention_proof(session: Session, tenant_id: int, days: int = WINDOW_DAYS
                               else None),
                 "verdict": change_verdict(fkb, fnb, fka, fna)["verdict"],
             })
-        days_to_effect: int | None = None
-        for h in HORIZONS:
-            if h > length:
-                break
-            hkb, hnb = tally(treated_q, a0 - timedelta(days=h + 1), a0, only=only)
-            hka, hna = tally(treated_q, a0, a0 + timedelta(days=h), only=only)
-            if change_verdict(hkb, hnb, hka, hna)["verdict"] == good:
-                days_to_effect = h
-                break
-
         one = next(iter(questions)) if len(questions) == 1 else ""
         if one:
             what, where = f"answers to “{one}”", "on this question"
@@ -407,6 +474,11 @@ def intervention_proof(session: Session, tenant_id: int, days: int = WINDOW_DAYS
             "delta_pts": delta, "control_delta_pts": cdelta,
             "net_pts": round(delta - cdelta, 1) if delta is not None and cdelta is not None
             else None,
+            # The 95% range and p-value of net_pts (the difference between
+            # the change here and the control's), when there is a control.
+            "net_low_pts": did["low_pts"] if did else None,
+            "net_high_pts": did["high_pts"] if did else None,
+            "net_p_value": did["p_value"] if did else None,
             "verdict": test["verdict"], "p_value": test["p_value"],
             "lower_is_better": lower_better,
             "note": (f"{what} vs {versus}" if versus else f"{what}, before and after")
@@ -415,7 +487,7 @@ def intervention_proof(session: Session, tenant_id: int, days: int = WINDOW_DAYS
         if metric == "page_cited":
             # The page being cited is the fix's own measure; whether the
             # brand is named there is what it is for.
-            mkb, mnb = tally(treated_q, b0, a0, only=only, hit=named)
+            mkb, mnb = tally(treated_q, b0, b1, only=only, hit=named)
             mka, mna = tally(treated_q, a0, a1, only=only, hit=named)
             signals.append({
                 "key": "mentions", "label": _SIGNAL_LABEL["mentions"], "kind": "rate",
@@ -437,7 +509,7 @@ def intervention_proof(session: Session, tenant_id: int, days: int = WINDOW_DAYS
                                          f"{path} vs every other page, from Search Console "
                                          "or Bing imports"))
         if not subject:
-            rb = sum(v for d, v in referrals.items() if b0.isoformat() <= d < a0.isoformat())
+            rb = sum(v for d, v in referrals.items() if b0.isoformat() <= d < b1.isoformat())
             ra = sum(v for d, v in referrals.items() if a0.isoformat() <= d < a1.isoformat())
             gaps = tracking_gaps(b0.isoformat(), (a1 - timedelta(days=1)).isoformat())
             signals.append({
@@ -452,61 +524,123 @@ def intervention_proof(session: Session, tenant_id: int, days: int = WINDOW_DAYS
 
         who = f"{subject}'s mention rate" if subject else "Mention rate"
         event = "the change" if item.source == "detected" else "the fix"
-        better = (delta is not None and cdelta is not None
-                  and (delta < cdelta if lower_better else delta > cdelta))
+        # What the fixed answers did, as a plain fact with no claim, for the
+        # good direction and the bad one.
+        if metric == "wrong_fact":
+            rates = f"from {_rate(kb, nb)}% to {_rate(ka, na)}% since {event}"
+            got_better = f"Answers stating this wrong fell {rates}"
+            got_worse = f"Answers stating this wrong rose {rates}"
+        elif metric == "page_cited":
+            rates = f"from {_rate(kb, nb)}% to {_rate(ka, na)}% {where} since {event}"
+            got_better = f"Answers citing this page rose {rates}"
+            got_worse = f"Answers citing this page fell {rates}"
+        else:
+            got_better = f"{who} {where} is up {abs(delta or 0)} points since {event}"
+            got_worse = f"{who} {where} is down {abs(delta or 0)} points since {event}"
+
+        # Other fixes measured on the same answers in the same weeks: the
+        # lift can't be split between them, so none of them is "proven".
+        shared = [o for o in ledger if o.id != item.id and shares_scope(item, o, days)]
+        overlaps = [{"id": o.id, "description": o.description or o.query_text,
+                     "shipped_at": o.shipped_at.date().isoformat()} for o in shared]
+        if control_q and not has_control:
+            no_control = (f" The control ({versus}) has too few answers to compare against, "
+                          "so this can't be told apart from a change that would have "
+                          "happened anyway.")
+        else:
+            no_control = (" There is no control to compare against, so this can't be told "
+                          "apart from a change that would have happened anyway.")
+        matched = (f", and the control moved {cdelta} points. The difference "
+                   f"({did['net_pts']} points, 95% range {did['low_pts']} to "
+                   f"{did['high_pts']}) is within the noise, so no effect is shown."
+                   if did else ".")
+        page_up = any(s.get("verdict") == "up vs control" for s in signals[1:])
+        capped_by = ""
+        fact = ""
         if length < MIN_AFTER_DAYS:
             status = "awaiting"
             headline = (f"Shipped {shipped.isoformat()}: {length} of {MIN_AFTER_DAYS} days "
                         "measured so far. Check back after a week of runs.")
-        elif confounding and (lost_most or test["verdict"] != good):
+        elif confounding and (lost_most or (final and test["verdict"] != good)):
             status = "confounded"
             b = confounding[0]
             headline = (f"An engine change on {b['date']} ({b['label']}) overlaps this "
                         "window, so "
                         + ("the lift" if test_all["verdict"] == good else "any lift")
                         + f" can't be attributed to {event}. " + b["note"])
-        elif test["verdict"] == good and (cdelta is None or delta is None or better):
-            status = "proven"
-            if metric == "wrong_fact":
-                headline = (f"Answers stating this wrong fell from {_rate(kb, nb)}% to "
-                            f"{_rate(ka, na)}% since {event}.")
-            elif metric == "page_cited":
-                headline = (f"Answers citing this page rose from {_rate(kb, nb)}% to "
-                            f"{_rate(ka, na)}% {where} since {event}.")
+        elif not final:
+            # Before the window is full nothing is called: a result read
+            # after every run and kept the first time it passes would pass
+            # by chance. The most an early look can say is "early signal".
+            when = (f"The verdict is read once, on {verdict_on}, when {days} days of "
+                    "answers are in")
+            if test["verdict"] == good:
+                status = "early"
+                headline = (f"Early signal after {length} of {days} days: "
+                            f"{got_better}. {when}; it can still fade.")
+            elif page_up:
+                status = "early"
+                headline = ("Page signals are up against the control; answers haven't "
+                            f"moved yet. {when}.")
             else:
-                headline = (f"{who} {where} is up {delta} points since {event}"
-                            + (f", {round(delta - cdelta, 1)} more than the control"
-                               if delta is not None and cdelta is not None else "") + ".")
+                status = "measuring"
+                headline = (f"{length} of {days} days measured. {when}; nothing is called "
+                            "before then.")
+        elif test["verdict"] == good:
+            fact = got_better
+            if not has_control:
+                status, capped_by = "improved", "no_control"
+                headline = f"{fact}.{no_control}"
+            elif not beats:
+                status = "no_change"
+                headline = fact + matched
+            elif shared:
+                status, capped_by = "improved", "overlap"
+                o = overlaps[0]
+                more = f" and {len(overlaps) - 1} more" if len(overlaps) > 1 else ""
+                headline = (f"{fact}. It shares its {'questions' if questions else 'answers'} "
+                            f"with another fix shipped within {days} days "
+                            f"(“{o['description']}”, {o['shipped_at']}{more}), so the lift "
+                            "can't be credited to either one.")
+            else:
+                # Provisional: still has to survive the correction across
+                # every fix read together, applied once all are scored.
+                status = "proven"
+                headline = (f"{fact}, {abs(did['net_pts']) if did else 0} more than the "
+                            f"control (95% range of that difference: "
+                            f"{did['low_pts'] if did else 0} to "
+                            f"{did['high_pts'] if did else 0} points).")
             if left_out:
                 headline += f" {left_out[0].upper()}{left_out[1:]}."
-        elif any(s.get("verdict") == "up vs control" for s in signals[1:]):
-            status = "early"
-            headline = "Page signals are up against the control; answers haven't moved yet."
         elif test["verdict"] == bad:
-            status = "worse"
-            if metric == "wrong_fact":
-                headline = (f"Answers stating this wrong rose from {_rate(kb, nb)}% to "
-                            f"{_rate(ka, na)}% since {event}.")
-            elif metric == "page_cited":
-                headline = (f"Answers citing this page fell from {_rate(kb, nb)}% to "
-                            f"{_rate(ka, na)}% {where} since {event}.")
+            if has_control and not trails:
+                status = "no_change"
+                headline = got_worse + matched
             else:
-                headline = (f"{who} {where} is down {abs(delta or 0)} points "
-                            f"since {event}.")
-        elif nb == 0:
-            status = "no_change"
-            headline = (f"No answers were measured {where} before {event}, so "
-                        "there's no baseline. Page signals below still compare.")
+                status = "worse"
+                headline = got_worse + "." + ("" if has_control else no_control)
+        elif test["verdict"] == "not enough data":
+            status = "not_enough_data"
+            if nb == 0:
+                headline = (f"No answers were measured {where} before {event}, so "
+                            "there's no baseline. Page signals below still compare.")
+            else:
+                headline = (f"Too few answers {where} to tell: {nb} before and {na} after, "
+                            f"and {MIN_ANSWERS_FOR_CHANGE} on each side are needed.")
         else:
             status = "no_change"
-            headline = ("No change beyond the noise yet."
-                        if test["verdict"] == "no real change"
-                        else f"Too few answers {where} to tell yet.")
+            headline = (f"No change beyond the noise after {days} days."
+                        + (" Page signals are up against the control." if page_up else ""))
         predicted = item.predicted or {}
         entry = {
             "id": item.id, "query": item.query_text, "description": item.description,
             "url": item.url, "path": path, "shipped_at": shipped.isoformat(),
             "window_days": length, "status": status, "headline": headline,
+            # final: the after-window is full, so this is the verdict and not
+            # an early look. capped_by: why a rise is "improved" and not
+            # "proven" (no_control | overlap | multiple_comparisons).
+            "final": final, "verdict_on": verdict_on, "capped_by": capped_by,
+            "has_control": has_control, "overlaps": overlaps, "_fact": fact,
             "signals": signals, "breaks": confounding,
             # The experiment: where it came from, what it was, what it predicted.
             "source": item.source or "logged", "subject": subject, "metric": metric,
@@ -515,23 +649,59 @@ def intervention_proof(session: Session, tenant_id: int, days: int = WINDOW_DAYS
             "predicted": ({"band": predicted.get("band", ""), "score": predicted.get("score"),
                            "basis": predicted.get("basis", "")} if predicted else None),
             "questions": sorted(questions), "families": sorted(fams),
-            "by_engine": by_engine, "days_to_effect": days_to_effect,
+            "by_engine": by_engine,
             "changes": seen.get(item.id or 0, []),
         }
         (rival_items if subject else items).append(entry)
 
+    # Several fixes read together: the more there are, the likelier one
+    # passes by chance. Every fix whose difference from its control was
+    # tested at the verdict is one test in the family; a "proven" that does
+    # not survive the correction is an improvement, not proof. Rivals'
+    # changes are their own family and never enter the client's summary.
+    tested = 0
+    for family in (items, rival_items):
+        tests = [it for it in family
+                 if it["final"] and it["signals"][0]["net_p_value"] is not None]
+        kept = benjamini_hochberg([it["signals"][0]["net_p_value"] for it in tests])
+        if family is items:
+            tested = len(tests)
+        for it, ok in zip(tests, kept, strict=True):
+            if it["status"] == "proven" and not ok:
+                it["status"], it["capped_by"] = "improved", "multiple_comparisons"
+                it["headline"] = (
+                    f"{it['_fact']}. On its own this beats the control, but {len(tests)} "
+                    "fixes were read together and it does not survive the correction for "
+                    "that, so it is not counted as proven.")
+    for it in (*items, *rival_items):
+        del it["_fact"]
+
     counts: dict[str, int] = defaultdict(int)
     for it in items:
         counts[it["status"]] += 1
-    measured = len(items) - counts["awaiting"]
+    read = sum(1 for it in items if it["final"])
+    waiting = len(items) - read - counts["awaiting"]
     summary = None
-    if items:
-        summary = (f"{counts['proven']} of {measured} measured fixes show a real lift in answers"
-                   + (f"; {counts['early']} more show early page signals"
-                      if counts["early"] else "")
-                   + (f"; {counts['confounded']} can't be read because an engine changed in the "
-                      "window" if counts["confounded"] else "")
-                   + "." if measured else "No fix has a full week of data after it yet.")
+    if items and read:
+        summary = (
+            f"{counts['proven']} of {read} {'fix' if read == 1 else 'fixes'} read at "
+            f"{days} days {'shows' if counts['proven'] == 1 else 'show'} a lift that beats "
+            "the control"
+            + (f", after correcting for {tested} being tested together" if tested > 1 else "")
+            + (f"; {counts['improved']} improved but not proven (each says why)"
+               if counts["improved"] else "")
+            + (f"; {counts['confounded']} can't be read because an engine changed in the "
+               "window" if counts["confounded"] else "")
+            + (f"; {waiting} still being measured" if waiting else "") + ".")
+    elif items and waiting:
+        summary = (
+            f"No fix has reached its {days}-day verdict yet: {waiting} "
+            f"{'is' if waiting == 1 else 'are'} being measured"
+            + (f", {counts['early']} with an early signal" if counts["early"] else "")
+            + (f"; {counts['confounded']} can't be read because an engine changed in the "
+               "window" if counts["confounded"] else "") + ".")
+    elif items:
+        summary = "No fix has a full week of data after it yet."
     return {"items": items, "rival_items": rival_items, "window_days": days,
             "summary": summary, "counts": dict(counts)}
 
@@ -540,7 +710,9 @@ def refresh_outcomes(session: Session, tenant_id: int, today: date | None = None
     """Store what each fix did (FixOutcome), one row per fix. Rows are
     refreshed after every run until the after-window is full, then left
     alone: a final outcome doesn't move when the questions or engines later
-    do. Returns the number of rows written. Does not commit."""
+    do. Before that the stored status is an early look ("early",
+    "measuring"), never a verdict. Returns the number of rows written. Does
+    not commit."""
     from api.models import FixOutcome, utcnow
 
     proof = intervention_proof(session, tenant_id, today=today)
@@ -566,7 +738,9 @@ def refresh_outcomes(session: Session, tenant_id: int, today: date | None = None
         row.control_delta_pts = primary["control_delta_pts"]
         row.net_pts = primary["net_pts"]
         row.verdict, row.p_value = primary["verdict"], primary["p_value"]
-        row.days_to_effect = it["days_to_effect"]
+        # Not kept any more: "the first of four looks that passed" is not a
+        # measurement of how long a fix takes, it is a stopping rule.
+        row.days_to_effect = None
         row.window_days = it["window_days"]
         row.by_engine = it["by_engine"]
         row.signals = it["signals"]
