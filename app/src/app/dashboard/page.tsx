@@ -68,7 +68,10 @@ export default async function OverviewPage({
   const data = overview.data;
   const brand = data?.brand_name ?? tenant.data.brand_name ?? tenant.data.name;
   const competitorNames = data
-    ? [...new Set(data.trend.flatMap((t) => Object.keys(t.competitors)))]
+    ? [...new Set(data.trend.flatMap((t) => [
+        ...Object.keys(t.competitors),
+        ...Object.keys(t.competitor_mention_rates ?? {}),
+      ]))]
     : [];
   // Rank rivals by share of voice so the chart shows the ones that matter.
   const shareOf = (name: string) => data?.share_of_voice[name] ?? 0;
@@ -77,12 +80,21 @@ export default async function OverviewPage({
   );
   const colors = entityColors(brand, rivalsByShare);
 
+  // The chart plots the mention rate (percent of answers that name each
+  // brand), the same measure as the headline, with the brand's 95% range.
+  // The composite score is not plotted: its weights are a judgement.
+  const RANGE_LOW = "95% range (low)";
+  const RANGE_HIGH = "95% range (high)";
   const trendRows =
-    data?.trend.map((point) => ({
-      date: point.date,
-      [brand]: point.brand_score,
-      ...point.competitors,
-    })) ?? [];
+    data?.trend
+      .filter((point) => point.mention_rate)
+      .map((point) => ({
+        date: point.date,
+        [brand]: point.mention_rate!.rate,
+        [RANGE_LOW]: point.mention_rate!.low,
+        [RANGE_HIGH]: point.mention_rate!.high,
+        ...(point.competitor_mention_rates ?? {}),
+      })) ?? [];
   const trendSeries = [brand, ...rivalsByShare]
     .filter((name) => colors.has(name))
     .map((name) => ({ name, color: colors.get(name)! }));
@@ -97,7 +109,7 @@ export default async function OverviewPage({
         }))
     : [];
 
-  const hasData = trendRows.length > 0;
+  const hasData = (data?.trend.length ?? 0) > 0;
 
   // Share-of-voice honours the picked range; the label must follow it rather
   // than always claiming "30 days" (the trailing default only applies when no
@@ -126,7 +138,6 @@ export default async function OverviewPage({
     queries_with_aio: 0,
     aio_share_pct: 0,
     brand_cited_in_aio: 0,
-    source_types: {},
   };
   const composite = modes?.composite ?? null;
   const mr = data?.mention_rate;
@@ -215,13 +226,13 @@ export default async function OverviewPage({
                 <div className="flex items-baseline justify-between">
                   <span className="bp-label">Trend</span>
                   <span className="text-xs text-[var(--text-3)]">
-                    {fmtDate(trendRows[0].date)} – {fmtDate(trendRows[trendRows.length - 1].date)}
+                    {fmtDate(data!.trend[0].date)} – {fmtDate(data!.trend[data!.trend.length - 1].date)}
                   </span>
                 </div>
                 <div className="mt-3">
                   <Sparkline
-                    values={(data?.trend ?? []).map((t) => t.brand_score)}
-                    label={`${brand} visibility over time`}
+                    values={trendRows.map((t) => Number(t[brand]))}
+                    label={`${brand} mention rate over time`}
                   />
                 </div>
               </div>
@@ -269,12 +280,16 @@ export default async function OverviewPage({
           <section className="blueprint mb-6 grid-cols-1 lg:grid-cols-12">
             <div className="lg:col-span-8">
               <div className="bp-bar">
-                <span>Visibility score trend</span>
-                <span>{composite ? `Today ${composite.score}` : "0–100"}</span>
+                <span>Mention rate trend</span>
+                <span>% of answers naming each brand · your 95% range dotted</span>
               </div>
               <div className="p-4">
                 {trendRows.length >= 2 ? (
-                  <TrendChart data={trendRows} series={trendSeries} />
+                  <TrendChart
+                    data={trendRows}
+                    series={trendSeries}
+                    band={{ low: RANGE_LOW, high: RANGE_HIGH, color: colors.get(brand) ?? "var(--text-3)" }}
+                  />
                 ) : (
                   <p className="py-16 text-center text-sm text-[var(--text-3)]">After the second run.</p>
                 )}

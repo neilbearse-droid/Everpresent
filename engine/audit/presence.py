@@ -74,14 +74,16 @@ _UPDATED_RE = re.compile(
 _UPDATED_MARKUP_RE = re.compile(r"\"datemodified\"|<time\b[^>]{0,200}?\bdatetime=", re.IGNORECASE)
 _RATING_MARKUP = "aggregaterating"
 _NON_VISIBLE = ("script", "style", "noscript", "template")
+# Site chrome: visible, but not the page's own content. Links here are menus,
+# social icons and legal pages, not sources the page cites.
+_CHROME = ("head", "nav", "header", "footer", "aside")
 
 
-def visible_html(html: str) -> str:
-    """The HTML without <script>/<style>/<noscript>/<template> blocks, in one
-    linear pass (a regex with a lazy body would go quadratic on unclosed
-    tags). Feature checks for prices, ratings and dates read only what a
-    visitor sees: "$1" in JavaScript or "aspect-ratio: 4/5" in CSS are not
-    facts on the page."""
+def _strip_blocks(html: str, tags: tuple[str, ...]) -> str:
+    """`html` without the blocks opened by any of `tags`, in one linear pass
+    (a regex with a lazy body would go quadratic on unclosed tags). A tag
+    name must end there: "<header" is not "<head", "<navigation-menu" is not
+    "<nav"."""
     lower = html.lower()
     out: list[str] = []
     i, n = 0, len(html)
@@ -90,7 +92,11 @@ def visible_html(html: str) -> str:
         if start == -1:
             out.append(html[i:])
             break
-        tag = next((t for t in _NON_VISIBLE if lower.startswith(t, start + 1)), None)
+        tag = next(
+            (t for t in tags if lower.startswith(t, start + 1)
+             and lower[start + 1 + len(t):start + 2 + len(t)] in ("", ">", "/", " ", "\t",
+                                                                    "\n", "\r")),
+            None)
         if tag is None:
             out.append(html[i:start + 1])
             i = start + 1
@@ -103,6 +109,14 @@ def visible_html(html: str) -> str:
         i = n if close == -1 else close + 1
     return "".join(out)
 
+
+def visible_html(html: str) -> str:
+    """The HTML without <script>/<style>/<noscript>/<template> blocks.
+    Feature checks for prices, ratings and dates read only what a visitor
+    sees: "$1" in JavaScript or "aspect-ratio: 4/5" in CSS are not facts on
+    the page."""
+    return _strip_blocks(html, _NON_VISIBLE)
+
 # A rating: schema.org aggregateRating, or "4.6 out of 5" / "4.6 stars" / "4.6/5".
 # A visible rating: "4.6 out of 5", "4.6/5", "4.6 stars", "5 stars". A bare
 # "1/5" is too ambiguous (fractions, dates) to count without a decimal.
@@ -111,8 +125,8 @@ _RATING_RE = re.compile(
     re.IGNORECASE,
 )
 
-# Currency, percentages, scaled numbers, and any multi-digit figure — a proxy
-# for "data-rich" (pages with 19+ data points earn 2-3x citations).
+# Currency, percentages, scaled numbers, and any multi-digit figure: a proxy
+# for "data-rich". Bare years are filtered out by count_statistics.
 # Every quantifier below is bounded and digit runs can't start mid-run: these
 # patterns run on third-party HTML, and unbounded `\d+`/`[\d,]*` go quadratic
 # on a hostile page (a long digit run, "1,1,1,..." and so on).
@@ -123,10 +137,37 @@ _STAT_RE = re.compile(
     r"|\b\d{2,12}\b",
     re.IGNORECASE,
 )
+# A bare four-digit year. "2026" or "since 1998" is a date, not a data point;
+# "$2,026", "2026%" and "2026 million" still count through the other branches.
+_BARE_YEAR_RE = re.compile(r"(?:19|20)\d{2}")
+
+
+def count_statistics(text: str) -> int:
+    """Figures in the text: currency, percentages, scaled numbers and other
+    multi-digit numbers, but not bare years."""
+    return sum(1 for m in _STAT_RE.finditer(text) if not _BARE_YEAR_RE.fullmatch(m.group(0)))
+
+
 # Attributed quotations: a blockquote, or a quote-delimited span of real length.
 _BLOCKQUOTE_RE = re.compile(r"<blockquote", re.IGNORECASE)
 _QUOTE_RE = re.compile(r"[\"“][^\"“”]{30,2000}[\"”]")
-_HREF_RE = re.compile(r'href=["\'](https?://[^"\'#?\s]{1,2000})', re.IGNORECASE)
+# A link a reader can follow: the href of an <a> tag. <link href> (fonts,
+# stylesheets, icons) and <script src> are not links in the text.
+_ANCHOR_HREF_RE = re.compile(
+    r'<a\s[^>]{0,2000}?href=["\'](https?://[^"\'#?\s]{1,2000})', re.IGNORECASE)
+_CANONICAL_RE = re.compile(
+    r'<link\s[^>]{0,500}?rel=["\']canonical["\'][^>]{0,500}?href=["\'](https?://[^"\'\s]{1,2000})'
+    r'|<link\s[^>]{0,500}?href=["\'](https?://[^"\'\s]{1,2000})["\'][^>]{0,500}?'
+    r'rel=["\']canonical["\']'
+    r'|<meta\s[^>]{0,500}?property=["\']og:url["\'][^>]{0,500}?content=["\']'
+    r'(https?://[^"\'\s]{1,2000})',
+    re.IGNORECASE)
+# Files, not pages.
+_ASSET_EXT = (".css", ".js", ".png", ".jpg", ".jpeg", ".gif", ".svg", ".webp", ".ico",
+              ".woff", ".woff2", ".ttf", ".otf", ".eot", ".mp4", ".webm", ".mp3", ".zip")
+# Share buttons: a link to another site, but not a source.
+_SHARE_HOSTS = ("facebook.com", "twitter.com", "x.com", "linkedin.com", "pinterest.com",
+                "wa.me", "t.me", "instagram.com", "youtube.com", "tiktok.com")
 # Marketing voice AI engines are "allergic" to — measured as a rate, higher=worse.
 _PROMO_PHRASES = (
     "best-in-class", "best in class", "world-class", "world class", "cutting-edge",
@@ -141,6 +182,43 @@ _PROMO_PHRASES = (
 def _host(url: str) -> str:
     rest = url.split("://", 1)[-1]
     return rest.split("/", 1)[0].lower()
+
+
+def _site(host: str) -> str:
+    host = host.split("@")[-1].split(":")[0].lower()
+    return host.removeprefix("www.")
+
+
+def _same_site(a: str, b: str) -> bool:
+    """Same host, or one a subdomain of the other (blog.acme.com, acme.com)."""
+    return a == b or a.endswith("." + b) or b.endswith("." + a)
+
+
+def outside_sources(html: str, page_url: str = "") -> set[str]:
+    """The other sites this page links to from its own content: hosts of
+    <a href> links in the visible body (outside the head, menus, header,
+    footer and sidebars), leaving out links to the page's own site, to files
+    (styles, scripts, fonts, images) and to social share targets.
+
+    The page's own site comes from `page_url`, or from the page's canonical
+    link or og:url when no URL is passed. With neither, same-site links
+    cannot be told apart and are counted."""
+    own = _site(_host(page_url)) if page_url else ""
+    if not own:
+        m = _CANONICAL_RE.search(html)
+        if m:
+            own = _site(_host(next(g for g in m.groups() if g)))
+    body = _strip_blocks(html, _NON_VISIBLE + _CHROME)
+    hosts: set[str] = set()
+    for url in _ANCHOR_HREF_RE.findall(body):
+        host = _site(_host(url))
+        path = url.split("://", 1)[-1].partition("/")[2].lower()
+        if not host or (own and _same_site(host, own)):
+            continue
+        if path.endswith(_ASSET_EXT) or any(_same_site(host, s) for s in _SHARE_HOSTS):
+            continue
+        hosts.add(host)
+    return hosts
 
 
 # Bounded so an unclosed tag can't make each match scan the rest of the page.
@@ -169,13 +247,19 @@ def _has_answer_capsule(html: str) -> bool:
     return False
 
 
+_FRONT_SHARE = 0.3
+
+
 def _front_loaded(text: str) -> bool:
-    """Does substance (a statistic) appear in the first 30% of the page? Much of
-    ChatGPT citations come from the first third."""
+    """Do the page's figures sit near the top? True when the first 30% of the
+    text holds at least two figures (years don't count) and at least its
+    share of all the page's figures. One number anywhere in the opening, a
+    year or a "10 tips" heading, used to be enough, which made nearly every
+    page front-loaded."""
     if len(text.split()) < 60:
         return False
-    head = text[: int(len(text) * 0.3)]
-    return bool(_STAT_RE.search(head))
+    head = count_statistics(text[: int(len(text) * _FRONT_SHARE)])
+    return head >= 2 and head >= _FRONT_SHARE * count_statistics(text)
 
 
 def detect_presence(
@@ -268,25 +352,38 @@ def headings(html: str) -> list[str]:
     return out
 
 
-def extract_features(html: str) -> dict[str, Any]:
+FEATURES_VERSION = "2"
+
+
+def extract_features(html: str, page_url: str = "") -> dict[str, Any]:
     """Citability fingerprint in evidence order: explicit facts (price, update
     date, rating, latest year named) and evidence density first; then the
     second-order formatting signals (answer capsule, front-loading, quotations,
     cited sources, promotional tone); then machine-legibility hygiene (JSON-LD,
-    FAQ schema, tables)."""
+    FAQ schema, tables).
+
+    `features_version` 2 (2027-01): figures no longer count bare years;
+    `citation_count` counts other sites linked from the page's own content,
+    not every absolute href in the HTML (fonts, stylesheets, the site's own
+    menu); sales phrases are counted in the text a visitor reads, not in the
+    markup; `front_loaded` needs figures near the top, not one number. A page
+    crawled before this carries no `features_version` and the old counts
+    until it is crawled again."""
     lower = html.lower()
     visible = visible_html(html)
     text, _ = extract_text_and_links(visible, ())
+    text_lower = text.lower()
     word_count = len(text.split())
 
-    statistic_count = sum(1 for _ in _STAT_RE.finditer(text))
+    statistic_count = count_statistics(text)
     quotation_count = len(_BLOCKQUOTE_RE.findall(html)) + len(_QUOTE_RE.findall(text))
-    citation_count = len({_host(u) for u in _HREF_RE.findall(html)})
-    promo_hits = sum(lower.count(p) for p in _PROMO_PHRASES)
+    citation_count = len(outside_sources(html, page_url))
+    promo_hits = sum(text_lower.count(p) for p in _PROMO_PHRASES)
     promotional_tone_score = round(1000.0 * promo_hits / max(word_count, 1), 1)
 
     years = [int(y) for y in _YEAR_RE.findall(text) if int(y) <= datetime.now(UTC).year]
     return {
+        "features_version": FEATURES_VERSION,
         # Hidden from search indexes (Google, Bing, Brave, so Claude too):
         # a meta robots/googlebot tag carrying noindex.
         "noindex": bool(_NOINDEX_RE.search(html)),

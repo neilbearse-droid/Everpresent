@@ -7,13 +7,24 @@ other entities (rank), and whether the answer cites the entity's own
 domains. Scores are 0–100 per (surface, persona segment, day) group:
 
     score = 100 * (0.60 * mention_rate
-                 + 0.25 * mean(1/rank over results that mention the entity)
+                 + 0.25 * sum(1/rank over results that mention the entity) / results
                  + 0.15 * citation_rate)
+
+The rank term is divided by ALL results, not by the results that mention the
+entity. Up to v3.0.0 it was the mean over mentioning results only, so one
+first-place mention in 100 answers scored 25.6 while 30 third-place mentions
+scored 26.3: the score jumped 25 points on a single answer. From v3.1.0 an
+answer that doesn't name the entity adds 0 to the rank term, as it does to
+the other two.
+
+The weights are a judgement, not an estimate. The score is a secondary value:
+the headline and the trend chart's main line are the mention rate with its
+range (api/dashboards).
 """
 
 from dataclasses import dataclass, field
 
-SCORER_VERSION = "v3.0.0"
+SCORER_VERSION = "v3.1.0"
 
 W_MENTION, W_RANK, W_CITATION = 0.60, 0.25, 0.15
 
@@ -49,12 +60,9 @@ def score_entity(signals: list[ResultSignals]) -> EntityScore:
     # filter, would have understated the score for a stray rank 0) — §audit low.
     mentioned = [s for s in signals if s.mention_rank is not None and s.mention_rank >= 1]
     mention_rate = len(mentioned) / n
-    rank_factor = (
-        # `or 1` only narrows the type: every rank here is already >= 1.
-        sum(1.0 / (s.mention_rank or 1) for s in mentioned) / len(mentioned)
-        if mentioned
-        else 0.0
-    )
+    # Over all n results: an answer that doesn't name the entity counts 0.
+    # `or 1` only narrows the type: every rank here is already >= 1.
+    rank_factor = sum(1.0 / (s.mention_rank or 1) for s in mentioned) / n
     citation_rate = sum(1 for s in signals if s.cited) / n
     score = 100.0 * (W_MENTION * mention_rate + W_RANK * rank_factor + W_CITATION * citation_rate)
     return EntityScore(

@@ -206,20 +206,28 @@ def test_word_count_gap_fires_only_under_the_floor():
                for i in range(2)]
     long_enough = PagePresence(tenant_id=1, url="https://acme.com/a",
                                features={"word_count": 400})
-    gaps = _citability_diff(winners, long_enough)["gaps"]
-    assert not any("words" in g for g in gaps)
+    # A thin page has no controlled evidence behind it, so the note is an
+    # observation now, not a step.
+    diff = _citability_diff(winners, long_enough)
+    assert not any("words" in g for g in diff["gaps"] + diff["observations"])
     short = PagePresence(tenant_id=1, url="https://acme.com/b", features={"word_count": 120})
-    [gap] = [g for g in _citability_diff(winners, short)["gaps"] if "words" in g]
+    diff = _citability_diff(winners, short)
+    assert not any("words" in g for g in diff["gaps"])
+    [gap] = [g for g in diff["observations"] if "words" in g]
     assert gap.startswith("This page is under 250 words") and gap.endswith("Cover them, don't pad")
 
 
 def test_answer_capsule_gap_is_labelled_practitioner_evidence():
     win = {"has_answer_capsule": True, "word_count": 800}
+    # Three winners (two are not a pattern), and the capsule is an
+    # observation: practitioner evidence is not a controlled test.
     winners = [PagePresence(tenant_id=1, url=f"https://w{i}.example", features=dict(win))
-               for i in range(2)]
+               for i in range(3)]
     mine = PagePresence(tenant_id=1, url="https://acme.com/p",
                         features={"has_answer_capsule": False, "word_count": 800})
-    [gap] = [g for g in _citability_diff(winners, mine)["gaps"] if "answer capsule" in g]
+    diff = _citability_diff(winners, mine)
+    assert not any("answer capsule" in g for g in diff["gaps"])
+    [gap] = [g for g in diff["observations"] if "answer capsule" in g]
     assert "under the first heading" in gap and "Practitioner evidence" in gap
     assert "question heading" not in gap
 

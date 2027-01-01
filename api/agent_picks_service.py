@@ -9,9 +9,21 @@ measure being chosen:
     API"), where a coding agent picks the vendor and the SDK
 
 They are ordinary queries tagged with corpus `agent_task` or `agent_code`
-in the config. The pick is the first tracked brand the answer names (mention
-rank 1). An answer that names no tracked brand counts as "no pick", so a
-rate always reads against every answer, with its 95% range.
+in the config. What is measured is which tracked brand the answer names
+FIRST (mention rank 1), and that is what the panel says: "named first", not
+"picked". Whether the agent would go on to use that product is not observed.
+An answer that names no tracked brand counts toward no brand, so a rate
+always reads against every answer.
+
+No 95% range is shown on this panel. A range would describe sampling error
+only, and the larger doubt here is the detector (first tracked name in the
+text, which also counts a brand named in passing or in a source link), so a
+range would claim more precision than the number has. The count of answers
+is shown instead.
+
+`first_pick` and `no_pick` stay in the payload as the old names for
+`named_first` and `none_named` (with the old range), because the briefing
+and the report exports still read them. The panel does not.
 """
 
 from collections import Counter, defaultdict
@@ -28,8 +40,13 @@ AGENT_CORPORA = {"agent_task": "Task", "agent_code": "Coding"}
 WINDOW_DAYS = 28
 
 
+def _count(k: int, n: int) -> dict[str, Any]:
+    """A rate with its counts and no range (see the module docstring)."""
+    return {"rate": round(100.0 * k / n, 1) if n else 0.0, "answers": n, "mentioned": k}
+
+
 def _pick_rate(row: dict[str, Any]) -> float:
-    return float(row["first_pick"]["rate"])
+    return float(row["named_first"]["rate"])
 
 
 def agent_picks(session: Session, tenant_id: int, days: int = WINDOW_DAYS) -> dict[str, Any]:
@@ -79,8 +96,13 @@ def agent_picks(session: Session, tenant_id: int, days: int = WINDOW_DAYS) -> di
         mine = sum(1 for r in rows if firsts.get(r[0], ("", ""))[0] == "brand")
         rival = next(((nm, c) for nm, c in picks.most_common() if nm and nm != brand), None)
         return {
+            # The brand is the first tracked brand the answer names.
+            "named_first": _count(mine, n),
+            "named": _count(sum(1 for r in rows if "brand" in named.get(r[0], ())), n),
+            # Answers that name no tracked brand at all.
+            "none_named": round(100.0 * picks.get(None, 0) / n, 1),
+            # Old names, read by the briefing and the exports only.
             "first_pick": rate_summary(mine, n),
-            "named": rate_summary(sum(1 for r in rows if "brand" in named.get(r[0], ())), n),
             "no_pick": round(100.0 * picks.get(None, 0) / n, 1),
             "top_rival": {"name": rival[0], "rate": round(100.0 * rival[1] / n, 1)}
             if rival else None,

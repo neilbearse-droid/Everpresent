@@ -6,11 +6,15 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from urllib.parse import urlsplit
 
+from sqlalchemy import not_
+from sqlalchemy import select as sa_select
 from sqlmodel import Session, col, select
 
+from api import evidence
 from api.dashboards.common import (
     _as_utc,
     _brand_name,
+    _generic_only,
     _latest_results_by_variant,
     _off_score_query_texts,
     _owned_domains,
@@ -18,6 +22,17 @@ from api.dashboards.common import (
 )
 from api.dashboards.engines import engine_scorecard
 from api.dashboards.fanout import _fanout_by_query
+from api.impact import (
+    CONTEST_MIN_RUNS,
+    CONTEST_OPEN_SCORE,
+    CONTEST_SOME_SCORE,
+    CONTEST_WINDOW_DAYS,
+    DEPENDENCE_UNKNOWN,
+    DEPENDENCE_WEIGHT,
+    DIFF_MAX_WINNERS,
+    DIFF_MIN_WINNERS,
+    THIN_PAGE_WORDS,
+)
 from api.models import (
     Citation,
     Intervention,
@@ -29,30 +44,70 @@ from api.models import (
     ResultVariant,
 )
 from api.source_routes import route_for
+from engine.audit.presence import FEATURES_VERSION
 from engine.processing.citations import domain_is_owned
 
-# Retrieval-dependence weight per classification bucket: a query the engine
-# answers from live search is winnable with citable content; a training-locked
-# answer is a long game regardless of what you publish.
-_DEPENDENCE_WEIGHT = {"very_likely": 1.0, "likely": 0.75, "possible": 0.5, "unlikely": 0.25}
+# The judgement constants live in api/impact.py; the old names stay importable
+# (api/dashboards_service.py re-exports them).
+_DEPENDENCE_WEIGHT = DEPENDENCE_WEIGHT
+_MAX_DIFF_WINNERS = DIFF_MAX_WINNERS
+_THIN_PAGE_WORDS = THIN_PAGE_WORDS
+
+# What the brief shows, per label. The labels themselves are kept as they
+# were because api/recommendations_service.py keys its directness on them.
+CONTEST_DISPLAY = {
+    "winnable now": "still changing",
+    "contested": "some change",
+    "locked in": "settled",
+    "needs history": "needs history",
+}
+CONTEST_BASIS = (
+    "Our reasoning, not a measured effect: where the brands an answer names differ more "
+    "from run to run than between repeat samples in one run, the answer looks less "
+    "settled, so a new page may have more room. Nothing here shows that it does."
+)
 
 
-CONTEST_WINDOW_DAYS = 60
+def _set_distance(a: frozenset[str], b: frozenset[str]) -> float:
+    """Jaccard distance between two sets of named brands: 0 when they are the
+    same (or both empty), 1 when they share nothing."""
+    union = a | b
+    return 1.0 - len(a & b) / len(union) if union else 0.0
+
+
+def _mean_distance(xs: list[frozenset[str]], ys: list[frozenset[str]] | None = None) -> float:
+    """Mean distance over pairs: within `xs` when `ys` is None, else between
+    every x and every y."""
+    if ys is None:
+        pairs = [(a, b) for i, a in enumerate(xs) for b in xs[i + 1:]]
+    else:
+        pairs = [(a, b) for a in xs for b in ys]
+    return sum(_set_distance(a, b) for a, b in pairs) / len(pairs) if pairs else 0.0
 
 
 def _contestability(session: Session, tenant_id: int, query_texts: set[str]) -> dict[str, dict]:
-    """Contestability = answer volatility × retrieval dependence, per query.
+    """Is the answer to a question still changing? Per query.
 
-    Volatility is churn in WHICH brands an answer names, run over run (per
-    surface, then averaged): when the named set keeps changing, the engine's
-    retrieval is still shopping and fresh content can win it now; when the same
-    brands come back every time, it's locked in. (Answer wording changes on
-    nearly every run, so text churn would call everything volatile.) Uses the
-    last CONTEST_WINDOW_DAYS. Needs >=2 runs of history to say anything —
-    reported honestly as 'needs history' until then."""
-    hashes_by_key: dict[tuple[str, str], list[frozenset[str]]] = defaultdict(list)
+    For each question on each engine, on answers with no persona, over the
+    last CONTEST_WINDOW_DAYS: how much the set of tracked brands an answer
+    names differs BETWEEN consecutive runs, minus how much it differs between
+    repeat samples INSIDE one run. Answers vary from sample to sample anyway,
+    so only the part beyond that within-run noise counts as the answer
+    moving. (The old version counted any difference between two consecutive
+    rows, mixing personas, paraphrases and repeat samples, so nearly every
+    question read volatile.) That excess, times how much the engine relies on
+    live search for the question, is the score.
+
+    A question on an engine needs CONTEST_MIN_RUNS runs and a within-run
+    baseline (its own repeat samples, or the engine's across the other
+    questions) to count; a question with no such cell is "needs history",
+    which ranks neutrally. The score orders the briefs and nudges a play's
+    rank; it is our reasoning, not a measured effect (CONTEST_BASIS)."""
     if not query_texts:
         return {}
+    # measurement imports this module; import at call time, not module load.
+    from api.dashboards.measurement import _no_overview_cond
+
     since = datetime.now(UTC) - timedelta(days=CONTEST_WINDOW_DAYS)
     conds: list[Any] = [
         Result.tenant_id == tenant_id,
@@ -60,7 +115,9 @@ def _contestability(session: Session, tenant_id: int, query_texts: set[str]) -> 
         Result.status == "ok",
         col(Result.query_text).in_(query_texts),
         col(Result.created_at) >= since,
+        not_(_no_overview_cond()),
     ]
+    conds.extend(_generic_only(session, conds)[0])
     named: dict[int, set[str]] = defaultdict(set)
     for rid, name in session.exec(
         select(col(Mention.result_id), col(Mention.entity_name))
@@ -68,13 +125,36 @@ def _contestability(session: Session, tenant_id: int, query_texts: set[str]) -> 
         .where(*conds)
     ).all():
         named[rid].add(name.lower())
-    for rid, query_text, surface in session.exec(
-        select(col(Result.id), col(Result.query_text), col(Result.surface))
+    # (question, engine, segment, location) -> run -> the named sets of its samples.
+    # Segment and location are in the key so that a legacy tenant with no
+    # generic persona, or several locations, never compares unlike answers.
+    cells: dict[tuple[str, str, str, str], dict[int, list[frozenset[str]]]] = defaultdict(
+        lambda: defaultdict(list))
+    for rid, query_text, surface, segment, location, run_id in session.execute(
+        sa_select(col(Result.id), col(Result.query_text), col(Result.surface),
+                  col(Result.persona_segment), col(Result.location_label),
+                  col(Result.run_id))
         .where(*conds)
-        .order_by(col(Result.id))
     ).all():
-        if rid is not None:
-            hashes_by_key[(query_text, str(surface))].append(frozenset(named.get(rid, set())))
+        cells[(query_text, str(getattr(surface, "value", surface)), segment, location)][
+            run_id].append(frozenset(named.get(rid, set())))
+
+    # Within-run and between-run distance per cell.
+    within: dict[tuple[str, str, str, str], float] = {}
+    between: dict[tuple[str, str, str, str], float] = {}
+    for key, runs in cells.items():
+        repeats = [_mean_distance(samples) for samples in runs.values() if len(samples) >= 2]
+        if repeats:
+            within[key] = sum(repeats) / len(repeats)
+        if len(runs) >= CONTEST_MIN_RUNS:
+            ordered = [runs[r] for r in sorted(runs)]
+            steps = [_mean_distance(a, b) for a, b in zip(ordered, ordered[1:], strict=False)]
+            between[key] = sum(steps) / len(steps)
+    # An engine's usual within-run distance, for a question with no repeats.
+    by_engine: dict[str, list[float]] = defaultdict(list)
+    for key, w in within.items():
+        by_engine[key[1]].append(w)
+    engine_baseline = {s: sum(ws) / len(ws) for s, ws in by_engine.items()}
 
     dependence_by_query: dict[str, list[float]] = defaultdict(list)
     for c in session.exec(
@@ -82,28 +162,34 @@ def _contestability(session: Session, tenant_id: int, query_texts: set[str]) -> 
     ).all():
         if c.query_text in query_texts:
             dependence_by_query[c.query_text].append(
-                _DEPENDENCE_WEIGHT.get(c.web_search_likelihood, 0.5)
+                DEPENDENCE_WEIGHT.get(c.web_search_likelihood, DEPENDENCE_UNKNOWN)
             )
 
     out: dict[str, dict] = {}
     for q in query_texts:
-        churns: list[float] = []
-        for (qt, _s), hashes in hashes_by_key.items():
-            if qt != q or len(hashes) < 2:
+        excess: list[float] = []
+        for key, b in between.items():
+            if key[0] != q:
                 continue
-            transitions = sum(1 for a, b in zip(hashes, hashes[1:], strict=False) if a != b)
-            churns.append(transitions / (len(hashes) - 1))
-        deps = dependence_by_query.get(q) or [0.5]
+            baseline = within.get(key, engine_baseline.get(key[1]))
+            if baseline is None:
+                continue  # no repeat samples to compare with: can't tell
+            excess.append(max(0.0, b - baseline))
+        deps = dependence_by_query.get(q) or [DEPENDENCE_UNKNOWN]
         dependence = sum(deps) / len(deps)
-        if not churns:
+        if not excess:
             out[q] = {"score": None, "label": "needs history",
-                      "volatility": None, "dependence": round(dependence, 2)}
+                      "display": CONTEST_DISPLAY["needs history"],
+                      "volatility": None, "dependence": round(dependence, 2),
+                      "basis": CONTEST_BASIS}
             continue
-        volatility = sum(churns) / len(churns)
+        volatility = sum(excess) / len(excess)
         score = round(100 * volatility * dependence)
-        label = "winnable now" if score >= 50 else ("contested" if score >= 20 else "locked in")
-        out[q] = {"score": score, "label": label,
-                  "volatility": round(volatility, 2), "dependence": round(dependence, 2)}
+        label = ("winnable now" if score >= CONTEST_OPEN_SCORE
+                 else "contested" if score >= CONTEST_SOME_SCORE else "locked in")
+        out[q] = {"score": score, "label": label, "display": CONTEST_DISPLAY[label],
+                  "volatility": round(volatility, 2), "dependence": round(dependence, 2),
+                  "basis": CONTEST_BASIS}
     return out
 
 
@@ -209,26 +295,56 @@ def _lost_citations(session: Session, tenant_id: int) -> dict:
     }
 
 
-_MAX_DIFF_WINNERS = 3
-_THIN_PAGE_WORDS = 250  # below this a page rarely covers the sub-questions
+# Which evidence claim (api/evidence.py) each comparison rests on. A gap is
+# presented as a step only when its claim rests on a controlled test that
+# someone here has read; every other difference is an observation.
+_GAP_CLAIM = {
+    "price": "relevance",
+    "updated_date": "fresh",
+    "latest_year": "fresh",
+    "rating": "reviews",
+    "statistics": "extractable",
+    "sources": "extractable",
+}
+
+
+def _controlled(gap: str) -> bool:
+    """Does this kind of gap have controlled evidence behind it? Decided by
+    the registry's own rule, so a grade that changes there changes this."""
+    key = _GAP_CLAIM.get(gap)
+    return (key is not None and evidence.CLAIMS[key].basis == "controlled"
+            and evidence.grade(key) in ("strong", "moderate"))
 
 
 def _citability_diff(
     winners: list[PagePresence], your_page: PagePresence | None
 ) -> dict:
-    """Citability fingerprint diff (§focus-group #3): what the winning cited
-    pages share, and where your page falls short — ordered by the 2026
-    evidence. Explicit facts (prices, update dates, ratings, current-year
-    information) and evidence density come first: controlled studies show they
-    change whether a page is cited. Formatting (answer capsules, front-loading,
-    quotations) comes after: it shifts credit among pages already retrieved,
-    so it can't rescue a page the engine never picks up. Markup is hygiene."""
+    """Citability fingerprint diff (§focus-group #3): what the cited pages
+    share, and where your page differs.
+
+    Two lists come back. `gaps` are steps: differences on levers a controlled
+    test supports (a stated price, a recent date, a rating, checkable figures
+    and sources; api/evidence.py decides). `observations` are differences
+    with no controlled evidence (a short answer under a heading, the answer
+    near the top, quotations, sales language, markup, tables, a thin page):
+    shown as what we saw, never as something to do.
+
+    "Cited pages do X" needs DIFF_MIN_WINNERS cited pages on record and more
+    than half of them doing it. One or two pages are anecdotes: with fewer,
+    `pattern_ready` is False and nothing is compared."""
     if not winners:
         return {"ready": False}
-    half = len(winners) / 2
+    pattern_ready = len(winners) >= DIFF_MIN_WINNERS
+    # The counting detectors changed (engine/audit/presence.FEATURES_VERSION).
+    # A page read by the old ones counts years as figures and fonts as
+    # sources, so counts are compared only when every page was read by the
+    # current ones; until the next crawl those comparisons are skipped.
+    counts_comparable = all(
+        (p.features or {}).get("features_version") == FEATURES_VERSION
+        for p in ([*winners, your_page] if your_page is not None else winners))
 
     def common(key: str) -> bool:
-        return sum(1 for w in winners if (w.features or {}).get(key)) >= half
+        return sum(1 for w in winners if (w.features or {}).get(key)) * 2 > len(winners)
 
     def median(key: str) -> int:
         vals = sorted((w.features or {}).get(key, 0) for w in winners)
@@ -257,109 +373,121 @@ def _citability_diff(
     }
 
     gaps: list[str] = []
+    observations: list[str] = []
+
+    def add(kind: str, text: str) -> None:
+        (gaps if _controlled(kind) else observations).append(text)
+
+    note = ""
+    if not pattern_ready:
+        n = len(winners)
+        note = (f"Only {n} cited page{'s' if n != 1 else ''} for this question "
+                f"{'have' if n != 1 else 'has'} been read, too few to say what cited pages "
+                f"share (we wait for {DIFF_MIN_WINNERS}).")
     if your_page is None:
         gaps.append(
             "None of your pages is cited for this question. Make sure one page answers it "
-            "and the sub-questions engines search for it (see the brief); if none does, "
-            "build one to the winning spec below"
+            "and the sub-questions engines search for it (see the brief)"
+            + ("; if none does, build one with the facts the cited pages state, listed below"
+               if pattern_ready else "")
         )
     else:
         yf = your_page.features or {}
-        # 1. Explicit facts.
-        if spec["has_price"] and not yf.get("has_price"):
-            gaps.append(
-                "Winning pages state prices outright; yours doesn't. Put current plan "
-                "prices on the page as text (explicit prices raised citation odds in a May "
-                "2026 controlled study, arXiv 2605.25517)"
-            )
-        if spec["has_updated_date"] and not yf.get("has_updated_date"):
-            gaps.append(
-                "Winning pages show when they were last updated; yours doesn't. Add a "
-                "visible 'Updated <month year>' plus dateModified, and keep it honest "
-                "(recent dates raised citation odds in the same study)"
-            )
-        your_year = yf.get("latest_year", 0)
-        if spec["latest_year"] and your_year and your_year < spec["latest_year"]:
-            gaps.append(
-                f"Winning pages cite {spec['latest_year']} facts; your newest is "
-                f"{your_year}. Refresh the numbers, examples and dates (a recent date helped "
-                f"pages get cited in the same controlled study)"
-            )
-        if spec["has_rating"] and not yf.get("has_rating"):
-            gaps.append(
-                "Winning pages show ratings or review scores; yours doesn't. Show your "
-                "real review rating and where it comes from (a small rating gap changed "
-                "which brand AI recommended in a June 2026 controlled test, arXiv 2606.17443)"
-            )
-        # 2. Evidence density.
-        if spec["statistic_count"] >= 5 and yf.get("statistic_count", 0) < max(
-            3, spec["statistic_count"] // 2
-        ):
-            gaps.append(
-                f"Winning pages carry ~{spec['statistic_count']} statistics/data points; "
-                f"yours has {yf.get('statistic_count', 0)}. Add specific figures a reader "
-                f"can check (moderate evidence across controlled studies, 2026 survey, "
-                f"arXiv 2607.14035)"
-            )
+        if pattern_ready:
+            # 1. Explicit facts.
+            if spec["has_price"] and not yf.get("has_price"):
+                add("price",
+                    "Winning pages state prices outright; yours doesn't. Put current plan "
+                    "prices on the page as text (explicit prices raised citation odds in a "
+                    "May 2026 controlled study, arXiv 2605.25517)")
+            if spec["has_updated_date"] and not yf.get("has_updated_date"):
+                add("updated_date",
+                    "Winning pages show when they were last updated; yours doesn't. Add a "
+                    "visible 'Updated <month year>' plus dateModified, and keep it honest "
+                    "(recent dates raised citation odds in the same study)")
+            your_year = yf.get("latest_year", 0)
+            if spec["latest_year"] and your_year and your_year < spec["latest_year"]:
+                add("latest_year",
+                    f"Winning pages cite {spec['latest_year']} facts; your newest is "
+                    f"{your_year}. Refresh the numbers, examples and dates (a recent date "
+                    f"helped pages get cited in the same controlled study)")
+            if spec["has_rating"] and not yf.get("has_rating"):
+                add("rating",
+                    "Winning pages show ratings or review scores; yours doesn't. Show your "
+                    "real review rating and where it comes from (a small rating gap changed "
+                    "which brand AI recommended in a June 2026 controlled test, arXiv "
+                    "2606.17443)")
+            # 2. Evidence density.
+            if counts_comparable and spec["statistic_count"] >= 5 and yf.get(
+                "statistic_count", 0
+            ) < max(3, spec["statistic_count"] // 2):
+                add("statistics",
+                    f"Winning pages carry ~{spec['statistic_count']} statistics/data points; "
+                    f"yours has {yf.get('statistic_count', 0)}. Add specific figures a reader "
+                    f"can check (moderate evidence across controlled studies, 2026 survey, "
+                    f"arXiv 2607.14035)")
+            if counts_comparable and spec["citation_count"] >= 3 and yf.get(
+                "citation_count", 0
+            ) < max(2, spec["citation_count"] // 2):
+                add("sources",
+                    f"Winning pages cite ~{spec['citation_count']} outside sources; yours "
+                    f"cites {yf.get('citation_count', 0)}. Link the sources behind your claims")
+            # 3. Formatting and hygiene: no controlled evidence, so observations.
+            if spec["has_answer_capsule"] and not yf.get("has_answer_capsule"):
+                add("answer_capsule",
+                    "Winning pages put a short direct answer under the first heading (an "
+                    "answer capsule); yours doesn't. Practitioner evidence, not a controlled "
+                    "result: it may help once engines already find the page")
+            if counts_comparable and spec["front_loaded"] and not yf.get("front_loaded"):
+                add("front_loaded",
+                    "Winning pages put figures near the top; yours has them further down. "
+                    "Not tested: layout-only changes did almost nothing in the controlled "
+                    "study")
+            if spec["quotations"] and not yf.get("quotation_count"):
+                add("quotations",
+                    "Winning pages quote named sources; yours has no quotations. Tested in "
+                    "lab studies only, not shown on live engines")
+            if counts_comparable and yf.get("promotional_tone_score", 0) > max(
+                6.0, spec["promotional_tone_score"] * 2
+            ):
+                add("promo",
+                    "Your page uses more sales phrases than the cited pages. An answer "
+                    "repeats sentences it can state as fact (our reasoning; not tested "
+                    "directly)")
+            if spec["json_ld"] and not yf.get("json_ld"):
+                add("json_ld",
+                    "Winning pages carry JSON-LD structured data; yours doesn't. It helps "
+                    "engines identify the brand, though it hasn't been shown to raise "
+                    "citations")
+            if spec["has_tables"] and not yf.get("has_tables"):
+                add("tables", "Winning pages use comparison tables; yours has none")
         # Length is not a lever (formatting and length changes did little in the
         # controlled study, arXiv 2605.25517). Only a page too short to cover
-        # anything gets a coverage note.
-        if yf.get("word_count", 0) < _THIN_PAGE_WORDS:
+        # anything gets a coverage note, whatever the cited pages look like.
+        if yf.get("word_count", 0) < THIN_PAGE_WORDS:
+            add("thin",
+                f"This page is under {THIN_PAGE_WORDS} words, which leaves little room to "
+                "answer the sub-questions engines search for. Cover them, don't pad")
+        if pattern_ready and not gaps:
             gaps.append(
-                f"This page is under {_THIN_PAGE_WORDS} words, which leaves little room to "
-                "answer the sub-questions engines search for. Cover them, don't pad"
-            )
-        # 3. Second-order formatting: helps once retrieved.
-        if spec["has_answer_capsule"] and not yf.get("has_answer_capsule"):
-            gaps.append(
-                "Winning pages put a short direct answer under the first heading (an "
-                "answer capsule); yours doesn't. Practitioner evidence, not a controlled "
-                "result: it may help once engines already find the page"
-            )
-        if spec["front_loaded"] and not yf.get("front_loaded"):
-            gaps.append(
-                "Winning pages put the core answer near the top; yours buries it. Move "
-                "the answer and key numbers up"
-            )
-        if spec["quotations"] and not yf.get("quotation_count"):
-            gaps.append(
-                "Winning pages quote named, credible sources; yours has no quotations. "
-                "Add attributed quotes (tested in lab studies; not yet shown on live engines)"
-            )
-        if spec["citation_count"] >= 3 and yf.get("citation_count", 0) < max(
-            2, spec["citation_count"] // 2
-        ):
-            gaps.append(
-                f"Winning pages cite ~{spec['citation_count']} outside sources; yours "
-                f"cites {yf.get('citation_count', 0)}. Link the sources behind your claims"
-            )
-        if yf.get("promotional_tone_score", 0) > max(6.0, spec["promotional_tone_score"] * 2):
-            gaps.append(
-                "Your page reads like an ad. Cut the sales language from anything you want "
-                "quoted: an answer repeats sentences it can state as fact (our reasoning; "
-                "not tested directly)"
-            )
-        # 4. Hygiene.
-        if spec["json_ld"] and not yf.get("json_ld"):
-            gaps.append("Add JSON-LD structured data: it helps engines identify the brand, "
-                        "though it hasn't been shown to raise citations")
-        if spec["has_tables"] and not yf.get("has_tables"):
-            gaps.append("Winning pages use comparison tables; yours has none")
-        if not gaps:
-            gaps.append(
-                "Your page has what the winning pages have. The gap is more likely whether "
-                "engines find it (cover the sub-questions they search) or proof on other "
-                "sites (reviews, mentions)"
+                "Your page has what the winning pages have on the tested factors (price, "
+                "date, rating, figures, sources). The gap is more likely whether engines "
+                "find it (cover the sub-questions they search) or proof on other sites "
+                "(reviews, mentions)"
             )
 
     return {
         "ready": True,
+        "pattern_ready": pattern_ready,
+        "counts_comparable": counts_comparable,
+        "note": note,
         "winners": [w.url for w in winners],
         "spec": spec,
         "your_page": (
             {"url": your_page.url, "features": your_page.features} if your_page else None
         ),
         "gaps": gaps,
+        "observations": observations,
     }
 
 
@@ -539,7 +667,9 @@ def action_plan(session: Session, tenant_id: int) -> dict:
     for b in briefs:
         b["contestability"] = scores.get(
             b["query"],
-            {"score": None, "label": "needs history", "volatility": None, "dependence": 0.5},
+            {"score": None, "label": "needs history",
+             "display": CONTEST_DISPLAY["needs history"], "volatility": None,
+             "dependence": DEPENDENCE_UNKNOWN, "basis": CONTEST_BASIS},
         )
     briefs.sort(
         key=lambda b: (
@@ -547,9 +677,9 @@ def action_plan(session: Session, tenant_id: int) -> dict:
             -(b["contestability"]["score"] or 0),
         )
     )
-    strike_zone = {"winnable now": 0, "contested": 0, "locked in": 0, "needs history": 0}
+    strike_zone = dict.fromkeys(CONTEST_DISPLAY.values(), 0)
     for b in briefs:
-        strike_zone[b["contestability"]["label"]] += 1
+        strike_zone[b["contestability"]["display"]] += 1
 
     return {
         "brand_name": brand_name,

@@ -79,10 +79,14 @@ your team with our unparalleled state-of-the-art solution. Look no further.</p>
 def test_extract_features_tier1_signals():
     f = extract_features(_TIER1_HTML)
     assert f["has_answer_capsule"] is True          # 40-60 word answer under a "?" H2
-    assert f["statistic_count"] >= 4                 # 92%, $110,000, 2026, $95,000, 80
+    # 92%, $110,000, $95,000, 80 and the "500" of Fortune 500; the year 2026
+    # is a date, not a data point, and no longer counts.
+    assert f["statistic_count"] == 5
     assert f["quotation_count"] >= 1                 # the recruiter blockquote/quote
-    assert f["citation_count"] >= 2                  # ft.com + qs.com
-    assert f["front_loaded"] is True                 # stats in the first third
+    assert f["citation_count"] == 2                  # ft.com + qs.com
+    # One figure in the opening is no longer "front-loaded": the first 30%
+    # must hold two figures and its share of them (tests/test_sweep_stats.py).
+    assert f["front_loaded"] is False
     assert f["promotional_tone_score"] < 5.0
 
 

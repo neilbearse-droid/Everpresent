@@ -34,12 +34,16 @@ const DIAG_CHIP: Record<string, string> = {
   undetermined: "text-[var(--text-2)]",
 };
 
+// "Is the answer still changing?" is our reasoning from run-to-run churn,
+// not a measured effect, so the chips stay neutral in colour.
 const CONTEST_CHIP: Record<string, string> = {
-  "winnable now": "text-[var(--pos)]",
-  contested: "text-[var(--warn-t)]",
-  "locked in": "text-[var(--text-3)]",
+  "still changing": "text-[var(--text)]",
+  "some change": "text-[var(--text-2)]",
+  settled: "text-[var(--text-3)]",
   "needs history": "text-[var(--text-3)]",
 };
+const CONTEST_NOTE =
+  "Our reasoning, not a measured effect: where the brands an answer names differ more from run to run than between repeat samples in one run, the answer looks less settled.";
 
 export default async function ActionPlanPage() {
   const [me, plan, proof, recs] = await Promise.all([
@@ -65,8 +69,8 @@ export default async function ActionPlanPage() {
   // first (cheapest to win back), then a winnable brief, then a source target.
   const openTargets = targets.filter((t) => !t.already_citing_you);
   const lost = data?.protect?.ready ? data.protect.lost.length : 0;
-  const winnable = data?.strike_zone?.["winnable now"] ?? 0;
-  const firstWinnable = briefs.find((b) => b.contestability?.label === "winnable now") ?? briefs[0] ?? null;
+  const winnable = data?.strike_zone?.["still changing"] ?? 0;
+  const firstWinnable = briefs.find((b) => b.contestability?.display === "still changing") ?? briefs[0] ?? null;
   const topTarget = openTargets[0] ?? null;
   const lead =
     targets.length === 0 && briefs.length === 0
@@ -82,7 +86,7 @@ export default async function ActionPlanPage() {
             lost > 0
               ? `${lost} of your pages lost a citation since the last run.`
               : briefs.length > 0
-                ? `${briefs.length} ${briefs.length === 1 ? "question needs" : "questions need"} a page${winnable > 0 ? `, ${winnable} winnable now` : ""}.`
+                ? `${briefs.length} ${briefs.length === 1 ? "question needs" : "questions need"} a page${winnable > 0 ? `, ${winnable} where the answer is still changing` : ""}.`
                 : openTargets.length > 0
                   ? `${openTargets.length} ${openTargets.length === 1 ? "site cites" : "sites cite"} your rivals and not you.`
                   : "Every tracked question names you.",
@@ -250,8 +254,9 @@ export default async function ActionPlanPage() {
               Pages to write
             </h2>
             {data!.strike_zone && (
-              <div className="mb-4 flex flex-wrap gap-2 text-xs">
-                {(["winnable now", "contested", "locked in", "needs history"] as const)
+              <div className="mb-4 flex flex-wrap items-center gap-2 text-xs" title={CONTEST_NOTE}>
+                <span className="text-[var(--text-3)]">Is the answer still changing? (our reasoning)</span>
+                {(["still changing", "some change", "settled", "needs history"] as const)
                   .filter((k) => data!.strike_zone[k])
                   .map((k) => (
                     <span
@@ -296,15 +301,14 @@ export default async function ActionPlanPage() {
                     <span className="flex items-center gap-3 text-xs font-medium">
                       {b.contestability && (
                         <span
-                          className={CONTEST_CHIP[b.contestability.label] ?? "text-[var(--text-3)]"}
+                          className={CONTEST_CHIP[b.contestability.display ?? ""] ?? "text-[var(--text-3)]"}
                           title={
                             b.contestability.score === null
-                              ? "Needs at least two runs of history to score"
-                              : `How often the answer changes ${b.contestability.volatility} × reliance on web search ${b.contestability.dependence}`
+                              ? `Needs four runs of this question on an engine, and repeat samples to compare with. ${b.contestability.basis ?? CONTEST_NOTE}`
+                              : `Change between runs beyond the change between repeat samples ${b.contestability.volatility} × reliance on web search ${b.contestability.dependence}. ${b.contestability.basis ?? CONTEST_NOTE}`
                           }
                         >
-                          {b.contestability.score !== null && `${b.contestability.score} · `}
-                          {b.contestability.label}
+                          answer {b.contestability.display ?? b.contestability.label}
                         </span>
                       )}
                       <span className={DIAG_CHIP[b.diagnosis.type] ?? ""}>
@@ -402,7 +406,11 @@ export default async function ActionPlanPage() {
                       <div className="mb-1.5 text-xs font-medium text-[var(--text-2)]">
                         How the cited pages differ from yours
                       </div>
+                      {b.citability.note && (
+                        <p className="mb-2 text-[12px] text-[var(--text-3)]">{b.citability.note}</p>
+                      )}
                       <div className="mb-2 flex flex-wrap gap-1.5 text-[11px]">
+                        {b.citability.pattern_ready !== false && (<>
                         {b.citability.spec?.has_answer_capsule && (
                           <span className="chip text-[var(--pos)]">short answers under headings</span>
                         )}
@@ -425,6 +433,7 @@ export default async function ActionPlanPage() {
                         <span className="chip">~{b.citability.spec?.word_count} words</span>
                         {b.citability.spec?.json_ld && <span className="chip">structured data (JSON-LD)</span>}
                         {b.citability.spec?.has_tables && <span className="chip">tables</span>}
+                        </>)}
                         {b.citability.your_page && (
                           <span className="chip">
                             <ExtLink href={b.citability.your_page.url}>your page</ExtLink>
@@ -432,6 +441,18 @@ export default async function ActionPlanPage() {
                         )}
                       </div>
                       <Bullets items={(b.citability.gaps ?? []).map((gap) => ({ text: gap, tone: "bad" as const }))} className="[&_li]:text-[12.5px]" />
+                      {(b.citability.observations ?? []).length > 0 && (
+                        <div className="mt-3">
+                          <div className="mb-1 text-[11.5px] font-medium text-[var(--text-3)]">
+                            Also different (observations: no controlled test shows these change citations)
+                          </div>
+                          <ul className="list-disc space-y-1 pl-5 text-[12.5px] text-[var(--text-2)]">
+                            {b.citability.observations!.map((o) => (
+                              <li key={o}>{o}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
                     </div>
                   )}
 

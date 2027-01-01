@@ -1,10 +1,11 @@
 """Measurement: mention rates with ranges and real-change tests, alerts, the KPI scorecard."""
 
+import hashlib
 from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import case
+from sqlalchemy import and_, case, not_
 from sqlalchemy import select as sa_select
 from sqlmodel import Session, col, func, select
 
@@ -32,16 +33,79 @@ from api.models import (
     Result,
     ResultStatus,
     ResultVariant,
+    SurfaceCode,
     Tenant,
 )
 from engine.processing.stats import (
+    ROLLING_ALPHA,
+    Stratum,
     change_verdict,
     rate_summary,
+    spread_verdict,
+    stratified_change_verdict,
     weighted_change_verdict,
     weighted_rate_summary,
+    weighted_stratified_change_verdict,
 )
 
 STABILITY_RUNS = 8
+
+# --- Google AI Overview: "shown" and "named when shown" are two numbers ------
+# A google_aio result is one Google search. When the results page carries no
+# AI Overview the capture is still stored as an ok result, with empty text.
+# Counting that search as "brand not named" mixes how often Google shows an
+# Overview with how often the Overview names the brand. So every mention rate
+# here leaves those searches out, and the engine row reports separately how
+# often an Overview was shown.
+#
+# The signal is the stored hash of the answer text: the worker writes
+# sha256(overview text) on every capture, so the hash of the empty string
+# means "no Overview text came back". Limits: an Overview that returned only
+# source links, or only a token that could not be expanded, also has empty
+# text and reads as "not shown"; a row written without a hash (none of the
+# capture paths does this) reads as shown. The per-question classification
+# row (google_aio_triggered) keeps only the latest capture, so it cannot
+# answer this per result.
+EMPTY_TEXT_HASH = hashlib.sha256(b"").hexdigest()
+# This many Overview searches with none shown is reported as a likely capture
+# fault, never as a 0% rate.
+AIO_FAULT_MIN_SEARCHES = 10
+
+
+def _no_overview_cond() -> Any:
+    """SQL condition: a Google AI Overview search that showed no Overview."""
+    return and_(col(Result.surface) == SurfaceCode.google_aio,
+                col(Result.response_hash) == EMPTY_TEXT_HASH)
+
+
+def no_overview(result: Result) -> bool:
+    """The same test on a loaded row."""
+    return (str(getattr(result.surface, "value", result.surface)) == "google_aio"
+            and result.response_hash == EMPTY_TEXT_HASH)
+
+
+def _overview_counts(session: Session, conds: list[Any]) -> dict | None:
+    """How often Google showed an AI Overview, over the searches matching
+    `conds` (which must not already exclude the no-Overview searches)."""
+    shown = case((col(Result.response_hash) == EMPTY_TEXT_HASH, 0), else_=1)
+    rows = session.execute(
+        sa_select(col(Result.query_text), func.count(col(Result.id)), func.sum(shown))
+        .where(*conds, col(Result.surface) == SurfaceCode.google_aio)
+        .group_by(col(Result.query_text))
+    ).all()
+    searches = sum(int(n) for _q, n, _s in rows)
+    if not searches:
+        return None
+    n_shown = sum(int(s or 0) for _q, _n, s in rows)
+    summary = rate_summary(n_shown, searches)
+    return {
+        "searches": searches,
+        "shown": n_shown,
+        "shown_rate": summary["rate"], "low": summary["low"], "high": summary["high"],
+        "questions": len(rows),
+        "questions_shown": sum(1 for _q, _n, s in rows if int(s or 0) > 0),
+        "capture_fault": searches >= AIO_FAULT_MIN_SEARCHES and n_shown == 0,
+    }
 
 
 MENTION_WINDOW_DAYS = 28
@@ -145,6 +209,9 @@ def mention_rates(
     seg_conds, segment = _generic_only(
         session, [*base, Result.variant == ResultVariant.search])
     base.extend(seg_conds)
+    # Before the no-Overview searches are dropped: how often one was shown.
+    overview = _overview_counts(session, [*base, Result.variant == ResultVariant.search])
+    base.append(not_(_no_overview_cond()))
     conds: list[Any] = [*base, Result.variant == ResultVariant.search]
     brand_hits = (
         select(col(Mention.result_id))
@@ -153,39 +220,44 @@ def mention_rates(
         .subquery()
     )
     second_half = case((col(Result.created_at) >= mid, 1), else_=0)
-    rows = session.exec(
-        select(
-            col(Result.surface), second_half,
+    # One row per (engine, question, half): the change test compares each
+    # question with itself, so the two halves' question mix can't fake a move.
+    rows = session.execute(
+        sa_select(
+            col(Result.surface), col(Result.query_text), second_half,
             func.count(col(Result.id)), func.count(brand_hits.c.result_id),
         )
         .outerjoin(brand_hits, brand_hits.c.result_id == col(Result.id))
         .where(*conds)
-        .group_by(col(Result.surface), second_half)
+        .group_by(col(Result.surface), col(Result.query_text), second_half)
     ).all()
-    # Keyed by plain string: the dialect may return the enum or its value.
-    prompts: dict[str, int] = {
-        str(surface): int(n)
-        for surface, n in session.exec(
-            select(col(Result.surface), func.count(func.distinct(col(Result.query_text))))
-            .where(*conds)
-            .group_by(col(Result.surface))
-        ).all()
-    }
-    # counts[surface] = [k_first, n_first, k_second, n_second]
+    # counts[surface] = [k_first, n_first, k_second, n_second]; cells holds
+    # the same four numbers per question. Keyed by plain string: the dialect
+    # may return the enum or its value.
     counts: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0])
-    for surface, half, n, k in rows:
-        c = counts[str(surface)]
-        if half:
-            c[2] += int(k)
-            c[3] += int(n)
-        else:
-            c[0] += int(k)
-            c[1] += int(n)
+    cells: dict[str, dict[str, list[int]]] = defaultdict(
+        lambda: defaultdict(lambda: [0, 0, 0, 0]))
+    for surface, qtext, half, n, k in rows:
+        surface = str(getattr(surface, "value", surface))
+        for c in (counts[surface], cells[surface][qtext]):
+            c[2 if half else 0] += int(k)
+            c[3 if half else 1] += int(n)
+    if overview is not None:
+        # The engine row exists even when no Overview was shown in the window.
+        counts.setdefault("google_aio", [0, 0, 0, 0])
+    prompts: dict[str, int] = {surface: len(qs) for surface, qs in cells.items()}
 
-    def _entry(c: list[int]) -> dict:
+    def _strata(surfaces: Any) -> list[Stratum]:
+        return [(c[0], c[1], c[2], c[3]) for s in surfaces for c in cells[s].values()]
+
+    def _entry(c: list[int], strata: list[Stratum] | None = None) -> dict:
+        """A rate with its range and change verdict. With `strata` the verdict
+        is the stratified test; without (the unforced probes, which are
+        counted per engine only) it is the plain test at the same level."""
         return {
             **rate_summary(c[0] + c[2], c[1] + c[3]),
-            "change": change_verdict(c[0], c[1], c[2], c[3]),
+            "change": (stratified_change_verdict(strata) if strata is not None
+                       else change_verdict(c[0], c[1], c[2], c[3], alpha=ROLLING_ALPHA)),
         }
 
     unforced, when_searching = _unforced_counts(session, base, brand_hits, second_half)
@@ -214,12 +286,19 @@ def mention_rates(
         second = [(float(weights.get(f, 0)), c[2], c[3]) for f, c in fam.items()]
         return first, second
 
-    def _weighted_entry(cell_map: dict[str, list[int]]) -> dict:
+    def _weighted_entry(cell_map: dict[str, list[int]], stratified: bool = False) -> dict:
         first, second = _family_cells(cell_map)
         both = [(w, k1 + k2, n1 + n2)
                 for (w, k1, n1), (_w, k2, n2) in zip(first, second, strict=True)]
-        return {**weighted_rate_summary(both),
-                "change": weighted_change_verdict(first, second)}
+        if stratified:
+            by_family: dict[str, list[str]] = defaultdict(list)
+            for surface in cell_map:
+                by_family[family_of(surface)].append(surface)
+            change = weighted_stratified_change_verdict(
+                [(float(weights.get(f, 0)), _strata(ss)) for f, ss in by_family.items()])
+        else:
+            change = weighted_change_verdict(first, second, alpha=ROLLING_ALPHA)
+        return {**weighted_rate_summary(both), "change": change}
 
     engines: list[dict[str, Any]] = [
         {
@@ -229,12 +308,15 @@ def mention_rates(
             # Part of this engine's rate in this window was measured with
             # the search forced (answers from before the change date).
             "forced": surface in FORCED_SEARCH_SURFACES and part_forced,
-            **_entry(c),
+            **_entry(c, _strata([surface])),
             "unforced": (_unforced_entry(unforced[surface])
                          if surface in unforced else None),
             # Named when the search is forced; None without such answers.
             "when_searching": (_entry(when_searching[surface])
                                if surface in when_searching else None),
+            # Google AI Overview only: how often an Overview was shown. The
+            # rate on this row then reads "named when an Overview was shown".
+            "overview": overview if surface == "google_aio" else None,
         }
         for surface, c in counts.items()
     ]
@@ -249,14 +331,13 @@ def mention_rates(
                    "split": mid.date().isoformat()},
         "segment": segment,
         "overall": {
-            "prompts": int(session.exec(
-                select(func.count(func.distinct(col(Result.query_text)))).where(*conds)
-            ).one() or 0),
-            **_weighted_entry(counts),
+            "prompts": len({q for qs in cells.values() for q in qs}),
+            **_weighted_entry(counts, stratified=True),
             "weighting": "audience",
-            "weights": weight_lines(weights, {family_of(s) for s in counts}),
+            "weights": weight_lines(
+                weights, {family_of(s) for s, c in counts.items() if c[1] + c[3]}),
             # The old one-answer-one-vote pool, for comparison.
-            "equal": _entry(total),
+            "equal": _entry(total, _strata(list(cells))),
             "unforced": (_weighted_entry({s: u["c"] for s, u in unforced.items()})
                          if uf_total[1] + uf_total[3] and not uf_missing else None),
             "unforced_missing": uf_missing,
@@ -270,7 +351,9 @@ def mention_rates(
     }
 
 
-ALERT_ALPHA = 0.05
+# The alert bar re-reads the verdicts every run, so it starts from the rolling
+# level and then corrects across the rows tested in the same look.
+ALERT_ALPHA = ROLLING_ALPHA
 
 
 def _holm_survivors(p_values: list[float | None], alpha: float = ALERT_ALPHA) -> set[int]:
@@ -288,6 +371,21 @@ def _holm_survivors(p_values: list[float | None], alpha: float = ALERT_ALPHA) ->
     return survivors
 
 
+def _aio_capture_fault(session: Session, tenant_id: int) -> dict | None:
+    """The latest run that searched Google for AI Overviews, when it made
+    AIO_FAULT_MIN_SEARCHES or more searches and not one showed an Overview."""
+    conds: list[Any] = [
+        Result.tenant_id == tenant_id, Result.status == ResultStatus.ok,
+        Result.variant == ResultVariant.search,
+        col(Result.surface) == SurfaceCode.google_aio,
+    ]
+    run_id = session.exec(select(func.max(Result.run_id)).where(*conds)).one()
+    if run_id is None:
+        return None
+    o = _overview_counts(session, [*conds, Result.run_id == run_id])
+    return {"run_id": run_id, **o} if o and o["capture_fault"] else None
+
+
 def alerts(session: Session, tenant_id: int) -> list[dict]:
     """What changed that someone should act on, most urgent first. Each item:
     {severity: high|medium|good, kind, text}. Only REAL changes: visibility
@@ -301,11 +399,11 @@ def alerts(session: Session, tenant_id: int) -> list[dict]:
     rows: list[dict] = [{**rates["overall"], "label": "Overall", "surface": None},
                         *rates["engines"]]
     # The alert bar is stricter than the table. The scorecard labels each row
-    # on its own test (p < 0.05), which is right for reading one row; the bar
-    # reports every row that moved, and with Overall plus eight engines tested
-    # per window a false "real change" somewhere is close to a coin flip. So
-    # only moves that survive a Holm correction across the whole family are
-    # emitted; a row can read "down" in the table and raise no alert.
+    # on its own test (at the rolling level), which is right for reading one
+    # row; the bar reports every row that moved, and Overall plus eight
+    # engines are tested per look. So only moves that survive a Holm
+    # correction across the whole family are emitted; a row can read "down"
+    # in the table and raise no alert.
     survivors = _holm_survivors([r["change"]["p_value"] for r in rows])
     # Engine changes inside the window (announced breaks, observed model
     # switches): a move that coincides with one is not the brand's doing.
@@ -347,6 +445,16 @@ def alerts(session: Session, tenant_id: int) -> list[dict]:
                 "text": f"{e['label']}: mention rate {moved} to {e['rate']}% "
                         f"({e['low']}–{e['high']}%)." + coincides,
             })
+    fault = _aio_capture_fault(session, tenant_id)
+    if fault:
+        out.append({
+            "severity": "medium", "kind": "capture_fault",
+            "text": f"Google AI Overview: none of the {fault['searches']} searches in the "
+                    "latest run showed an Overview. That many searches with none is more "
+                    "likely a capture fault than a real absence (our judgement), so this "
+                    "run's AI Overview numbers should not be read until the capture is "
+                    "checked.",
+        })
     lost = _lost_citations(session, tenant_id)
     if lost.get("ready"):
         for item in lost.get("lost", [])[:3]:
@@ -378,6 +486,13 @@ def alerts(session: Session, tenant_id: int) -> list[dict]:
     return out
 
 
+STABILITY_LABELS = {
+    "steady": "Steady",
+    "varies": "Moves more than chance",
+    "not enough data": "Not enough data",
+}
+
+
 def kpi_scorecard(
     session: Session, tenant_id: int, start: str | None = None, end: str | None = None
 ) -> dict:
@@ -396,7 +511,9 @@ def kpi_scorecard(
         session, tenant_id, ResultVariant.search, lo, hi, scope="competitive",
         segments=segments,
     )
-    results = list(search.values())
+    # A Google search that showed no AI Overview is not an answer (see
+    # EMPTY_TEXT_HASH above).
+    results = [r for r in search.values() if not no_overview(r)]
     result_ids = [r.id for r in results if r.id is not None]
 
     mentions_by_result: dict[int, list[Mention]] = defaultdict(list)
@@ -477,7 +594,7 @@ def kpi_scorecard(
     branded_texts = _off_score_query_texts(session, tenant_id)
     st_conds: list[Any] = [
         Result.tenant_id == tenant_id, Result.variant == ResultVariant.search,
-        Result.status == "ok",
+        Result.status == "ok", not_(_no_overview_cond()),
     ]
     if lo is not None:
         st_conds.append(col(Result.created_at) >= _utc(lo))
@@ -521,14 +638,14 @@ def kpi_scorecard(
     ]
     rates = [s["presence_rate"] for s in series]
     swing = round(max(rates) - min(rates), 1) if rates else 0.0
-    if len(series) < 2:
-        stability_label = "Not enough history"
-    elif swing < 10:
-        stability_label = "Stable"
-    elif swing < 25:
-        stability_label = "Some volatility"
-    else:
-        stability_label = "Volatile"
+    # The label comes from a test, not from the swing: per-run rates differ by
+    # sampling alone (about 18 points over eight runs of 50 answers at 30%),
+    # so the question is whether they differ by MORE than that.
+    spread = spread_verdict([
+        (sum(1 for x in by_run[rid] if x.id in brand_result_ids), len(by_run[rid]))
+        for rid in recent_runs
+    ])
+    stability_label = STABILITY_LABELS[spread["verdict"]]
 
     return {
         "brand_name": brand_name,
@@ -556,6 +673,11 @@ def kpi_scorecard(
             "swing": swing,
             "stdev": round(_stdev(rates), 1),
             "label": stability_label,
+            # The run-to-run standard deviation sampling alone predicts, the
+            # test's p-value, and how many runs had enough answers to test.
+            "noise_sd": spread["noise_sd"],
+            "p_value": spread["p_value"],
+            "runs_tested": spread["runs"],
         },
     }
 
@@ -614,6 +736,7 @@ def topic_scorecard(
         Result.tenant_id == tenant_id, Result.variant == ResultVariant.search,
         Result.status == ResultStatus.ok,
         col(Result.created_at) >= lo_eff, col(Result.created_at) < hi_eff,
+        not_(_no_overview_cond()),
     ]
     seg_conds, segment = _generic_only(session, conds)
     conds.extend(seg_conds)
@@ -627,27 +750,30 @@ def topic_scorecard(
     second_half = case((col(Result.created_at) >= mid, 1), else_=0)
     counts: dict[str, list[int]] = defaultdict(lambda: [0, 0, 0, 0])
     questions: dict[str, set[str]] = defaultdict(set)
-    for qtext, half, n, k in session.exec(
-        select(col(Result.query_text), second_half,
-               func.count(col(Result.id)), func.count(brand_hits.c.result_id))
+    # Per (question, engine), so the change test holds the mix fixed.
+    strata: dict[str, dict[tuple[str, str], list[int]]] = defaultdict(
+        lambda: defaultdict(lambda: [0, 0, 0, 0]))
+    for qtext, surface, half, n, k in session.execute(
+        sa_select(col(Result.query_text), col(Result.surface), second_half,
+                  func.count(col(Result.id)), func.count(brand_hits.c.result_id))
         .outerjoin(brand_hits, brand_hits.c.result_id == col(Result.id))
         .where(*conds)
-        .group_by(col(Result.query_text), second_half)
+        .group_by(col(Result.query_text), col(Result.surface), second_half)
     ).all():
         if qtext not in topic_of:
             continue  # a question that was since removed
         topic = topic_of[qtext][0]
         questions[topic].add(qtext)
-        c = counts[topic]
-        c[2 if half else 0] += int(k)
-        c[3 if half else 1] += int(n)
+        for c in (counts[topic], strata[topic][(qtext, str(surface))]):
+            c[2 if half else 0] += int(k)
+            c[3 if half else 1] += int(n)
 
     # Share, lead rate, sentiment, rivals and citations: the latest answer per
     # (question, engine) in the window, like the rest of the scorecard.
     latest = list(_latest_results_by_variant(
         session, tenant_id, ResultVariant.search, lo, hi, scope="all",
         segments=segments).values())
-    latest = [r for r in latest if r.query_text in topic_of]
+    latest = [r for r in latest if r.query_text in topic_of and not no_overview(r)]
     ids = [r.id for r in latest if r.id is not None]
     mentions: dict[int, list[Mention]] = defaultdict(list)
     for m in (session.exec(select(Mention).where(col(Mention.result_id).in_(ids))).all()
@@ -689,7 +815,8 @@ def topic_scorecard(
             "kind": kinds[topic],
             "questions": len(questions[topic]),
             **rate_summary(c[0] + c[2], c[1] + c[3]),
-            "change": change_verdict(c[0], c[1], c[2], c[3]),
+            "change": stratified_change_verdict(
+                [(x[0], x[1], x[2], x[3]) for x in strata[topic].values()]),
             "answer_share": _pct(a["weight"].get(brand_name, 0.0), a["total"]),
             "lead_rate": _pct(a["leads"], a["present"]),
             "top_rival": ({"name": top, "share": _pct(rivals[top], a["total"])}

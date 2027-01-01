@@ -39,7 +39,9 @@ def test_classifier_buckets():
     assert classify_aio_capture(AIOCaptureSummary(ran=False), []).confidence == 0.0
 
     absent = classify_aio_capture(summary(aio_present=False, aio_position_index=-1), [])
-    assert absent.source_type == "no_aio" and absent.confidence == 0.9
+    # No confidence is reported any more: the old 0.9 / 0.8 / 0.7 were typed
+    # in, not estimated.
+    assert absent.source_type == "no_aio" and absent.confidence == 0.0
 
     dominant = classify_aio_capture(summary(expanded=True), ["https://a.com/x"])
     assert dominant.source_type == "aio_dominant" and dominant.triggered
