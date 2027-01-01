@@ -331,7 +331,7 @@ export default async function ScorecardPage({
         <DashNav active="Scorecard" isSuperadmin={me.data?.is_superadmin} withDateRange />
         <PageLead
           tells="No scorecard yet; it fills in after the first run."
-          act="Send your EverPresent contact the facts you want checked."
+          act="Add the facts you want checked under Branded questions, Your facts."
         />
       </main>
     );

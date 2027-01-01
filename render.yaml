@@ -216,6 +216,10 @@ services:
         sync: false
       - key: GA4_LOOKBACK_DAYS
         value: "28"
+      # The run email links to the dashboard at this address. Without it the
+      # email is sent with no link.
+      - key: SITE_URL
+        value: https://everpresent.io
       - key: SMTP_HOST
         sync: false
       - key: SMTP_PORT
