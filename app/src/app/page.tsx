@@ -240,9 +240,11 @@ export default async function LandingPage() {
           <div className="mx-auto w-full max-w-[1180px] px-5 py-16 sm:px-8 lg:py-20">
             <SectionHead title="If you run this for clients">
               <p>
-                Each client gets their own login and a monthly report you can hand over as it is,
-                with the margin of error on every number, so you can say what changed and why
-                without hedging. You switch between clients without a separate login for each.
+                Each client gets their own login and a report you can hand over as it is:
+                download it whenever you need it, for the dates you choose, and it is attached
+                to the email after each run. The margin of error is on every number, so you can
+                say what changed and why without hedging. You switch between clients without a
+                separate login for each.
               </p>
             </SectionHead>
           </div>

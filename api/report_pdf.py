@@ -177,12 +177,26 @@ def bars(items: list[tuple[str, float]], highlight: str | None,
 # --- Sections -------------------------------------------------------------
 
 
-def _cover_and_scorecard(session: Session, tenant_id: int) -> dict:
+def _ranged_verdict(overall: dict) -> dict:
+    """The cover line for a report over chosen dates. The briefing's verdict
+    describes the current four weeks, so it would sit beside figures for a
+    different period; this one states the period's own rate and makes no
+    claim about change."""
+    if not overall.get("answers") or overall.get("rate") is None:
+        return {}
+    return {"line": f"Named in {overall['rate']}% of AI answers over these dates "
+                    f"({overall['low']}–{overall['high']}%, {overall['answers']} answers)."}
+
+
+def _cover_and_scorecard(
+    session: Session, tenant_id: int, start: str | None = None, end: str | None = None
+) -> dict:
     from api.briefing_service import briefing
     from api.dashboards_service import kpi_scorecard, overview
 
-    ov = overview(session, tenant_id)
-    kpi = kpi_scorecard(session, tenant_id)
+    ranged = bool(start or end)
+    ov = overview(session, tenant_id, start, end)
+    kpi = kpi_scorecard(session, tenant_id, start, end)
     brief = briefing(session, tenant_id)
     brand = ov.get("brand_name") or brief.get("brand") or ""
     mr = kpi.get("mention_rates", {})
@@ -200,7 +214,7 @@ def _cover_and_scorecard(session: Session, tenant_id: int) -> dict:
         "window": window,
         "paused_questions": len(paused),
         "segment": mr.get("segment"),
-        "verdict": (brief.get("winning") or {}),
+        "verdict": _ranged_verdict(overall) if ranged else (brief.get("winning") or {}),
         "focus": brief.get("focus"),
         "overall": overall,
         "overall_pill": change_pill(overall.get("change")),
@@ -212,7 +226,8 @@ def _cover_and_scorecard(session: Session, tenant_id: int) -> dict:
         "head_to_head": kpi.get("head_to_head") or [],
         "trend_svg": trend_svg(ov.get("trend") or [], brand),
         "series_notes": ov.get("series_notes") or [],
-        "why": brief.get("why") or [],
+        # The reasons are about now, so a report over other dates leaves them out.
+        "why": [] if ranged else brief.get("why") or [],
         "engines": [
             {**e, "pill": change_pill(e.get("change")),
              "svg": range_svg(e.get("rate") or 0, e.get("low") or 0, e.get("high") or 0)}
@@ -221,10 +236,12 @@ def _cover_and_scorecard(session: Session, tenant_id: int) -> dict:
     }
 
 
-def _citations(session: Session, tenant_id: int) -> dict:
+def _citations(
+    session: Session, tenant_id: int, start: str | None = None, end: str | None = None
+) -> dict:
     from api.dashboards_service import citations_intel
 
-    ci = citations_intel(session, tenant_id)
+    ci = citations_intel(session, tenant_id, start, end)
     domains = (ci.get("domains") or [])[:8]
     return {
         "domains": [{**d, "engines": len(d.get("surfaces") or [])} for d in domains],
@@ -270,10 +287,21 @@ def _proof(session: Session, tenant_id: int) -> dict:
     return intervention_proof(session, tenant_id)
 
 
-def report_context(session: Session, tenant: Tenant, run: Run | None = None) -> dict:
+def report_context(
+    session: Session, tenant: Tenant, run: Run | None = None,
+    start: str | None = None, end: str | None = None,
+) -> dict:
+    """start/end (inclusive ISO dates, the dashboard's date range) scope the
+    sections whose dashboard functions take a window: the scorecard, the
+    engines, share of voice, the trend and the citations. The drivers, the
+    playbook and the proof table describe the current state and ignore it,
+    as their dashboard screens do."""
+    from api.dashboards.common import _clean_date
+
     assert tenant.id is not None
     tid = tenant.id
-    score = _section("scorecard", _cover_and_scorecard, session, tid) or {}
+    start, end = _clean_date(start), _clean_date(end)
+    score = _section("scorecard", _cover_and_scorecard, session, tid, start, end) or {}
     window = score.get("window") or {}
     return {
         "tenant": tenant,
@@ -283,7 +311,7 @@ def report_context(session: Session, tenant: Tenant, run: Run | None = None) -> 
                    if window else ""),
         "run": run,
         "s": score,
-        "c": _section("citations", _citations, session, tid),
+        "c": _section("citations", _citations, session, tid, start, end),
         "d": _section("drivers", _drivers, session, tid),
         "plays": _section("playbook", _playbook, session, tid) or [],
         "proof": _section("proof", _proof, session, tid),
@@ -292,12 +320,19 @@ def report_context(session: Session, tenant: Tenant, run: Run | None = None) -> 
     }
 
 
-def render_report_html(session: Session, tenant: Tenant, run: Run | None = None) -> str:
-    return _env.get_template("report.html").render(**report_context(session, tenant, run))
+def render_report_html(
+    session: Session, tenant: Tenant, run: Run | None = None,
+    start: str | None = None, end: str | None = None,
+) -> str:
+    return _env.get_template("report.html").render(
+        **report_context(session, tenant, run, start, end))
 
 
-def build_report_pdf(session: Session, tenant: Tenant, run: Run | None = None) -> bytes:
+def build_report_pdf(
+    session: Session, tenant: Tenant, run: Run | None = None,
+    start: str | None = None, end: str | None = None,
+) -> bytes:
     from weasyprint import HTML
 
-    html = render_report_html(session, tenant, run)
+    html = render_report_html(session, tenant, run, start, end)
     return HTML(string=html, base_url=str(ASSETS)).write_pdf() or b""

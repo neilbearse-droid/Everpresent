@@ -673,6 +673,61 @@ export type ContentDraft = {
   updated_at: string;
 };
 
+/** A saved draft with what it is for (GET /api/tenant/content/drafts/index). */
+export type DraftIndexItem = {
+  id: number;
+  source_kind: string;
+  source_ref: string;
+  title: string;
+  status: string;
+  model: string;
+  created_at: string;
+  updated_at: string;
+  purpose: string;
+  /** The fact an accuracy draft corrects; null for other kinds. */
+  fact_id: number | null;
+  /** The sub-search rows a brief answers (one per run that saw it). */
+  shard_ids: number[];
+  body?: string;
+};
+
+/** A fact on the client's own fact sheet (GET /api/tenant/brand-facts). */
+export type ClientBrandFact = {
+  id: number;
+  category: string;
+  label: string;
+  subject: string;
+  aliases: string[];
+  kind: string;
+  expected: string;
+  active: boolean;
+};
+
+type EngineRef = { code: string; label: string };
+
+/** What the account is on (GET /api/tenant/settings). No price, no spend. */
+export type AccountSettings = {
+  account: string;
+  plan: {
+    name: string;
+    limits: {
+      questions: number | null;
+      personas: number | null;
+      engines: number | null;
+      markets: number | null;
+      scheduled_runs_per_day: number | null;
+      answers_per_question: number;
+    };
+    includes: { diagnosis: boolean; visits_from_ai: boolean; sub_search_checks: boolean };
+  };
+  usage: { questions_active: number; personas: number; competitors: number };
+  engines: { measured: EngineRef[]; not_measured: EngineRef[]; imported: EngineRef[] };
+  schedule: { set: boolean; enabled: boolean; in_words: string; next_run_at: string | null };
+  emails: string[];
+  ga4: { connected: boolean };
+  ai_processing_approved: boolean;
+};
+
 export type AccuracyReport = {
   brand_name: string;
   facts_on_file: number;

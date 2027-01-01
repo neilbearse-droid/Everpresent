@@ -74,7 +74,7 @@ export const WHAT_YOU_GET: { title: string; body: string; detail: string }[] = [
   {
     title: "What to do, and whether it worked",
     body:
-      "A short list of pages to write or fix, ranked by what the evidence says moves AI answers, with a draft brief for each. Ship one and the next report measures it against the questions you left alone. Connect GA4 and the visits and conversions sit beside the mention rates, so you can see whether being named more often brings anyone through the door.",
+      "A short list of pages to write or fix, ranked by what the evidence says moves AI answers. On the Diagnose plan and above, each comes with a draft brief. Ship one and the next report measures it against the questions you left alone. Connect GA4 and the visits and conversions sit beside the mention rates, so you can see whether being named more often brings anyone through the door.",
     detail: "Ordinary web pages. No guessing at tags, markup or special files.",
   },
 ];
@@ -94,7 +94,7 @@ export const FIRST_MONTH: { title: string; body: string }[] = [
   {
     title: "You fix what matters most",
     body:
-      "A short list of pages to write or fix, in order, with a brief for each. Your team or your agency ships them as ordinary web pages.",
+      "A short list of pages to write or fix, in order. The Diagnose plan and above add a brief for each. Your team or your agency ships them as ordinary web pages.",
   },
   {
     title: "You see whether it moved",
