@@ -607,7 +607,11 @@ def access_audit(slug: str, session: Db, admin: Admin) -> dict:
         raise HTTPException(
             status_code=422, detail="No brand domains configured — import a config first"
         )
-    results = audit_domains(domains[:5])  # bound the probe fan-out
+    from api.agent_analytics import cited_own_paths
+
+    # robots.txt is judged for the pages answers cite, not the homepage alone.
+    results = audit_domains(  # bound the probe fan-out
+        domains[:5], paths=cited_own_paths(session, tenant.id))
     write_audit(
         session, tenant_id=tenant.id, actor=admin.user.email, action=f"tenant.access-audit {slug}"
     )

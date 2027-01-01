@@ -163,7 +163,7 @@ export default async function YourPagesPage() {
                 : worst.crawl && worst.crawl.status !== "ok"
                   ? `Fix ${worst.path}; it errors for AI bots.`
                   : worst.flags.includes("not in Brave")
-                    ? `Submit ${worst.path} to Brave; Claude searches there.`
+                    ? `Brave didn't return ${worst.path} when searched for its own URL. Check it can be indexed.`
                     : `Date and refresh ${worst.path}.`
             : "Keep cited pages dated and current.",
           tone: (d.flagged === 0 ? "good" : conflicts > 0 || erroring > 0 ? "bad" : "neutral") as
@@ -341,7 +341,7 @@ export default async function YourPagesPage() {
                                       : p.crawl && p.crawl.status !== "ok"
                                         ? `Fix errors on ${p.path}`
                                         : p.flags.includes("not in Brave")
-                                          ? `Submit ${p.path} to Brave`
+                                          ? `Check ${p.path} can be indexed: Brave didn't return it`
                                           : `Date and refresh ${p.path}`
                                 }
                                 actionText={
