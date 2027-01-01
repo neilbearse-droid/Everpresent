@@ -142,7 +142,8 @@ def reader_summary(
     conds, segment, lo, hi = _population(session, tenant_id, start, end)
     rows = _answers(session, tenant_id, conds)
     readings = [(list(brands or []), top or "")
-                for _id, _q, _s, _c, reading_id, brands, top, _run in rows if reading_id is not None]
+                for _id, _q, _s, _c, reading_id, brands, top, _run in rows
+                if reading_id is not None]
     tenant = session.get(Tenant, tenant_id)
     out: dict = {
         "observed": len(readings) >= MIN_READ_ANSWERS,
