@@ -273,9 +273,10 @@ def keys(monkeypatch):
 
 
 def _seed(db, slug="np", org="org_np", *, cited=5, cap=100.0,
-          surfaces=("openai_api", "claude_api")):
+          surfaces=("openai_api", "claude_api"), approved=True):
     tenant = Tenant(name="Northpeak", slug=slug, clerk_org_id=org,
-                    approved_surfaces=list(surfaces), monthly_spend_cap_usd=cap)
+                    approved_surfaces=list(surfaces), monthly_spend_cap_usd=cap,
+                    ai_processing_approved=approved)
     db.add(tenant)
     db.commit()
     assert tenant.id is not None
@@ -907,3 +908,14 @@ def test_the_job_is_queued_on_the_default_queue(monkeypatch):
 
     module, name = path.rsplit(".", 1)
     assert callable(getattr(import_module(module), name))
+
+
+def test_a_client_without_ai_approval_has_no_engine_to_test_on(db_session, monkeypatch):
+    """The same gate as a run: nothing of a gated client's is sent to an engine."""
+    from api.config import get_settings
+    from api.preflight_service import engines_for
+
+    monkeypatch.setattr(get_settings(), "openai_api_key", "sk-test")
+    gated = _seed(db_session, slug="gated", org="org_gated", approved=False)
+    tenant = gated[0] if isinstance(gated, tuple) else gated
+    assert engines_for(db_session, tenant) == []
