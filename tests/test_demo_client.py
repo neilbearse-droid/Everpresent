@@ -102,7 +102,8 @@ def test_downstream_views_tell_the_same_story(demo, db_session):
 
     _, tenant, _ = demo
     proof = intervention_proof(db_session, tenant.id)["items"][0]
-    assert proof["status"] == "proven"
+    # The demo's fix shipped 14 days ago: an early signal until day 28.
+    assert proof["status"] == "early" and proof["final"] is False
     assert {s["key"]: s["verdict"] for s in proof["signals"]}["ai_bot_reads"] == "up vs control"
     assert agent_picks(db_session, tenant.id)["has_data"]
     ads = ads_report(db_session, tenant.id)
@@ -120,7 +121,7 @@ def test_fixes_are_experiments_with_changes_seen_and_stored_outcomes(demo, db_se
     # The crawl saw the logged fix's page change, and says what changed.
     seen = {c["kind"] for c in logged["changes"]}
     assert {"price_added", "content_expanded", "sections_added"} <= seen
-    assert logged["source"] == "logged" and logged["days_to_effect"] is not None
+    assert logged["source"] == "logged"
     # Two changes nobody logged, read as rivals' experiments.
     assert {(i["subject"], i["source"]) for i in proof["rival_items"]} == {
         ("Siteforge", "detected"), ("Hostwell", "detected")}
@@ -129,7 +130,8 @@ def test_fixes_are_experiments_with_changes_seen_and_stored_outcomes(demo, db_se
     outcomes = {o.intervention_id: o for o in db_session.exec(select(FixOutcome).where(
         FixOutcome.tenant_id == tenant.id)).all()}
     assert set(outcomes) == {f.id for f in fixes} and len(fixes) == 3
-    assert outcomes[logged["id"]].status == "proven" and outcomes[logged["id"]].by_engine
+    # 14 days in, the stored status is the early look (see above).
+    assert outcomes[logged["id"]].status == "early" and outcomes[logged["id"]].by_engine
     # Every change is listed once per page and crawl.
     listed = recent_changes(db_session, tenant.id)
     assert len(listed) == 3 and all(c["intervention_id"] for c in listed)

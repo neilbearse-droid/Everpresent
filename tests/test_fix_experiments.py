@@ -385,8 +385,12 @@ def test_a_fix_for_several_questions_is_judged_on_all_of_them(db_session):
         _answers(db_session, t, run, q, AFTER, 20, 12)
         _answers(db_session, t, run, q, AFTER, 10, 2, surface=CLAUDE)
         _answers(db_session, t, run, q, BEFORE, 10, 2, surface=CLAUDE)
-    _answers(db_session, t, run, "untouched", BEFORE, 30, 9)
-    _answers(db_session, t, run, "untouched", AFTER, 30, 9)
+    # Three flat control questions. With the single 30-answer control this
+    # test used to have, the lift no longer counts as beating the control:
+    # the difference between the two changes is now tested, not eyeballed.
+    for q in ("untouched", "untouched 2", "untouched 3"):
+        _answers(db_session, t, run, q, BEFORE, 50, 15)
+        _answers(db_session, t, run, q, AFTER, 50, 15)
     db_session.add(Intervention(
         tenant_id=t.id, query_text="", questions=["best crm", "crm pricing"],
         description="Got onto the G2 category page", shipped_at=SHIP, play="reviews",
@@ -404,8 +408,9 @@ def test_a_fix_for_several_questions_is_judged_on_all_of_them(db_session):
     engines = {e["family"]: e for e in it["by_engine"]}
     assert (engines["chatgpt"]["before"], engines["chatgpt"]["after"]) == (20.0, 60.0)
     assert engines["chatgpt"]["verdict"] == "up" and engines["claude"]["delta_pts"] == 0.0
-    # It was there in the first week measured.
-    assert it["days_to_effect"] in (14, 21)
+    # Days to effect is no longer reported (the first of four looks to pass
+    # is a stopping rule, not a measurement).
+    assert "days_to_effect" not in it
 
 
 def test_an_engine_wide_fix_is_controlled_by_the_other_engines(db_session):
@@ -440,9 +445,12 @@ def test_a_wrong_fact_is_judged_on_how_often_it_is_still_said(db_session):
     s = it["signals"][0]
     assert it["metric"] == "wrong_fact" and s["lower_is_better"] is True
     assert (s["label"], s["before"], s["after"]) == ("Stated wrong in answers", 60.0, 10.0)
-    # Fewer wrong answers is the win.
-    assert it["status"] == "proven"
-    assert it["headline"] == "Answers stating this wrong fell from 60.0% to 10.0% since the fix."
+    # Fewer wrong answers is the win. A wrong fact has no control, so the
+    # strongest verdict is "improved", and the headline says why.
+    assert it["status"] == "improved" and it["capped_by"] == "no_control"
+    assert it["headline"].startswith(
+        "Answers stating this wrong fell from 60.0% to 10.0% since the fix. "
+        "There is no control to compare against")
 
 
 def test_a_page_fix_is_judged_on_the_page_being_cited(db_session):
@@ -457,7 +465,9 @@ def test_a_page_fix_is_judged_on_the_page_being_cited(db_session):
                                 shipped_at=SHIP, play="refresh", category="content"))
     db_session.commit()
     [it] = intervention_proof(db_session, t.id, today=TODAY)["items"]
-    assert it["metric"] == "page_cited" and it["status"] == "proven"
+    # One page's citations have no control: improved, not proven.
+    assert it["metric"] == "page_cited" and it["status"] == "improved"
+    assert it["capped_by"] == "no_control" and "no control" in it["headline"]
     assert [s["key"] for s in it["signals"][:2]] == ["page_cited", "mentions"]
     assert (it["signals"][0]["before"], it["signals"][0]["after"]) == (0.0, 50.0)
     assert it["headline"].startswith("Answers citing this page rose from 0.0% to 50.0%")
@@ -478,17 +488,18 @@ def test_outcomes_are_stored_and_frozen_once_the_window_is_full(db_session):
     assert refresh_outcomes(db_session, t.id, today=SHIP.date() + timedelta(days=14)) == 1
     db_session.commit()
     [row] = db_session.exec(select(FixOutcome)).all()
-    assert row.status == "proven" and row.final is False and row.window_days == 14
+    # Before the window is full the stored status is an early look, not a verdict.
+    assert row.status == "early" and row.final is False and row.window_days == 14
     assert (row.before_rate, row.after_rate, row.n_before, row.n_after) == (20.0, 60.0, 30, 30)
     assert row.delta_pts == 40.0 and row.control_delta_pts == 0.0 and row.net_pts == 40.0
-    assert row.verdict == "up" and row.metric == "mentions" and row.days_to_effect == 14
+    assert row.verdict == "up" and row.metric == "mentions" and row.days_to_effect is None
     assert row.by_engine[0]["family"] == "chatgpt" and row.signals[0]["key"] == "mentions"
 
     # A full window later it is final, and a later run doesn't rewrite it.
     refresh_outcomes(db_session, t.id, today=TODAY)
     db_session.commit()
     db_session.refresh(row)
-    assert row.final is True and row.window_days == 28
+    assert row.final is True and row.window_days == 28 and row.status == "proven"
     measured = row.measured_at
     _answers(db_session, t, run, "best crm", AFTER, 60, 0)  # history changes afterwards
     assert refresh_outcomes(db_session, t.id, today=TODAY + timedelta(days=30)) == 0

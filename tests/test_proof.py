@@ -87,7 +87,10 @@ def test_real_lift_beats_control(db_session):
     assert m["search_ai_impressions"]["verdict"] == "no data"
     assert m["referrals"]["kind"] == "context" and m["referrals"]["after"] == 50
     assert "untagged" not in m["referrals"]["note"]  # window ends before Oct 8
-    assert d["summary"].startswith("1 of 1 measured")
+    # The summary now counts fixes read at the full window, against a control.
+    assert d["summary"] == "1 of 1 fix read at 28 days shows a lift that beats the control."
+    assert it["final"] is True and it["capped_by"] == ""
+    assert m["mentions"]["net_low_pts"] > 0  # the range of the difference excludes zero
 
 
 def test_no_lift_and_awaiting(db_session):
@@ -95,7 +98,14 @@ def test_no_lift_and_awaiting(db_session):
 
     t = _setup(db_session, after_named=7)
     it = intervention_proof(db_session, t.id, today=TODAY)["items"][0]
-    assert it["status"] == "early"  # answers flat, bot reads up vs control
+    # "early" is now only an early look. At the full window, flat answers
+    # are no effect, with the page signal said beside it.
+    assert it["status"] == "no_change"
+    assert it["headline"] == ("No change beyond the noise after 28 days. Page signals are up "
+                              "against the control.")
+    # The same fix two weeks in, bot reads up and answers flat: an early signal.
+    mid = intervention_proof(db_session, t.id, today=SHIP.date() + timedelta(days=14))
+    assert mid["items"][0]["status"] == "early"
     soon = intervention_proof(db_session, t.id, today=SHIP.date() + timedelta(days=3))
     assert soon["items"][0]["status"] == "awaiting"
     assert soon["summary"].startswith("No fix has a full week")
