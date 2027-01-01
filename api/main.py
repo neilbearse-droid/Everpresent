@@ -11,3 +11,8 @@ app.include_router(tenant.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 app.include_router(ingest.router, prefix="/api")
 app.include_router(waitlist.router, prefix="/api")
+# Upgrade S5: pre-flight test for content. Imported here, beside its one
+# registration, so streams adding routers do not all edit the import above.
+from api.routes import tenant_preflight  # noqa: E402
+
+app.include_router(tenant_preflight.router, prefix="/api")

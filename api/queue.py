@@ -45,3 +45,9 @@ def enqueue_demo_client(clerk_org_id: str | None) -> None:
 def enqueue_reprocess(tenant_id: int) -> None:
     get_queue().enqueue("api.processing_service.reprocess_tenant_job", tenant_id,
                         job_timeout=60 * 60)
+
+
+# Upgrade S5: the pre-flight test's engine calls run in the worker, never in
+# the request. 15 min covers the page fetches and a few dozen calls.
+def enqueue_preflight(test_id: int) -> None:
+    get_queue().enqueue("worker.preflight.run_preflight", test_id, job_timeout=15 * 60)

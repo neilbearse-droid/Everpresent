@@ -1,9 +1,10 @@
 import Link from "next/link";
-import { apiFetch, type DraftIndexItem, type Me } from "@/lib/api";
+import { apiFetch, type DraftIndexItem, type Me, type PreflightOverview } from "@/lib/api";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
 import { PageLead } from "@/components/page-lead";
 import { DraftCard } from "./draft-card";
+import { PreflightPanel } from "./preflight-panel";
 
 /**
  * Every draft the account has generated, kept. A draft used to live only on
@@ -11,10 +12,16 @@ import { DraftCard } from "./draft-card";
  * paid for another. Here each one can be reopened, copied, downloaded and
  * marked approved, published or dismissed.
  */
-export default async function DraftsPage() {
-  const [me, drafts] = await Promise.all([
+export default async function DraftsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ test?: string }>;
+}) {
+  const { test } = await searchParams;
+  const [me, drafts, preflight] = await Promise.all([
     apiFetch<Me>("/api/me"),
     apiFetch<DraftIndexItem[]>("/api/tenant/content/drafts/index?bodies=true"),
+    apiFetch<PreflightOverview>("/api/tenant/preflight"),
   ]);
   if (drafts.status === 403) {
     return <NoOrgNotice active="Drafts" isSuperadmin={me.data?.is_superadmin} detail={drafts.error} />;
@@ -55,6 +62,16 @@ export default async function DraftsPage() {
             Sub-questions
           </Link>
         </p>
+      )}
+
+      {/* The pre-flight test: a draft, or pasted text, tried against the pages
+          engines already cite. Left out if its data did not arrive. */}
+      {preflight.ok && preflight.data && (
+        <PreflightPanel
+          overview={preflight.data}
+          drafts={live.map((d) => ({ id: d.id, title: d.title }))}
+          initialDraftId={test && /^\d+$/.test(test) ? Number(test) : null}
+        />
       )}
 
       <div className="flex flex-col gap-4">

@@ -994,3 +994,32 @@ class WaitlistSignup(SQLModel, table=True):
     submissions: int = Field(default=1)
     created_at: datetime = Field(default_factory=utcnow, index=True)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+# ---- Upgrade S5: pre-flight test for content (m51) --------------------------
+class PreflightTest(SQLModel, table=True):
+    """One pre-flight test of a client's text before it ships (m51): the
+    question, the text, the rival pages it was put beside, each trial's
+    outcome and the summary. It is a simulation with the pages handed to the
+    model, so it says whether the text wins a citation once retrieved, not
+    whether engines retrieve it. `cost_usd` is internal and never returned to
+    a client; the spend itself is booked to spend_entries as calls return."""
+
+    __tablename__ = "preflight_tests"  # pyright: ignore[reportAssignmentType]
+
+    id: int | None = Field(default=None, primary_key=True)
+    tenant_id: int = Field(foreign_key="tenants.id", index=True)
+    draft_id: int | None = Field(default=None, index=True)
+    question: str = ""
+    candidate_text: str = ""
+    current_url: str = ""
+    # [{url, domain, loaded (None until fetched), chars, cited_answers}]
+    rivals: list[dict] = Field(default_factory=list, sa_column=Column(JSON))
+    status: str = Field(default="queued", index=True)  # queued | running | done | failed
+    error: str = ""
+    summary: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
+    trials: list[dict] = Field(default_factory=list, sa_column=Column(JSON))
+    cost_usd: float = 0.0
+    created_at: datetime = Field(default_factory=utcnow, index=True)
+    finished_at: datetime | None = None
+    created_by: str = ""

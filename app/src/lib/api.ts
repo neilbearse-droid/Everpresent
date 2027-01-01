@@ -1314,3 +1314,81 @@ export type WaitlistReport = {
   counts: Record<string, number>;
   statuses: string[];
 };
+
+// ---- Upgrade S5: pre-flight test for content --------------------------------
+
+/** One arm's counts on one engine (or all engines). `trials` is the number
+ * that returned an answer; failed and skipped calls are counted apart. */
+export type PreflightArmCounts = {
+  trials: number;
+  failed: number;
+  skipped: number;
+  cited: number;
+  cited_first: number;
+  mean_rank: number | null;
+  named: number;
+  no_citations: number;
+};
+
+export type PreflightSummary = {
+  arms: ("draft" | "current")[];
+  engines: { engine: string; label: string; arms: Record<string, PreflightArmCounts> }[];
+  overall: Record<string, PreflightArmCounts>;
+  comparison: {
+    draft_cited: number;
+    draft_trials: number;
+    current_cited: number;
+    current_trials: number;
+    difference_pts: number | null;
+    p_value: number | null;
+    verdict: "draft_cited_more" | "current_cited_more" | "no_clear_difference";
+    statement: string;
+  } | null;
+  /** The rival pages, most cited first, counted over the draft's trials. */
+  rivals: { key: string; url: string; label: string; trials: number; cited: number; cited_first: number }[];
+  trials_per_arm: number;
+  candidate_chars_tested: number;
+  candidate_truncated: boolean;
+  notes: string[];
+  caveat: string;
+};
+
+/** A pre-flight test (GET /api/tenant/preflight, and /{id} for the detail). */
+export type PreflightTest = {
+  id: number;
+  draft_id: number | null;
+  question: string;
+  current_url: string;
+  status: "queued" | "running" | "done" | "failed";
+  error: string;
+  created_at: string;
+  finished_at: string | null;
+  candidate_chars: number;
+  rivals: {
+    url: string;
+    domain: string;
+    label: string;
+    /** null = not fetched (not needed, or the test has not run yet). */
+    loaded: boolean | null;
+    chars: number;
+    cited_answers: number;
+  }[];
+  /** Empty object until the test is done. */
+  summary: PreflightSummary | Record<string, never>;
+  caveat: string;
+};
+
+export type PreflightOverview = {
+  available: boolean;
+  reason: string;
+  engines: string[];
+  questions: { id: number; text: string }[];
+  own_domains: string[];
+  trials_per_arm: number;
+  max_chars: number;
+  doc_chars: number;
+  per_hour: number;
+  per_day: number;
+  caveat: string;
+  tests: PreflightTest[];
+};
