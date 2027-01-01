@@ -11,3 +11,8 @@ app.include_router(tenant.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 app.include_router(ingest.router, prefix="/api")
 app.include_router(waitlist.router, prefix="/api")
+# Upgrade S2 (analysis): the Analysis screen's read. Imported here so the
+# whole addition is one block.
+from api.routes import tenant_analysis  # noqa: E402
+
+app.include_router(tenant_analysis.router, prefix="/api")

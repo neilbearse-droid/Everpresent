@@ -1314,3 +1314,128 @@ export type WaitlistReport = {
   counts: Record<string, number>;
   statuses: string[];
 };
+
+// --- Upgrade S2 (analysis): GET /api/tenant/analysis ------------------------
+
+/** One half of the window: the rate (null without answers) and its counts. */
+export type AnalysisHalf = { rate: number | null; mentioned: number; answers: number };
+
+export type AnalysisBreak = { date: string; surface: string; label: string; note: string };
+
+export type AnalysisFamily = {
+  family: string;
+  label: string;
+  /** Share of the pool the within-question change is taken over. */
+  share_pct: number | null;
+  first: AnalysisHalf;
+  second: AnalysisHalf;
+  /** The family's own move with the question mix held fixed, in points. */
+  within_change: number | null;
+  /** Points of the pooled change from this family, mix held fixed. */
+  within: number | null;
+  /** Points that come only from which questions were answered in each half. */
+  mix: number | null;
+  total: number | null;
+  change: RateChange;
+};
+
+export type AnalysisMover = {
+  query: string;
+  /** Points of the pooled change that come from this question. */
+  contribution: number | null;
+  first: AnalysisHalf;
+  second: AnalysisHalf;
+  change: RateChange;
+};
+
+export type AnalysisMovement = {
+  ready: boolean;
+  reason: string | null;
+  first: AnalysisHalf;
+  second: AnalysisHalf;
+  breaks: AnalysisBreak[];
+  spans_break: boolean;
+  /** Present when ready. change = within + mix, in points. */
+  change?: number;
+  within?: number;
+  mix?: number;
+  verdict?: RateChange;
+  families?: AnalysisFamily[];
+  movers?: { up: AnalysisMover[]; down: AnalysisMover[] };
+  questions_compared?: number;
+  questions_one_half_only?: number;
+};
+
+export type AnalysisRange = { low: number | null; high: number | null; meaning: string };
+
+export type AnalysisGeneralisation = {
+  ready: boolean;
+  reason: string | null;
+  rate: number;
+  answers: number;
+  questions: number;
+  min_questions: number;
+  draws: number;
+  answer_range: AnalysisRange;
+  /** Null when there are too few questions; `question_range_reason` says so. */
+  question_range: AnalysisRange | null;
+  question_range_reason: string | null;
+  effective_answers: number | null;
+  design_effect: number | null;
+};
+
+export type AnalysisPair = {
+  label: string;
+  api_surface: string;
+  web_surface: string;
+  questions: number;
+  both_named: number;
+  api_only: number;
+  web_only: number;
+  neither: number;
+  agreement: { rate: number | null; low: number | null; high: number | null } | null;
+  kappa: number | null;
+  kappa_min_questions: number;
+  citation_overlap: { mean_jaccard: number | null; questions: number } | null;
+  api_answers: number;
+  web_answers: number;
+  api_questions: number;
+  web_questions: number;
+  forced_excluded: number;
+};
+
+export type AnalysisVersus = {
+  answers: number;
+  rival_only: number | null;
+  brand_only: number | null;
+};
+
+export type AnalysisRival = {
+  name: string;
+  rate: number;
+  low: number;
+  high: number;
+  first: AnalysisHalf;
+  second: AnalysisHalf;
+  delta: number | null;
+  change: RateChange;
+  head_to_head: { first: AnalysisVersus; second: AnalysisVersus };
+};
+
+export type Analysis = {
+  window: { start: string; end: string; split: string };
+  segment: string;
+  headline: {
+    rate: number;
+    low: number;
+    high: number;
+    answers: number;
+    mentioned: number;
+    prompts: number;
+    change: RateChange;
+  };
+  movement: AnalysisMovement;
+  generalisation: AnalysisGeneralisation;
+  api_vs_app: { ready: boolean; reason: string | null; pairs: AnalysisPair[]; limit: string };
+  rivals: { ready: boolean; reason: string | null; rivals: AnalysisRival[] };
+};

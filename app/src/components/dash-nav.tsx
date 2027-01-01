@@ -12,7 +12,11 @@ type Tab = { href: string; label: string };
 const GROUPS: { title: string; tabs: Tab[]; collapsed?: boolean }[] = [
   {
     title: "Where you stand",
-    tabs: [{ href: "/dashboard", label: "Overview" }],
+    tabs: [
+      { href: "/dashboard", label: "Overview" },
+      // Upgrade S2 (analysis).
+      { href: "/dashboard/analysis", label: "Analysis" },
+    ],
   },
   {
     title: "Where you're missing",
