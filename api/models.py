@@ -994,3 +994,34 @@ class WaitlistSignup(SQLModel, table=True):
     submissions: int = Field(default=1)
     created_at: datetime = Field(default_factory=utcnow, index=True)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+# --- Upgrade S4 (discovery): what a client should be tracking but is not ---
+
+
+class TrackingSuggestion(SQLModel, table=True):
+    """A change to what the tenant tracks (m50): a question to add, a rival
+    to add, or a question to pause. Rows are made from stored evidence
+    (api.discovery_service) or typed by the client. The client asks
+    ("requested") or dismisses; only the operator approves, because a new
+    question changes what is measured and what a run costs. `key` is the
+    normalised text, unique per tenant and kind, so a refresh updates a row
+    and a dismissed one is not suggested again."""
+
+    __tablename__ = "tracking_suggestions"  # pyright: ignore[reportAssignmentType]
+    __table_args__ = (
+        UniqueConstraint("tenant_id", "kind", "key", name="uq_tracking_suggestion_key"),
+    )
+
+    id: int | None = Field(default=None, primary_key=True)
+    tenant_id: int = Field(foreign_key="tenants.id", index=True)
+    kind: str = Field(index=True)  # question | rival | pause
+    text: str  # the question as it would be asked, or the rival's name
+    key: str
+    evidence: dict[str, Any] = Field(default_factory=dict, sa_column=Column(JSON))
+    score: float = 0.0
+    status: str = Field(default="suggested", index=True)  # suggested|requested|approved|dismissed
+    requested_by: str | None = None
+    decided_by: str | None = None  # "client" for a client dismissal, else the operator
+    created_at: datetime = Field(default_factory=utcnow)
+    decided_at: datetime | None = None

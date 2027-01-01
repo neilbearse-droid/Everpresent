@@ -21,6 +21,8 @@ const GROUPS: { title: string; tabs: Tab[]; collapsed?: boolean }[] = [
       { href: "/dashboard/queries", label: "Queries" },
       { href: "/dashboard/citations", label: "Citations" },
       { href: "/dashboard/pages", label: "Your Pages" },
+      // Upgrade S4 (discovery): questions and rivals to start tracking.
+      { href: "/dashboard/discover", label: "Discover" },
     ],
   },
   {

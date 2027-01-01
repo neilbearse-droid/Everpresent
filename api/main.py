@@ -11,3 +11,7 @@ app.include_router(tenant.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 app.include_router(ingest.router, prefix="/api")
 app.include_router(waitlist.router, prefix="/api")
+# Upgrade S4 (discovery): client suggestions and the operator's approvals.
+from api.routes import tenant_discovery  # noqa: E402
+
+app.include_router(tenant_discovery.router, prefix="/api")

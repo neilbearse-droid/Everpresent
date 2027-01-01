@@ -17,6 +17,7 @@ const PAGES = [
   "/dashboard/personas",
   "/dashboard/fanout",
   "/dashboard/whitespace",
+  "/dashboard/discover",
   "/dashboard/action-plan",
   "/dashboard/drafts",
   "/dashboard/settings",
