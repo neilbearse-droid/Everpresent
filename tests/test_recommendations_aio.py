@@ -118,7 +118,7 @@ def test_aio_capture_stored_and_classified(
     assert len(aio_classified) == 2
     for c in aio_classified:
         assert c.google_aio_source_type == "aio_plus_organic"  # top, modest size
-        assert c.google_aio_confidence == 0.7
+        assert c.google_aio_confidence == 0.0  # no calibrated confidence exists
         assert "smith.queensu.ca" in c.google_aio_signals["cited_domains"]
         # Orthogonal: the web-search bucket from the dual-query diff is intact.
         assert c.web_search_likelihood == "very_likely"
@@ -212,7 +212,9 @@ def test_recommendations_endpoint_and_isolation(
         "queries_with_aio": 2,
         "aio_share_pct": 100.0,
         "brand_cited_in_aio": 0,  # acme.example is never an AIO source
-        "source_types": {"aio_plus_organic": 2},
+        # The Overview "type" is no longer returned (the classifier behind it
+        # is uncalibrated); a capture-fault flag is.
+        "capture_fault": False,
     }
     citations = client.get("/api/tenant/citations-intel").json()
     domains = {d["domain"]: d for d in citations["domains"]}

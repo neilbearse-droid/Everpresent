@@ -8,7 +8,17 @@ CALIBRATION STATUS: the thresholds below are PROVISIONAL. §6.3 requires
 calibration against Neil's 40 labeled seed queries (§12.1), which have not
 been provided. tests/test_aio_calibration.py activates automatically when
 seeds/aio_labels.yaml appears; until then tests pin the provisional rules as
-a regression set (DECISIONS.md M6)."""
+a regression set (DECISIONS.md M6).
+
+What is measured and what is not. `triggered` (an Overview was on the results
+page) and the cited URLs are read off the capture: they are findings.
+`source_type` is not: nothing has checked it against labelled pages, and on
+the SerpApi path the position is always reported as 0, so "dominant" there
+means only "1,200 or more characters". It is still computed and stored so a
+later calibration can be compared with it, but no dashboard shows it. No
+confidence is reported at all: the old 0.7 / 0.8 / 0.9 were typed in, not
+estimated, so the field now stays 0.0 until there is a calibration to take
+it from."""
 
 from enum import StrEnum
 
@@ -16,7 +26,7 @@ from pydantic import BaseModel, Field
 
 from engine.retrievers.google_aio import AIOCaptureSummary
 
-AIO_CLASSIFIER_VERSION = "v3.0.0-uncalibrated"
+AIO_CLASSIFIER_VERSION = "v3.1.0-uncalibrated"
 
 # An expanded-or-long AIO reads as the dominant answer surface.
 DOMINANT_TEXT_LEN = 1200
@@ -33,6 +43,8 @@ class GoogleAIOSignal(BaseModel):
     """§5.2 exactly: defaults describe 'AIO retrieval did not run'."""
 
     triggered: bool = False
+    # Always 0.0: there is no calibrated confidence to report (see the module
+    # docstring). Kept so the stored column and the §5.2 shape don't change.
     confidence: float = 0.0
     source_type: AIOSourceType = AIOSourceType.no_aio
     cited_urls: list[str] = Field(default_factory=list)
@@ -59,24 +71,23 @@ def classify_aio_capture(summary: AIOCaptureSummary, cited_urls: list[str]) -> G
 
     if not summary.aio_present:
         return GoogleAIOSignal(
-            triggered=False,
-            confidence=0.9,  # we looked at the SERP and there was no AIO
+            triggered=False,  # we looked at the SERP and there was no AIO
             source_type=AIOSourceType.no_aio,
             classifier_version=AIO_CLASSIFIER_VERSION,
         )
 
     top = summary.aio_position_index == 0
     dominant_size = summary.expanded or summary.aio_text_len >= DOMINANT_TEXT_LEN
+    # Uncalibrated (see the module docstring): stored, never shown.
     if top and dominant_size:
-        source_type, confidence = AIOSourceType.aio_dominant, 0.8
+        source_type = AIOSourceType.aio_dominant
     elif top:
-        source_type, confidence = AIOSourceType.aio_plus_organic, 0.7
+        source_type = AIOSourceType.aio_plus_organic
     else:
-        source_type, confidence = AIOSourceType.organic_dominant, 0.7
+        source_type = AIOSourceType.organic_dominant
 
     return GoogleAIOSignal(
         triggered=True,
-        confidence=confidence,
         source_type=source_type,
         cited_urls=list(cited_urls),
         cited_domains=_deduped_domains(cited_urls),

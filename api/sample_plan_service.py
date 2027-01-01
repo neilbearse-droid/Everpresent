@@ -3,8 +3,13 @@ what size of change can we actually see, and when?
 
 The headline mention rate compares the two halves of a 28-day window, so
 the question is: how many answers per engine land in 14 days, and is that
-enough to call a 10-point move real (two-sided 5% test, 80% power)? The
-answer replaces a page of "not enough data yet" with a date."""
+enough to call a 10-point move real, at 80% power? The test level is the one
+the dashboard's verdict uses (engine.processing.stats.ROLLING_ALPHA, which
+is far stricter than 5% because the verdict is re-read on every run), so
+"what we can see" here is what the dashboard will actually call. The plan
+uses the two-proportion formula; the dashboard's test also holds the
+question mix fixed, which can only make it a little more sensitive than
+planned. The answer replaces a page of "not enough data yet" with a date."""
 
 from datetime import UTC, datetime, timedelta
 from typing import Any
@@ -15,7 +20,7 @@ from sqlalchemy import select as sa_select
 from sqlmodel import Session, col, select
 
 from api.models import Result, ResultStatus, ResultVariant, Run, RunSchedule, RunStatus
-from engine.processing.stats import answers_needed, detectable_change
+from engine.processing.stats import Z_ROLLING, answers_needed, detectable_change
 
 TARGET_CHANGE = 0.10  # a 10-point move in mention rate
 HALF_WINDOW_DAYS = 14
@@ -38,7 +43,10 @@ def _runs_per_week(session: Session, tenant_id: int) -> float:
 
 
 def sample_plan(session: Session, tenant_id: int) -> dict[str, Any]:
-    from api.dashboards.common import _off_score_query_texts
+    from sqlalchemy import not_
+
+    from api.dashboards.common import _generic_only, _off_score_query_texts
+    from api.dashboards.measurement import _no_overview_cond
     from api.dashboards_service import _surface_label, mention_rates
 
     runs = session.exec(
@@ -54,6 +62,10 @@ def sample_plan(session: Session, tenant_id: int) -> dict[str, Any]:
                             Result.status == ResultStatus.ok]
         if branded:
             conds.append(col(Result.query_text).not_in(branded))
+        # The answers the headline counts: generic answers only, and a Google
+        # search that showed no AI Overview is not an answer.
+        conds.extend(_generic_only(session, conds)[0])
+        conds.append(not_(_no_overview_cond()))
         for surface, n in session.execute(
             sa_select(col(Result.surface), func.count()).where(*conds)
             .group_by(col(Result.surface))
@@ -71,9 +83,10 @@ def sample_plan(session: Session, tenant_id: int) -> dict[str, Any]:
         r = rates.get(surface, {})
         p = (r.get("rate") or 30.0) / 100
         apr = round(per_run.get(surface, 0.0), 1)
-        need = answers_needed(p, TARGET_CHANGE)  # per half-window
+        need = answers_needed(p, TARGET_CHANGE, z_alpha=Z_ROLLING)  # per half-window
         per_half = apr * rpw * HALF_WINDOW_DAYS / 7
-        can_see_now = detectable_change(p, int(per_half)) if per_half else None
+        can_see_now = (detectable_change(p, int(per_half), z_alpha=Z_ROLLING)
+                       if per_half else None)
         # The comparison window is a fixed 28 days, so waiting doesn't help if
         # each half is too small: the answers per half-window must grow.
         can = per_half >= need

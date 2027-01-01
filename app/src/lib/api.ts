@@ -212,7 +212,9 @@ export type AIOSummary = {
   queries_with_aio: number;
   aio_share_pct: number;
   brand_cited_in_aio: number;
-  source_types: Record<string, number>;
+  /** Many questions searched and not one Overview: read as a capture fault,
+   * not as 0% (absent on an older API). */
+  capture_fault?: boolean;
 };
 
 /** Citability fingerprint of a page. Tier-1 = evidence-based citation levers;
@@ -235,10 +237,19 @@ export type PageFeatures = {
 
 export type OverviewPayload = {
   brand_name: string;
-  trend: { date: string; brand_score: number; competitors: Record<string, number> }[];
+  trend: {
+    date: string;
+    /** The chart's main line: mention rate that day with its 95% range
+     * (null when the day's answers are not on record; absent on an older API). */
+    mention_rate?: RateSummary | null;
+    competitor_mention_rates?: Record<string, number>;
+    /** The composite visibility score: a secondary value. */
+    brand_score: number;
+    competitors: Record<string, number>;
+  }[];
   share_of_voice: Record<string, number>;
   movers: { label: string; kind: string; before: number; after: number; delta: number }[];
-  latest: { date: string; brand_score: number } | null;
+  latest: { date: string; brand_score: number; mention_rate?: RateSummary | null } | null;
   aio: AIOSummary;
   /** Provider changes inside the trend window (absent on an older API). */
   series_notes?: { date: string; surface: string; note: string }[];
@@ -510,6 +521,19 @@ export type MentionRates = {
     /** The measured answer is forced to search (ChatGPT, Perplexity). */
     forced?: boolean;
     unforced?: UnforcedRate | null;
+    /** Google AI Overview only: how often an Overview was shown. The row's
+     * rate then reads "named when an Overview was shown". */
+    overview?: {
+      searches: number;
+      shown: number;
+      shown_rate: number;
+      low: number;
+      high: number;
+      questions: number;
+      questions_shown: number;
+      /** Many searches and none showed an Overview: a likely capture fault. */
+      capture_fault: boolean;
+    } | null;
   })[];
 };
 
@@ -557,7 +581,13 @@ export type KpiScorecard = {
     mean: number;
     swing: number;
     stdev: number;
+    /** "Steady" | "Moves more than chance" | "Not enough data": from a test
+     * of whether the runs differ by more than sampling predicts. */
     label: string;
+    /** Run-to-run standard deviation (points) sampling alone predicts. */
+    noise_sd?: number | null;
+    p_value?: number | null;
+    runs_tested?: number;
   };
 };
 
@@ -592,13 +622,21 @@ export type ActionPlan = {
     spam_risk?: { level: string; note: string } | null;
     contestability: {
       score: number | null;
+      /** Internal key; show `display`. */
       label: string;
+      /** "still changing" | "some change" | "settled" | "needs history". */
+      display?: string;
       volatility: number | null;
       dependence: number;
+      /** Says this is our reasoning, not a measured effect. */
+      basis?: string;
     };
     intervention: { id: number; shipped_at: string; url: string } | null;
     citability: {
       ready: boolean;
+      /** Enough cited pages were read to say what they share. */
+      pattern_ready?: boolean;
+      note?: string;
       winners?: string[];
       spec?: {
         quotations: boolean;
@@ -614,7 +652,10 @@ export type ActionPlan = {
         word_count: number;
       };
       your_page?: { url: string; features: Record<string, unknown> } | null;
+      /** Differences on levers a controlled test supports: steps. */
       gaps?: string[];
+      /** Differences with no controlled evidence: what we saw, not steps. */
+      observations?: string[];
     };
   }[];
   strike_zone: Record<string, number>;
@@ -1058,10 +1099,15 @@ export type Briefing = {
   focus: string | null;
 };
 
+/** A rate with its counts and no range (the agent-prompt panel). */
+export type PickCount = { rate: number; answers: number; mentioned: number };
+
 export type PickSummary = {
-  first_pick: RateSummary;
-  named: RateSummary;
-  no_pick: number;
+  /** The brand is the first tracked brand the answer names. */
+  named_first: PickCount;
+  named: PickCount;
+  /** Percent of answers that name no tracked brand. */
+  none_named: number;
   top_rival: { name: string; rate: number } | null;
   leader: string | null;
 };

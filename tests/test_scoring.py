@@ -13,12 +13,14 @@ def test_score_formula_exact():
         ResultSignals(mention_rank=None, cited=False),
     ]
     s = score_entity(signals)
-    # mention_rate 0.5; rank factor (1 + 1/3)/2 = 0.6667; citation_rate 0.25
+    # mention_rate 0.5; rank factor (1 + 1/3)/4 = 0.3333; citation_rate 0.25.
+    # Scorer v3.1.0: the rank term is over all four results, not the two that
+    # mention the entity (it was (1 + 1/3)/2 and the score 50.42).
     assert s.mention_rate == 0.5
     assert s.citation_rate == 0.25
     assert s.result_count == 4
-    assert s.score == round(100 * (0.6 * 0.5 + 0.25 * ((1 + 1 / 3) / 2) + 0.15 * 0.25), 2)
-    assert s.score == 50.42
+    assert s.score == round(100 * (0.6 * 0.5 + 0.25 * ((1 + 1 / 3) / 4) + 0.15 * 0.25), 2)
+    assert s.score == 42.08
 
 
 def test_perfect_and_zero_scores():

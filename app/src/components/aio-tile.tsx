@@ -12,6 +12,18 @@ export function AIOTile({ aio, bare = true }: { aio: AIOSummary; bare?: boolean 
       </div>
     );
   }
+  if (aio.capture_fault) {
+    return (
+      <div className={frame}>
+        <div className="bp-label mb-1">Google AI Overviews</div>
+        <div className="bp-head text-[14px] text-[var(--warn-t)]">Capture needs checking</div>
+        <div className="mt-1 text-[12px] text-[var(--text-2)]">
+          None of {aio.queries_measured} questions showed an AI Overview. That is more likely a
+          capture fault than a real absence, so no rate is shown.
+        </div>
+      </div>
+    );
+  }
   return (
     <div className={frame}>
       <div className="bp-label mb-1">Google AI Overviews</div>

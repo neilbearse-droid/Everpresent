@@ -96,4 +96,7 @@ def test_stability_across_runs(db_session):
     series = card["stability"]["series"]
     assert [s["presence_rate"] for s in series] == [100.0, 0.0]
     assert card["stability"]["swing"] == 100.0
-    assert card["stability"]["label"] == "Volatile"
+    # Two runs of one answer each cannot show anything: the label is a test
+    # of whether runs differ by more than sampling predicts, and it needs
+    # four runs of ten answers (this read "Volatile" on the raw swing).
+    assert card["stability"]["label"] == "Not enough data"

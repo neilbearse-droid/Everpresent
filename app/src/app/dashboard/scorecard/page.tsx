@@ -19,11 +19,12 @@ import { entityColors, OTHER_COLOR, surfaceLabel } from "@/lib/viz";
 import { Delta, EngineMark, Linkify, Mark } from "@/components/ui";
 import { AddToPlan } from "@/components/plan-buttons";
 
+// The label comes from a test of whether runs differ by more than sampling
+// predicts, so "Steady" is not praise and the other is not an alarm.
 const STABILITY_STYLE: Record<string, string> = {
-  Stable: "text-[var(--pos)]",
-  "Some volatility": "text-[var(--warn-t)]",
-  Volatile: "text-[var(--neg)]",
-  "Not enough history": "text-[var(--text-3)]",
+  Steady: "text-[var(--text)]",
+  "Moves more than chance": "text-[var(--warn-t)]",
+  "Not enough data": "text-[var(--text-3)]",
 };
 
 function Tile({ value, label, sub }: { value: string; label: string; sub?: string }) {
@@ -170,9 +171,28 @@ function MentionRatePanel({ m, brand }: { m: MentionRates; brand: string }) {
                       <span className="ml-1.5 text-[11px] text-[var(--text-3)]">forced</span>
                     )}
                   </td>
-                  <td className="py-1.5 pr-4 font-semibold tabular-nums">{e.rate}%</td>
+                  <td className="py-1.5 pr-4 font-semibold tabular-nums">
+                    {e.answers > 0 ? `${e.rate}%` : "—"}
+                    {e.overview && e.answers > 0 && (
+                      <div className="text-[11px] font-normal text-[var(--text-3)]">
+                        when an Overview was shown
+                      </div>
+                    )}
+                    {e.overview &&
+                      (e.overview.capture_fault ? (
+                        <div className="text-[11px] font-normal text-[var(--warn-t)]">
+                          No Overview on any of {e.overview.searches} searches: likely a capture
+                          fault, not 0%
+                        </div>
+                      ) : (
+                        <div className="text-[11px] font-normal text-[var(--text-3)]">
+                          Overview shown on {e.overview.shown_rate}% of searches (
+                          {e.overview.low}–{e.overview.high}%)
+                        </div>
+                      ))}
+                  </td>
                   <td className="py-1.5 pr-4 tabular-nums text-[var(--text-2)]">
-                    {e.low}–{e.high}%
+                    {e.answers > 0 ? `${e.low}–${e.high}%` : "—"}
                   </td>
                   <td className="py-1.5 pr-4 tabular-nums">
                     {!e.forced ? (
@@ -431,9 +451,11 @@ export default async function ScorecardPage({
           <div className={`text-3xl font-semibold ${STABILITY_STYLE[d.stability.label] ?? ""}`}>
             {d.stability.label}
           </div>
-          <div className="mt-1 text-sm text-[var(--text-2)]">Stability</div>
+          <div className="mt-1 text-sm text-[var(--text-2)]">Run-to-run stability</div>
           <div className="text-xs text-[var(--text-3)]">
-            {d.stability.swing}pt swing over {d.stability.series.length} runs
+            {d.stability.swing}pt between the highest and lowest of {d.stability.series.length} runs
+            {d.stability.noise_sd != null &&
+              `; sampling alone moves a run by about ±${d.stability.noise_sd}pt`}
           </div>
         </div>
       </div>

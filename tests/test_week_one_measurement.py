@@ -233,10 +233,15 @@ def test_proof_survives_on_the_engine_that_did_not_change(db_session):
 
 
 def test_holm_survivors():
-    assert _holm_survivors([0.04] * 8 + [0.9]) == set()
-    assert _holm_survivors([0.001, 0.04, 0.04]) == {0}
-    assert _holm_survivors([None, 0.01]) == {1}        # untested rows don't count
-    assert _holm_survivors([0.001, 0.002, 0.5]) == {0, 1}
+    # The step-down itself, at a stated level.
+    assert _holm_survivors([0.04] * 8 + [0.9], alpha=0.05) == set()
+    assert _holm_survivors([0.001, 0.04, 0.04], alpha=0.05) == {0}
+    assert _holm_survivors([None, 0.01], alpha=0.05) == {1}   # untested rows don't count
+    assert _holm_survivors([0.001, 0.002, 0.5], alpha=0.05) == {0, 1}
+    # The alert bar's default is the rolling level (the verdicts are re-read
+    # every run), so a p of 0.001 no longer alerts on its own.
+    assert _holm_survivors([0.001, 0.04, 0.04]) == set()
+    assert _holm_survivors([0.00001, 0.04, 0.04]) == {0}
 
 
 _EIGHT = (SurfaceCode.openai_api, SurfaceCode.claude_api, SurfaceCode.gemini_api,
@@ -245,13 +250,15 @@ _EIGHT = (SurfaceCode.openai_api, SurfaceCode.claude_api, SurfaceCode.gemini_api
 
 
 def _eight_engines(db, strong=None):
-    """Eight engines at 50% in the first half; four rise to 64% and four fall
-    to 36% (each p ≈ 0.046), so Overall stays flat. `strong` falls to 27%
-    instead (p ≈ 0.001)."""
+    """Eight engines at 50% in the first half; four rise to 75% and four fall
+    to 25% (each p ≈ 0.0003, just under the rolling level of 0.0005), so
+    Overall stays flat. `strong` falls to 12% instead (p far below the
+    level divided by nine). The moves are larger than they were when each
+    look was tested at 5%."""
     t, run = _tenant(db)
     for i, s in enumerate(_EIGHT):
         _answers(db, t, run, n=100, named=50, days_ago=20, surface=s)
-        after = 64 if i % 2 == 0 else (27 if s == strong else 36)
+        after = 75 if i % 2 == 0 else (12 if s == strong else 25)
         _answers(db, t, run, n=100, named=after, days_ago=3, surface=s)
     return t
 

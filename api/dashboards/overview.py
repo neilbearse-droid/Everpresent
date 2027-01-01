@@ -4,9 +4,12 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
+from sqlalchemy import not_
+from sqlalchemy import select as sa_select
 from sqlmodel import Session, col, func, select
 
 from api.dashboards.common import (
+    GENERIC_SEGMENTS,
     _brand_name,
     _clean_date,
     _date_in_range,
@@ -15,7 +18,12 @@ from api.dashboards.common import (
     _off_score_query_texts,
     _utc,
 )
-from api.dashboards.measurement import alerts, mention_rates
+from api.dashboards.measurement import (
+    AIO_FAULT_MIN_SEARCHES,
+    _no_overview_cond,
+    alerts,
+    mention_rates,
+)
 from api.engine_weights import engine_weights, family_of
 from api.models import (
     BrandProfile,
@@ -23,12 +31,15 @@ from api.models import (
     Query,
     QueryClassification,
     Result,
+    ResultStatus,
     ResultVariant,
+    Run,
     SurfaceCode,
     Tenant,
     VisibilityDaily,
 )
 from engine.processing.citations import domain_is_owned
+from engine.processing.stats import weighted_rate_summary
 
 TREND_DAYS = 90
 SOV_DAYS = 30
@@ -61,16 +72,102 @@ def aio_summary(session: Session, tenant_id: int) -> dict:
             for d in c.google_aio_signals.get("cited_domains", [])
         )
     )
-    source_types: dict[str, int] = defaultdict(int)
-    for c in rows:
-        source_types[c.google_aio_source_type] += 1
+    # The Overview "type" (dominant / alongside results) is not returned: the
+    # classifier behind it is uncalibrated (engine/processing/aio.py), so it
+    # is not a finding to show.
     return {
         "queries_measured": measured,
         "queries_with_aio": len(triggered),
         "aio_share_pct": round(100.0 * len(triggered) / measured, 1) if measured else 0.0,
         "brand_cited_in_aio": brand_cited,
-        "source_types": dict(source_types),
+        # Many questions searched and not one Overview: more likely the
+        # capture is broken than that Google shows none. The tile says so
+        # in place of "0%".
+        "capture_fault": measured >= AIO_FAULT_MIN_SEARCHES and not triggered,
     }
+
+
+def _daily_mention_rates(
+    session: Session, tenant_id: int, cutoff: str, end: str | None,
+    weights: dict[str, int], brand_name: str,
+) -> dict[str, dict]:
+    """Per run day, the brand's mention rate with its 95% range and each
+    rival's mention rate: the trend chart's lines.
+
+    Same population as the headline (ok search answers to competitive
+    questions, generic answers where the tenant has them, Google searches
+    that showed no AI Overview left out), pooled across engine families by
+    audience weight. A day is the day its run finished, as in
+    visibility_daily, so the two series share dates."""
+    conds: list[Any] = [
+        Result.tenant_id == tenant_id, Result.variant == ResultVariant.search,
+        Result.status == ResultStatus.ok, not_(_no_overview_cond()),
+        # A run can finish the day after its answers were stored.
+        col(Result.created_at) >= datetime.fromisoformat(cutoff).replace(tzinfo=UTC)
+        - timedelta(days=2),
+    ]
+    branded = _off_score_query_texts(session, tenant_id)
+    if branded:
+        conds.append(col(Result.query_text).not_in(branded))
+    has_generic = session.exec(
+        select(col(Result.id)).where(*conds, Result.persona_segment == "generic").limit(1)
+    ).first()
+    if has_generic is not None:
+        conds.append(col(Result.persona_segment).in_(list(GENERIC_SEGMENTS)))
+
+    totals: dict[tuple[int, str], int] = {}
+    for run_id, surface, n in session.execute(
+        sa_select(col(Result.run_id), col(Result.surface), func.count(col(Result.id)))
+        .where(*conds).group_by(col(Result.run_id), col(Result.surface))
+    ).all():
+        totals[(run_id, str(getattr(surface, "value", surface)))] = int(n)
+    if not totals:
+        return {}
+    named: dict[tuple[int, str], dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    for run_id, surface, etype, name, n in session.execute(
+        sa_select(col(Result.run_id), col(Result.surface), col(Mention.entity_type),
+                  col(Mention.entity_name),
+                  func.count(func.distinct(col(Mention.result_id))))
+        .join(Mention, col(Mention.result_id) == col(Result.id))
+        .where(*conds)
+        .group_by(col(Result.run_id), col(Result.surface), col(Mention.entity_type),
+                  col(Mention.entity_name))
+    ).all():
+        key = (run_id, str(getattr(surface, "value", surface)))
+        # One brand, whatever name its mentions were stored under.
+        named[key][brand_name if etype == "brand" else name] += int(n)
+
+    run_ids = {run_id for run_id, _s in totals}
+    day_of: dict[int, str] = {}
+    for run in session.exec(select(Run).where(col(Run.id).in_(run_ids))).all():
+        stamp = run.finished_at or run.started_at
+        if run.id is not None and stamp is not None:
+            day_of[run.id] = stamp.date().isoformat()
+
+    # (day, family) -> answers, and -> entity -> answers naming it
+    answers: dict[str, dict[str, int]] = defaultdict(lambda: defaultdict(int))
+    hits: dict[str, dict[str, dict[str, int]]] = defaultdict(
+        lambda: defaultdict(lambda: defaultdict(int)))
+    for (run_id, surface), n in totals.items():
+        day = day_of.get(run_id)
+        if day is None or day < cutoff or (end and day > end):
+            continue
+        fam = family_of(surface)
+        answers[day][fam] += n
+        for entity, k in named.get((run_id, surface), {}).items():
+            hits[day][fam][entity] += k
+
+    out: dict[str, dict] = {}
+    for day, fams in answers.items():
+        def pooled(entity: str, day: str = day, fams: dict[str, int] = fams) -> dict:
+            return weighted_rate_summary(
+                [(float(weights.get(f, 0)), hits[day][f].get(entity, 0), n)
+                 for f, n in fams.items()])
+
+        rivals = {e for f in fams for e in hits[day][f]} - {brand_name}
+        out[day] = {"brand": pooled(brand_name),
+                    "competitors": {e: pooled(e)["rate"] for e in sorted(rivals)}}
+    return out
 
 
 def _weighted_score(rows: list, weights: dict[str, int], value: Any) -> float:
@@ -115,13 +212,23 @@ def overview(
     # The trend weights engine families by audience, like the headline rate:
     # a day's rows are averaged within each family, then across families.
     weights = engine_weights(session.get(Tenant, tenant_id))
+    brand_name = _brand_name(session, tenant_id)
+    daily = _daily_mention_rates(session, tenant_id, cutoff, end, weights, brand_name)
     trend = []
     for date in sorted(by_date):
         group = by_date[date]
         competitor_names = {n for row in group for n in row.competitor_scores}
+        day = daily.get(date)
         trend.append(
             {
                 "date": date,
+                # The chart's main line: how often the brand was named that
+                # day, with its 95% range. None when the day's answers are no
+                # longer on record.
+                "mention_rate": day["brand"] if day else None,
+                "competitor_mention_rates": day["competitors"] if day else {},
+                # The composite visibility score (engine/processing/scoring.py):
+                # a secondary value, kept for the per-persona and movers views.
                 "brand_score": _weighted_score(group, weights, lambda r: r.brand_score),
                 "competitors": {
                     n: _weighted_score(group, weights,
@@ -171,7 +278,14 @@ def overview(
     # Movers: last two distinct dates, brand-per-segment and competitors.
     movers: list[dict] = []
     dates = sorted(by_date)
-    if len(dates) >= 2:
+    # Scores computed by different scorer versions are different formulas
+    # (v3.1.0 changed the rank term), so a "move" between them is an artefact:
+    # no movers until both days carry the same version (reprocessing history
+    # brings the older days up to date).
+    same_scorer = len(dates) >= 2 and (
+        {r.scorer_version for r in by_date[dates[-2]]}
+        == {r.scorer_version for r in by_date[dates[-1]]})
+    if len(dates) >= 2 and same_scorer:
         prev_date, last_date = dates[-2], dates[-1]
 
         def segment_scores(date: str) -> dict[str, float]:
@@ -217,12 +331,13 @@ def overview(
         movers = movers[:MAX_MOVERS]
 
     return {
-        "brand_name": _brand_name(session, tenant_id),
+        "brand_name": brand_name,
         "trend": trend,
         "share_of_voice": share_of_voice,
         "movers": movers,
         "latest": (
-            {"date": dates[-1], "brand_score": trend[-1]["brand_score"]} if trend else None
+            {"date": dates[-1], "brand_score": trend[-1]["brand_score"],
+             "mention_rate": trend[-1]["mention_rate"]} if trend else None
         ),
         "aio": aio_summary(session, tenant_id),
         "series_notes": _series_notes(session, tenant_id, [t["date"] for t in trend]),

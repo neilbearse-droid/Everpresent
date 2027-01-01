@@ -32,7 +32,10 @@ def test_report_html_carries_every_section(db_session, demo_tenant):
     assert "Correct Starter plan on /help/plans" in html  # the playbook
     assert "/help/plans" in html                          # the fact conflict
     assert "<svg" in html                                 # the trend chart
-    assert "Down " in html and "pill-bad" in html  # Claude's drop, bad news in ink
+    # The demo's Claude drop (about 23 points, p = 0.006) is no longer called:
+    # a verdict re-read every run has to pass the rolling level, and the test
+    # compares each question with itself. The pill style is still shipped.
+    assert "Down " not in html and "pill-bad" in html
     # The method says which answers the rates stand for (the demo has a
     # generic persona cell) and what the denominator is.
     assert "Generic answers only" in html

@@ -44,6 +44,43 @@ CONTROL_WEIGHT = {"own": 1.0, "influence": 0.6, "earn": 0.3}
 EVIDENCE_WEIGHT = {"official": 1.0, "strong": 0.8, "moderate": 0.6, "unverified": 0.6,
                    "emerging": 0.4}
 
+# --- Judgement constants used by the Action Plan and the plays ---------------
+# None of these is estimated from data. They live here, named, so they can be
+# argued with in one place (api/dashboards/action_plan.py and
+# api/recommendations_service.py read them).
+
+# How much a page fix can do, by how the engine answers the question: an
+# answer built from a live search can change when a page does; one from the
+# model's memory changes only when the model is retrained.
+DEPENDENCE_WEIGHT = {"very_likely": 1.0, "likely": 0.75, "possible": 0.5, "unlikely": 0.25}
+DEPENDENCE_UNKNOWN = 0.5  # no classification on record
+
+# "Is this answer still changing?" (Action Plan contestability.) Read across
+# runs, per question and engine, on answers with no persona.
+CONTEST_WINDOW_DAYS = 60
+# Fewer runs than this for a question on an engine and nothing is said.
+CONTEST_MIN_RUNS = 4
+# Score = 100 x (how much more the named brands differ between runs than
+# between repeat samples inside one run) x dependence. At or above OPEN the
+# brief reads "still changing"; at or above SOME, "some change"; below,
+# "settled".
+CONTEST_OPEN_SCORE = 25
+CONTEST_SOME_SCORE = 10
+
+# The citability comparison: how many cited pages to read per question, how
+# many of them must be on record before "cited pages do X" is said at all,
+# and the word count under which a page is called thin.
+DIFF_MAX_WINNERS = 5
+DIFF_MIN_WINNERS = 3
+THIN_PAGE_WORDS = 250
+
+# A play where only Google's AI answer is missing, and that answer was read
+# off the results page and not measured: the least it can score is Google's
+# audience share spread over the questions, times these odds (an "influence"
+# fix on "moderate" evidence).
+GOOGLE_ONLY_DIRECTNESS = 0.6
+GOOGLE_ONLY_FLOOR_ODDS = CONTROL_WEIGHT["influence"] * EVIDENCE_WEIGHT["moderate"]
+
 # Score (in points of the audience-weighted answer share) to band, for a play
 # scored on its own. A generated list is re-banded relative to itself
 # (assign_bands), which is what the product shows.

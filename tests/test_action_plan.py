@@ -16,6 +16,7 @@ from api.models import (
     SurfaceCode,
     Tenant,
 )
+from engine.audit.presence import FEATURES_VERSION
 
 
 def _result(db, run_id, tid, qtext, surface, variant, rhash=""):
@@ -90,23 +91,27 @@ def test_contestability_ranks_briefs_and_power_pages_group_by_url(db_session):
     db_session.add(Query(tenant_id=tid, text="q hot", corpus_tag="crm"))
     db_session.add(Query(tenant_id=tid, text="q frozen", corpus_tag="crm"))
     db_session.commit()
-    run1 = Run(tenant_id=tid, trigger="manual", status=RunStatus.complete)
-    run2 = Run(tenant_id=tid, trigger="manual", status=RunStatus.complete)
-    db_session.add(run1)
-    db_session.add(run2)
+    # Contestability is read across runs against the noise between repeat
+    # samples in one run, and needs four runs (it used to compare any two
+    # consecutive rows): four runs, two samples a run.
+    runs = [Run(tenant_id=tid, trigger="manual", status=RunStatus.complete) for _ in range(4)]
+    for run in runs:
+        db_session.add(run)
     db_session.commit()
+    run2 = runs[-1]
 
     def rival(r, name="Globex"):
         db_session.add(Mention(result_id=r.id, tenant_id=tid, entity_type="competitor",
                                entity_name=name, position=0, rank=1))
         db_session.commit()
 
-    # "q hot": the brands named churn across runs (Globex -> Initech) and the
-    # query is search-driven.
-    r1 = _result(db_session, run1.id, tid, "q hot", "openai_api", "search", rhash="aaa")
-    rival(r1)
-    r2 = _result(db_session, run2.id, tid, "q hot", "openai_api", "search", rhash="bbb")
-    rival(r2, "Initech")
+    # "q hot": the brand named is different on every run (the two samples in
+    # a run agree) and the query is search-driven.
+    for run, name in zip(runs, ("Globex", "Initech", "Hooli", "Umbrella"), strict=True):
+        for sample in ("a", "b"):
+            r2 = _result(db_session, run.id, tid, "q hot", "openai_api", "search",
+                         rhash=f"hot{run.id}{sample}")
+            rival(r2, name)
     # Twin with no brand mention -> knowledge gap (brief-worthy).
     _result(db_session, run2.id, tid, "q hot", "openai_api", "nosearch")
     db_session.add(QueryClassification(tenant_id=tid, query_text="q hot",
@@ -114,10 +119,11 @@ def test_contestability_ranks_briefs_and_power_pages_group_by_url(db_session):
                                        web_search_likelihood="very_likely"))
 
     # "q frozen": wording changes but the same brand comes back -> locked in.
-    r3 = _result(db_session, run1.id, tid, "q frozen", "openai_api", "search", rhash="ccc")
-    rival(r3)
-    r4 = _result(db_session, run2.id, tid, "q frozen", "openai_api", "search", rhash="ddd")
-    rival(r4)
+    for run in runs:
+        for sample in ("a", "b"):
+            r4 = _result(db_session, run.id, tid, "q frozen", "openai_api", "search",
+                         rhash=f"frozen{run.id}{sample}")
+            rival(r4)
     _result(db_session, run2.id, tid, "q frozen", "openai_api", "nosearch")
 
     # Citations: one URL feeds answers on BOTH queries; another feeds one.
@@ -133,15 +139,18 @@ def test_contestability_ranks_briefs_and_power_pages_group_by_url(db_session):
     db_session.commit()
 
     plan = action_plan(db_session, tid)
-    # Winnable-now first: churn 1.0 x dependence 1.0 = 100; frozen scores 0.
+    # Still-changing first: change between runs 1.0 x dependence 1.0 = 100;
+    # frozen scores 0.
     assert [b["query"] for b in plan["briefs"]] == ["q hot", "q frozen"]
     hot, frozen = plan["briefs"]
     assert hot["contestability"]["score"] == 100
     assert hot["contestability"]["label"] == "winnable now"
     assert frozen["contestability"]["score"] == 0
     assert frozen["contestability"]["label"] == "locked in"
-    assert plan["strike_zone"]["winnable now"] == 1
-    assert plan["strike_zone"]["locked in"] == 1
+    # The screen shows the plain wording, keyed the same way in strike_zone.
+    assert hot["contestability"]["display"] == "still changing"
+    assert plan["strike_zone"]["still changing"] == 1
+    assert plan["strike_zone"]["settled"] == 1
 
     pages = citations_intel(db_session, tid)["power_pages"]
     # Breadth wins: the page feeding two queries ranks above the one-off.
@@ -210,9 +219,11 @@ def test_citability_diff_specs_winners_and_flags_your_gaps(db_session):
     ns = _result(db_session, run.id, tid, "best crm", "openai_api", "nosearch")
     db_session.add(Mention(result_id=ns.id, tenant_id=tid, entity_type="brand",
                            entity_name="Acme", position=0, rank=1))
-    # Cited on the query: two third-party winners and the brand's own page.
+    # Cited on the query: three third-party winners (fewer is not a pattern)
+    # and the brand's own page.
     for url, dom, cat in [("https://g2.com/best", "g2.com", "other"),
                           ("https://blog.example.com/top", "blog.example.com", "other"),
+                          ("https://news.example.org/crm", "news.example.org", "other"),
                           ("https://acme.com/crm", "acme.com", "brand")]:
         db_session.add(Citation(result_id=s.id, tenant_id=tid, url=url, domain=dom,
                                 source_category=cat))
@@ -221,16 +232,19 @@ def test_citability_diff_specs_winners_and_flags_your_gaps(db_session):
     # Crawled fingerprints: winners carry the Tier-1 levers (capsule, stats,
     # quotations, cited sources) + tables; yours is under the 250-word floor
     # and has none of them.
-    winner_features = {"has_answer_capsule": True, "statistic_count": 12,
+    winner_features = {"features_version": FEATURES_VERSION,
+                       "has_answer_capsule": True, "statistic_count": 12,
                        "quotation_count": 3, "citation_count": 6, "front_loaded": True,
                        "promotional_tone_score": 0.0, "json_ld": True, "faq_schema": True,
                        "has_tables": True, "recent_year_mentions": 8, "word_count": 2000}
-    for url in ("https://g2.com/best", "https://blog.example.com/top"):
+    for url in ("https://g2.com/best", "https://blog.example.com/top",
+                "https://news.example.org/crm"):
         db_session.add(PagePresence(tenant_id=tid, url=url, domain="x", status="ok",
                                     brand_found=False, features=dict(winner_features)))
     db_session.add(PagePresence(tenant_id=tid, url="https://acme.com/crm", domain="acme.com",
                                 status="ok", brand_found=True,
-                                features={"has_answer_capsule": False, "statistic_count": 1,
+                                features={"features_version": FEATURES_VERSION,
+                                          "has_answer_capsule": False, "statistic_count": 1,
                                           "quotation_count": 0, "citation_count": 0,
                                           "front_loaded": False, "promotional_tone_score": 0.0,
                                           "json_ld": True, "faq_schema": False,
@@ -241,25 +255,27 @@ def test_citability_diff_specs_winners_and_flags_your_gaps(db_session):
     brief = action_plan(db_session, tid)["briefs"][0]
     cit = brief["citability"]
     assert cit["ready"] is True
-    assert len(cit["winners"]) == 2
+    assert len(cit["winners"]) == 3 and cit["pattern_ready"] is True
     # Spec captures both Tier-1 medians and hygiene.
     assert cit["spec"]["has_answer_capsule"] is True and cit["spec"]["statistic_count"] == 12
     assert cit["spec"]["word_count"] == 2000
     assert cit["your_page"]["url"] == "https://acme.com/crm"
     gaps = " | ".join(cit["gaps"])
-    # Tier-1 levers lead the gap list.
-    assert "answer capsule" in gaps
-    assert "statistics/data points" in gaps
-    assert "quotations" in gaps
-    assert "comparison tables" in gaps  # hygiene still flagged, but later
+    seen = " | ".join(cit["observations"])
+    # Steps are the differences a controlled test supports (api/evidence.py);
+    # the rest moved to `observations`, which are shown but never prescribed.
+    assert "statistics/data points" in gaps and "outside sources" in gaps
+    assert "answer capsule" in seen and "answer capsule" not in gaps
+    assert "quotations" in seen
+    assert "comparison tables" in seen
     # Length is not a lever (word count r = 0.04 with citations, Ahrefs 2026):
     # only a page under the 250-word floor gets a coverage note, never a
     # "match the winners' length" one.
-    assert "under 250 words" in gaps and "too thin" not in gaps
-    # Evidence order: data density before formatting, formatting before hygiene.
+    assert "under 250 words" in seen and "too thin" not in seen
+    # Evidence order within the observations: formatting before hygiene.
     def at(word: str) -> int:
-        return cit["gaps"].index(next(g for g in cit["gaps"] if word in g))
-    assert at("statistics/data points") < at("answer capsule") < at("comparison tables")
+        return cit["observations"].index(next(g for g in cit["observations"] if word in g))
+    assert at("answer capsule") < at("comparison tables")
 
 
 def test_citability_puts_explicit_facts_first():
@@ -269,16 +285,20 @@ def test_citability_puts_explicit_facts_first():
     win = {"has_price": True, "has_updated_date": True, "has_rating": True,
            "latest_year": 2026, "has_answer_capsule": True, "statistic_count": 2,
            "word_count": 800}
+    # Three winners: "winning pages do X" is not said on fewer.
     winners = [PagePresence(tenant_id=1, url=f"https://w{i}.example", features=dict(win))
-               for i in range(2)]
+               for i in range(3)]
     mine = PagePresence(tenant_id=1, url="https://acme.com/p", features={
         "has_price": False, "has_updated_date": False, "has_rating": False,
         "latest_year": 2024, "has_answer_capsule": False, "word_count": 800})
-    gaps = _citability_diff(winners, mine)["gaps"]
+    diff = _citability_diff(winners, mine)
+    gaps = diff["gaps"]
     assert "prices" in gaps[0] and "updated" in gaps[1]
     assert any("2026 facts; your newest is 2024" in g for g in gaps)
     assert any("rating" in g for g in gaps)
-    assert "answer capsule" in gaps[-1]
+    # The answer capsule has no controlled evidence: an observation, not a step.
+    assert not any("answer capsule" in g for g in gaps)
+    assert any("answer capsule" in o for o in diff["observations"])
 
 
 def test_citability_handles_no_owned_page_and_uncrawled_winners(db_session):
@@ -316,7 +336,10 @@ def test_citability_handles_no_owned_page_and_uncrawled_winners(db_session):
     briefs = {b["query"]: b for b in action_plan(db_session, tid)["briefs"]}
     assert briefs["q a"]["citability"]["ready"] is True
     assert briefs["q a"]["citability"]["your_page"] is None
-    assert any("build one" in g for g in briefs["q a"]["citability"]["gaps"])
+    # One crawled winner is not a pattern, so the gap names no "winning spec".
+    assert briefs["q a"]["citability"]["pattern_ready"] is False
+    assert any("None of your pages is cited" in g for g in briefs["q a"]["citability"]["gaps"])
+    assert "Only 1 cited page" in briefs["q a"]["citability"]["note"]
     assert briefs["q b"]["citability"]["ready"] is False  # winners not crawled yet
 
 

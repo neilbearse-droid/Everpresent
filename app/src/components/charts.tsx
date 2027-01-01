@@ -29,9 +29,12 @@ type TrendRow = Record<string, string | number>;
 export function TrendChart({
   data,
   series,
+  band,
 }: {
   data: TrendRow[];
   series: { name: string; color: string }[];
+  /** Data keys of the first series' 95% range, drawn as two thin dotted lines. */
+  band?: { low: string; high: string; color: string };
 }) {
   const last = data.length - 1;
   return (
@@ -88,6 +91,21 @@ export function TrendChart({
             itemStyle={{ color: "var(--text-2)" }}
             formatter={(value: number | string, name: string) => [value, name]}
           />
+          {band &&
+            [band.low, band.high].map((key) => (
+              <Line
+                key={key}
+                type="linear"
+                dataKey={key}
+                stroke={band.color}
+                strokeWidth={1}
+                strokeOpacity={0.55}
+                strokeDasharray="1 3"
+                dot={false}
+                activeDot={false}
+                isAnimationActive={false}
+              />
+            ))}
           {series.map((s, seriesIndex) => (
             <Line
               key={s.name}
