@@ -34,6 +34,23 @@ NEVER_READ = ("Ahrefs", "Otterly", "Qwairy", "Profound", "Peec", "Writesonic", "
               "Microsoft calls")
 
 
+# Where a recommendation card's words are written. Anything these files say
+# about the outside world has to be a registered claim (CLAIMS) or the
+# client's own measured data.
+CARD_TEXT = [ROOT / "api/recommendations_service.py", ROOT / "api/evidence.py"]
+# Wording that asserts something on nobody's authority.
+UNSOURCED = ("studies show", "research shows", "experts say", "by most accounts",
+             "it is well known", "is known to", "industry data", "widely reported",
+             "reportedly", "tend to cite", "tends to cite", "now cites most")
+# Still in the crawler table (_KEY_BOTS) of recommendations_service.py: counted
+# here so it can't spread. Drop the entry when that line is reworded.
+KNOWN_UNSOURCED = {"by most accounts": 1}
+# "<Name> says ...": the name must be the publisher of a registered source.
+# "AI says" is the label on the client's own quoted answers.
+ATTRIBUTION = re.compile(r"\b([A-Z][A-Za-z-]+)(?:'s)? (?:says|said|reports|reported|"
+                         r"recommends|confirmed|clarified|announced)\b")
+
+
 def _strings(path: Path) -> str:
     """The text of a file without its comments, roughly: what can reach a
     reader. Python comments and JS line comments are dropped."""
@@ -74,6 +91,20 @@ def test_no_unread_source_is_named_to_a_client():
                 f"{path.relative_to(ROOT)} cites arXiv {arxiv}, not read at the original"
 
 
+def test_card_text_asserts_nothing_outside_the_registry():
+    publishers = {s.by.replace(",", " ").split()[0] for s in SOURCES.values()} | {"AI"}
+    for path in CARD_TEXT:
+        text = _strings(path)
+        low = text.lower()
+        for phrase in UNSOURCED:
+            allowed = KNOWN_UNSOURCED.get(phrase, 0) if path.name.startswith("recomm") else 0
+            assert low.count(phrase) <= allowed, \
+                f"{path.relative_to(ROOT)} says {phrase!r}: register the claim or reword it"
+        for who in ATTRIBUTION.findall(text):
+            assert who in publishers, \
+                f"{path.relative_to(ROOT)} attributes a statement to {who!r}, not a source"
+
+
 def test_grades_follow_the_rule():
     # Platform documentation counts as official only once it has been read.
     assert grade("access") == "unverified" and why("access") == CLAIMS["access"].unread_text
@@ -83,7 +114,11 @@ def test_grades_follow_the_rule():
     assert grade("fresh") == "moderate" and grade("extractable") == "moderate"
     # A mechanism from the literature review: moderate. Measured in the
     # client's own data: moderate. Patterns and reasoning: emerging.
-    assert grade("retrieval") == "moderate" and grade("subsearch") == "moderate"
+    assert grade("retrieval") == "moderate"
+    # A sub-search marked missing is one re-asked answer: our reasoning.
+    assert grade("subsearch") == "emerging"
+    # Only Google's top 10 speaks: the card keeps the weaker grade either way.
+    assert grade("retrieval_proxy") == "moderate" and grade("relevance_proxy") == "moderate"
     assert grade("broken") == "moderate" and grade("accuracy_own") == "moderate"
     for key in ("earned", "community", "reference", "objection", "training", "meta"):
         assert grade(key) == "emerging", key
@@ -148,7 +183,8 @@ def test_found_and_not_found_are_told_apart(demo, db_session):
     # Ranks #4 on Google and was cited by several engines in the window.
     assert cost.verdict == "found" and cost.google_rank == 4
     assert cost.page.endswith("/blog/website-cost-guide") and cost.found_answers > 0
-    assert "ranks #4 on Google" in cost.facts()
+    # The card says exactly what was seen (was: "ranks #4 on Google").
+    assert "#4 in Google's top 10 for this question as typed" in cost.facts()
 
 
 def test_without_ranking_or_retrieved_pages_the_verdict_is_unknown(db_session):

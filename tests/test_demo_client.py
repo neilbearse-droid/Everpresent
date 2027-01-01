@@ -75,7 +75,11 @@ def test_every_story_beat_becomes_a_specific_play(demo):
     # Google's top 10 doesn't list Northpeak for this question: the card is
     # about getting found, and says what was seen.
     assert web.title.startswith("Get a page of yours found for")
-    assert "Google's top 10 for it doesn't list you" in web.action_text
+    assert "No page of yours is in Google's top 10 for this question as typed" \
+        in web.action_text
+    # That ranking is the only evidence (no engine shows what it retrieved),
+    # so the card says it is a proxy and keeps the weaker grade.
+    assert "only evidence here" in web.action_text and web.evidence == "moderate"
     # A lost citation is ranked by the answers that were citing the page.
     lost = plays["refresh:https://northpeak.example/blog/website-cost-guide"]
     assert lost.impact["basis"].startswith("28 answers in the last 28 days cited this page")

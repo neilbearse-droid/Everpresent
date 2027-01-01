@@ -129,10 +129,17 @@ def test_demo_client_shows_the_site_search_gap(db_session, monkeypatch, tmp_path
     monkeypatch.setattr(get_settings(), "raw_storage_dir", str(tmp_path))
     build_demo_client(db_session)
     tenant = db_session.exec(select(Tenant).where(Tenant.slug == SLUG)).one()
-    play = db_session.exec(select(Recommendation).where(
+    # The play compares one rival at a time now. In the demo engines search
+    # inside Siteforge's sites 45 times and Northpeak's 27: under twice as
+    # often, so no card (the pooled 81 against 27 used to fire one).
+    from api.site_search_service import site_searches
+
+    s = site_searches(db_session, tenant.id)
+    top = max(t["count"] for t in s["targets"] if t["kind"] == "competitor")
+    assert s["rivals"] >= 2 * s["owned"] > top
+    assert db_session.exec(select(Recommendation).where(
         Recommendation.tenant_id == tenant.id,
-        Recommendation.gap_ref == "site_search:rivals")).one()
-    assert "Siteforge and Pagecraft" in play.action_text
+        Recommendation.gap_ref == "site_search:rivals")).first() is None
 
 
 def test_a_failing_play_source_is_skipped_not_fatal(db_session, monkeypatch):

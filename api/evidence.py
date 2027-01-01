@@ -184,11 +184,33 @@ CLAIMS: dict[str, Claim] = {
         "2607.14035). Getting retrieved is ordinary search work: no reviewed study shows a "
         "method that reliably does it across engines.",
         "review", ("survey", "what_gets_cited"), ceiling="moderate"),
-    "subsearch": Claim(
-        "Your own answers show the searches engines ran for this question (listed here). A "
-        "page that is not among what those searches return cannot be cited, however good "
-        "it is (2026 survey of 45 studies, arXiv 2607.14035).",
+    # Only Google's top 10 for the question as typed speaks here. Engines
+    # search rewritten sub-queries and not all of them use Google, so the
+    # diagnosis is a proxy and the card says so; the grade stays at the
+    # weaker of the two page jobs whichever way the proxy points.
+    "retrieval_proxy": Claim(
+        "The only sign we have is Google's top 10 for the question as typed, and no page of "
+        "yours is in it. That is a proxy: engines search reworded sub-questions, and not "
+        "all of them use Google. A page that is not among what an engine retrieves cannot "
+        "be cited (2026 survey of 45 studies, arXiv 2607.14035), and no reviewed study "
+        "shows a method that reliably gets a page retrieved.",
         "review", ("survey",), ceiling="moderate"),
+    "relevance_proxy": Claim(
+        "A page of yours is in Google's top 10 for the question as typed. That is the only "
+        "sign we have that engines can find it, and it is a proxy: engines search reworded "
+        "sub-questions, and not all of them use Google. If the page is retrieved, how "
+        "directly it answers the question is the best-tested factor in which source is "
+        "cited first (Vishwakarma et al., SIGIR 2026, in a simulated setting).",
+        "controlled", ("what_gets_cited", "survey"), ceiling="moderate"),
+    # One re-asked answer per sub-search, on one engine: a pointer, not a
+    # measurement of what that search returns. Graded as our reasoning.
+    "subsearch": Claim(
+        "Your own answers show the searches engines ran for this question (listed here). "
+        "We asked each one on its own, once, on one engine, and that answer did not name "
+        "or cite you. One sample does not show what those searches return, so treat the "
+        "list as where to look first. A page that is not among what an engine retrieves "
+        "cannot be cited (2026 survey of 45 studies, arXiv 2607.14035).",
+        "reasoning", ("survey",)),
     # ---- once found, does it get cited --------------------------------------------
     "relevance": Claim(
         "Once an engine has found a page, how directly it answers the question is the "
@@ -261,8 +283,16 @@ CLAIMS: dict[str, Claim] = {
     "owned_docs": Claim(
         "Few of ChatGPT's citations on these questions point at your own site (the share "
         "is shown). Help, docs and pricing pages are the brand pages an engine can quote "
-        "for facts. Whether this raises how often you are named has not been tested.",
+        "for facts: that is our reasoning, not a measured pattern. Whether this raises how "
+        "often you are named has not been tested.",
         "reasoning"),
+    "primary_sources": Claim(
+        "Answers to your questions cite studies and official data (the counts are shown). "
+        "Linking the source behind a claim gives an engine something it can check; that is "
+        "our reasoning. Verifiable figures and references made engines use a page more in "
+        "controlled tests once it had been retrieved, with moderate confidence (2026 survey "
+        "of 45 studies, arXiv 2607.14035).",
+        "controlled", ("survey", "what_gets_cited"), ceiling="moderate"),
     "training": Claim(
         "Answers from a model's memory change only when the model is retrained, months "
         "apart, so nothing here moves fast. Coverage on other sites is the only lever we "

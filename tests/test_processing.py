@@ -95,15 +95,19 @@ def test_full_processing_pipeline(db_session, job_env, fake_retrieve, configured
     }
     assert categories == {("ft.com", "other"), ("smith.queensu.ca", "brand")}
 
-    # Classification: searched, cited, and the nosearch answer diverges.
+    # Classification (v4): the observed search rate. One run gives two
+    # answers per question (two personas), both of which searched; that is
+    # under the minimum of three, so the label is "possible" (not enough
+    # data), not the old "very_likely" from one answer's divergence. The
+    # divergence is still stored, for reference only.
     classifications = db_session.exec(select(QueryClassification)).all()
     assert len(classifications) == 2
     for c in classifications:
-        assert c.web_search_likelihood == "very_likely"
-        assert c.signals["web_search_calls"] == 1
-        assert c.signals["citation_count"] == 2
+        assert c.web_search_likelihood == "possible"
+        assert (c.signals["searched"], c.signals["answers"]) == (2, 2)
+        assert c.signals["search_rate"] == 1.0 and c.signals["window_days"] == 28
         assert c.signals["divergence"] >= 0.45
-        assert c.classifier_version == "v3.0.0"
+        assert c.classifier_version == "v4.0.0-search-rate"
 
     # Visibility rollup: one row per (surface, segment) with competitor scores.
     rows = db_session.exec(select(VisibilityDaily)).all()

@@ -251,11 +251,13 @@ def test_source_kinds_and_routes():
 
 def _gap_question(db, t, run, text, *, aio=False, named_on=()):
     db.add(Query(tenant_id=t.id, text=text))
-    db.add(QueryClassification(
-        tenant_id=t.id, query_text=text, surface=SurfaceCode.openai_api,
-        web_search_likelihood="likely",
-        google_aio_source_type="aio_dominant" if aio else "",
-        google_aio_signals={"cited_domains": ["g2.com"]} if aio else {}))
+    # One label per engine: the branch is decided engine by engine.
+    for surface in (CHATGPT, PERPLEXITY, CLAUDE, GEMINI):
+        db.add(QueryClassification(
+            tenant_id=t.id, query_text=text, surface=surface,
+            web_search_likelihood="likely",
+            google_aio_source_type="aio_dominant" if aio else "",
+            google_aio_signals={"cited_domains": ["g2.com"]} if aio else {}))
     for surface in (CHATGPT, PERPLEXITY, CLAUDE, GEMINI):
         _answer(db, t, run, text, surface, named=surface in named_on, rivals=["Globex"])
     db.commit()
@@ -276,8 +278,10 @@ def test_search_and_overview_gaps_on_one_question_are_one_page_play(db_session):
     assert "Google's AI Overview answers it without citing you." in p.action_text
     assert any("crm pricing 2026" in s for s in p.steps)
     assert any(s.startswith("For Google's AI answer") for s in p.steps)
+    # The note says what was measured (one re-asked answer), not "absent".
     assert {"kind": "Sub-question", "label": "crm pricing 2026",
-            "note": "you're absent from its results"} in p.targets
+            "note": "asked on its own, the engine's answer didn't name or cite you "
+                    "(1 sample)"} in p.targets
     # Its sub-questions ride on the page play, not on a second one.
     assert _subquery_plays(db_session, t.id, covered=frozenset({"best crm"})) == []
     assert len(_subquery_plays(db_session, t.id)) == 1
@@ -311,9 +315,11 @@ def test_memory_questions_are_one_long_term_play(db_session):
     run = _run(db_session, t.id)
     for text in ("what is a crm", "who invented the crm"):
         db_session.add(Query(tenant_id=t.id, text=text))
-        db_session.add(QueryClassification(tenant_id=t.id, query_text=text,
-                                           surface=SurfaceCode.openai_api,
-                                           web_search_likelihood="unlikely"))
+        # One label per engine: each answers these from memory.
+        for surface in (CHATGPT, PERPLEXITY, CLAUDE):
+            db_session.add(QueryClassification(tenant_id=t.id, query_text=text,
+                                               surface=surface,
+                                               web_search_likelihood="unlikely"))
         for surface in (CHATGPT, PERPLEXITY, CLAUDE):
             _answer(db_session, t, run, text, surface, rivals=["Globex"])
     db_session.commit()
