@@ -8,7 +8,9 @@ import {
   type MentionRates,
   type TopicRow,
   type RateChange,
+  type ReaderSummary,
 } from "@/lib/api";
+import { ReaderPanel } from "./reader-panel";
 import { GenerateDraft } from "./generate-draft";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
@@ -346,11 +348,12 @@ export default async function ScorecardPage({
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
   const { from, to } = await searchParams;
-  const [me, sc, acc, plan] = await Promise.all([
+  const [me, sc, acc, plan, reader] = await Promise.all([
     apiFetch<Me>("/api/me"),
     apiFetch<KpiScorecard>(`/api/tenant/kpi-scorecard${rangeQuery(from, to)}`),
     apiFetch<AccuracyReport>(`/api/tenant/accuracy${rangeQuery(from, to)}`),
     apiFetch<SamplePlan>("/api/tenant/sample-plan"),
+    apiFetch<ReaderSummary>(`/api/tenant/reader${rangeQuery(from, to)}`),
   ]);
   if (sc.status === 403) {
     return <NoOrgNotice active="Scorecard" isSuperadmin={me.data?.is_superadmin} detail={sc.error} />;
@@ -420,6 +423,7 @@ export default async function ScorecardPage({
       {d.mention_rates && d.mention_rates.overall.answers > 0 && (
         <MentionRatePanel m={d.mention_rates} brand={d.brand_name} />
       )}
+      <ReaderPanel r={reader.data} />
       {d.by_topic && d.by_topic.length > 0 && (
         <TopicPanel rows={d.by_topic} brand={d.brand_name} overall={o ? o.rate : null} />
       )}

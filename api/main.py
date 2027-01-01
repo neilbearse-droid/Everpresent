@@ -29,3 +29,7 @@ app.include_router(tenant_discovery.router, prefix="/api")
 from api.routes import tenant_preflight  # noqa: E402
 
 app.include_router(tenant_preflight.router, prefix="/api")
+# Upgrade S1 (answer reader): /api/tenant/reader and its admin agreement read.
+from api.routes import tenant_reader  # noqa: E402
+
+app.include_router(tenant_reader.router, prefix="/api")

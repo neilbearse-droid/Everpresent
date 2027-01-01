@@ -1368,6 +1368,8 @@ export type CalibrationPayload = {
   min_trials: number;
   max_step: number;
   since: string;
+};
+
 // --- Upgrade S2 (analysis): GET /api/tenant/analysis ------------------------
 
 /** One half of the window: the rate (null without answers) and its counts. */
@@ -1491,6 +1493,8 @@ export type Analysis = {
   generalisation: AnalysisGeneralisation;
   api_vs_app: { ready: boolean; reason: string | null; pairs: AnalysisPair[]; limit: string };
   rivals: { ready: boolean; reason: string | null; rivals: AnalysisRival[] };
+};
+
 // --- Upgrade S4 (discovery): what to track next -----------------------------
 
 /** One suggestion or request: a question to add, a rival to add, or a
@@ -1554,6 +1558,8 @@ export type TrackingRequestsPayload = {
   plan: PlanRoom;
   open: TrackingSuggestion[];
   decided: TrackingSuggestion[];
+};
+
 // ---- Upgrade S5: pre-flight test for content --------------------------------
 
 /** One arm's counts on one engine (or all engines). `trials` is the number
@@ -1630,4 +1636,60 @@ export type PreflightOverview = {
   per_day: number;
   caveat: string;
   tests: PreflightTest[];
+};
+
+// --- Upgrade S1 (answer reader) ------------------------------------------------
+export type ReaderShare = {
+  rate: number;
+  low: number;
+  high: number;
+  answers: number;
+  mentioned: number;
+};
+
+export type ReaderTally = {
+  recommended: ReaderShare;
+  named_not_recommended: ReaderShare;
+  warned: ReaderShare;
+  named_at_all: ReaderShare;
+  median_position: number | null;
+  positioned_answers: number;
+};
+
+export type ReaderSummary = {
+  observed: boolean;
+  brand_name: string;
+  segment: string;
+  window: { start: string; end: string };
+  min_answers: number;
+  reader_on: boolean;
+  coverage: { answers: number; read: number; rate: number };
+  method: string;
+  brand?: ReaderTally;
+  competitors?: (ReaderTally & { name: string })[];
+};
+
+export type ReaderAgreement = {
+  reader_version: string;
+  window: { start: string; end: string };
+  answers_read: number;
+  agree: number;
+  agreement_rate: number | null;
+  low: number | null;
+  high: number | null;
+  both_named: number;
+  neither_named: number;
+  reader_only: number;
+  detector_only: number;
+  disagreements: {
+    result_id: number;
+    run_id: number;
+    query_text: string;
+    surface: string;
+    created_at: string;
+    reader_named: boolean;
+    detector_named: boolean;
+  }[];
+  validated: boolean;
+  note: string;
 };

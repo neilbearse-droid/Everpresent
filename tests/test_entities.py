@@ -91,7 +91,16 @@ def test_processing_extracts_untracked_when_enabled(db_session, monkeypatch):
     monkeypatch.setattr(get_settings(), "anthropic_api_key", "sk-test")
     monkeypatch.setattr(
         "engine.llm.router.complete",
-        lambda *a, **k: '["GoDaddy", "Wix", "Square", "Toast"]',
+        # The answer reader replaced the names-only extractor, so the fake
+        # model now returns a reading; the untracked names come out of it.
+        lambda *a, **k: (
+            '{"brands": ['
+            '{"name": "GoDaddy", "position": 1, "stance": "listed", "tracked": "GoDaddy"},'
+            '{"name": "Wix", "position": 2, "stance": "listed", "tracked": "Wix"},'
+            '{"name": "Square", "position": 3, "stance": "listed", "tracked": null},'
+            '{"name": "Toast", "position": 4, "stance": "listed", "tracked": null}],'
+            ' "top_pick": null}'
+        ),
     )
 
     counts = process_run(db_session, run)

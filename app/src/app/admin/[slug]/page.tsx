@@ -3,10 +3,12 @@ import { notFound } from "next/navigation";
 import {
   apiFetch,
   type Me,
+  type ReaderAgreement,
   type ReadinessPayload,
   type TenantDetail,
   type TrackingRequestsPayload,
 } from "@/lib/api";
+import { ReaderAgreementPanel } from "./reader-agreement-panel";
 import { setAIFeatures, setFanoutReprobe, setGovernance, setSearchCountry, toggleSurface } from "../actions";
 import { AccessAuditPanel } from "./access-audit-panel";
 import { LearningPanel } from "./learning-panel";
@@ -52,6 +54,9 @@ export default async function TenantAdminPage({
     apiFetch<BundledSeed[]>("/api/admin/seeds"),
   ]);
   const weightDefaults = await apiFetch<EngineWeightDefaults>("/api/admin/engine-weights");
+  const readerAgreement = await apiFetch<ReaderAgreement>(
+    `/api/admin/tenants/${slug}/reader-agreement`,
+  );
   if (detail.status === 404 || !detail.data) notFound();
   const { tenant, brand_profile, competitors, personas, queries, plans } = detail.data;
   const ready = readiness.data;
@@ -432,6 +437,16 @@ export default async function TenantAdminPage({
             </p>
             <ReprocessButton slug={tenant.slug} />
           </div>
+        </section>
+
+        <section className="card p-5">
+          <h2 className="mb-3 font-medium">Answer reader check</h2>
+          <p className="mb-3 text-xs text-[var(--text-2)]">
+            A model reads each answer for how every brand is presented. This compares it with
+            the name-matching detector over the last 28 days, and lists the answers where the
+            two differ so they can be read.
+          </p>
+          <ReaderAgreementPanel slug={tenant.slug} a={readerAgreement.data} />
         </section>
 
         <section className="card p-5">

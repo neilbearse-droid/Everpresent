@@ -74,7 +74,13 @@ def extraction(monkeypatch):
         if state["fail"]:
             raise RuntimeError("boom")
         calls.append(prompt)
-        return '["GoDaddy", "Wix", "Square", "Toast"]'
+        # The answer reader replaced the names-only extractor: a reading now.
+        return ('{"brands": ['
+                '{"name": "GoDaddy", "position": 1, "stance": "listed", "tracked": "GoDaddy"},'
+                '{"name": "Wix", "position": 2, "stance": "listed", "tracked": "Wix"},'
+                '{"name": "Square", "position": 3, "stance": "listed", "tracked": null},'
+                '{"name": "Toast", "position": 4, "stance": "listed", "tracked": null}],'
+                ' "top_pick": null}')
 
     monkeypatch.setattr(
         "api.processing_service._envelope",

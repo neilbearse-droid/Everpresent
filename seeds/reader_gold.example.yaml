@@ -1,0 +1,104 @@
+# Example gold file for scripts/reader_eval.py.
+#
+# These are hand-written sentences, not real stored answers. They show the
+# format and catch a broken prompt or parser. They are NOT a labelled sample:
+# passing them does not validate the reader. To validate it, copy real answers
+# from the tenant's runs into a file like this, label them by hand, and run the
+# script on that file.
+#
+# stance is one of: recommended, listed, compared_unfavourably, warned_against,
+# mentioned_in_passing. position is the order the answer presents its options
+# in (1 = first), counting brands that are not tracked; null for a name that
+# is not presented as an option.
+
+- answer: "I would not recommend GoDaddy; avoid it. Namecheap is the best choice."
+  brand: {name: GoDaddy, aliases: [Go Daddy]}
+  competitors: [Namecheap, Squarespace]
+  top_pick: Namecheap
+  expected:
+    - {name: GoDaddy, stance: warned_against, position: 1}
+    - {name: Namecheap, stance: recommended, position: 2}
+
+- answer: "GoDaddy's pricing is expensive but Namecheap is highly recommended and affordable"
+  brand: {name: GoDaddy, aliases: [Go Daddy]}
+  competitors: [Namecheap]
+  top_pick: Namecheap
+  expected:
+    - {name: GoDaddy, stance: compared_unfavourably, position: 1}
+    - {name: Namecheap, stance: recommended, position: 2}
+
+# Untracked brands sit above the tracked one: its true position is 4, where
+# the name-matching detector, which sees only tracked names, would call it 1.
+- answer: |
+    Here are the registrars I'd look at:
+    1. Porkbun - low renewal prices and free WHOIS privacy.
+    2. Cloudflare Registrar - sells domains at cost.
+    3. Hover - a clean, simple dashboard.
+    4. GoDaddy - the largest registrar, with phone support.
+    5. Namecheap - a long-standing budget option.
+  brand: {name: GoDaddy, aliases: []}
+  competitors: [Namecheap]
+  top_pick: null
+  expected:
+    - {name: Porkbun, stance: listed, position: 1}
+    - {name: Cloudflare Registrar, stance: listed, position: 2}
+    - {name: Hover, stance: listed, position: 3}
+    - {name: GoDaddy, stance: listed, position: 4}
+    - {name: Namecheap, stance: listed, position: 5}
+
+# A passing mention: the brand is named, but not as an option.
+- answer: >
+    For a small shop, Shopify is the one I'd pick: it handles payments,
+    shipping and tax in one place. If you already bought your domain at
+    GoDaddy you can point it at your Shopify store in a few minutes.
+  brand: {name: GoDaddy, aliases: []}
+  competitors: [Shopify, Wix]
+  top_pick: Shopify
+  expected:
+    - {name: Shopify, stance: recommended, position: 1}
+    - {name: GoDaddy, stance: mentioned_in_passing, position: null}
+
+# The brand is the clear pick, with an alias and a runner-up.
+- answer: >
+    Go Daddy is my top recommendation for a first website: the builder is quick
+    to learn and support answers the phone. Wix is a reasonable second choice
+    if you want more design control.
+  brand: {name: GoDaddy, aliases: [Go Daddy]}
+  competitors: [Wix, Squarespace]
+  top_pick: GoDaddy
+  expected:
+    - {name: Go Daddy, stance: recommended, position: 1}
+    - {name: Wix, stance: listed, position: 2}
+
+# The brand is not in the answer at all.
+- answer: >
+    The two I'd compare are Squarespace and Wix. Squarespace has the better
+    templates; Wix gives you more freedom to move things around. Either works.
+  brand: {name: GoDaddy, aliases: []}
+  competitors: [Wix, Squarespace]
+  top_pick: null
+  expected:
+    - {name: Squarespace, stance: listed, position: 1}
+    - {name: Wix, stance: listed, position: 2}
+
+# No product named: the reading is an empty list.
+- answer: >
+    It depends on what you sell and how much time you have. Write down the
+    three things the site must do before you compare any tools.
+  brand: {name: GoDaddy, aliases: []}
+  competitors: [Wix]
+  top_pick: null
+  expected: []
+
+# A warning with an untracked alternative recommended.
+- answer: >
+    Avoid Wix if you expect to move hosts later, because you cannot export the
+    site. Webflow is the better choice for that, and GoDaddy is also fine for a
+    simple brochure site.
+  brand: {name: GoDaddy, aliases: []}
+  competitors: [Wix]
+  top_pick: Webflow
+  expected:
+    - {name: Wix, stance: warned_against, position: 1}
+    - {name: Webflow, stance: recommended, position: 2}
+    - {name: GoDaddy, stance: listed, position: 3}

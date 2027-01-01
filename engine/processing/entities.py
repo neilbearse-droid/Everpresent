@@ -1,33 +1,18 @@
-"""Open out-of-list entity extraction (GoDaddy step 4 — the "who else shows up"
-whitespace slide).
+"""Names an answer presents that the tenant is not tracking (the "who else
+shows up" screen), and the matching of a name against the tracked set.
 
 The deterministic mention detector (mentions.py) only finds the brand and the
-configured competitors. This finds the products/companies an answer recommends
-that AREN'T in the tracked set — "the AI recommends Square and Toast to a
-restaurant owner, and none of them is on your list" is a category/opportunity
-slide in itself. Extraction is an LLM call (routed through engine/llm), but the
-prompt building, response parsing, and tracked-set filtering here are PURE and
-fixture-tested — no network."""
+configured competitors. The names outside that set come from the answer
+reader (reader.py), which reads each answer once with a utility model; this
+module holds the pure parts that decide whether a name is tracked: whole-word
+matching against the brand's and competitors' names and aliases. No network."""
 
 import json
 import re
 
+# The version written by the names-only extractor that the answer reader
+# replaced. Answers stamped with it are read once more by the reader.
 EXTRACTION_VERSION = "entities-v1"
-
-_EXTRACTION_SYSTEM = (
-    "You extract the names of products, brands, or companies that an AI answer "
-    "recommends or names as options. Return ONLY a compact JSON array of "
-    "strings — the canonical product/company names, no descriptions, no "
-    "duplicates. If none, return []."
-)
-
-
-def build_extraction_prompt(answer_text: str) -> str:
-    return (
-        "Extract every product, brand, or company named as an option or "
-        "recommendation in the following AI answer. Return a JSON array of the "
-        "canonical names only.\n\nAnswer:\n" + answer_text.strip()
-    )
 
 
 _JSON_ARRAY = re.compile(r"\[.*\]", re.DOTALL)
@@ -96,3 +81,19 @@ def _contains(haystack: tuple[str, ...], needle: tuple[str, ...]) -> bool:
         return False
     width = len(needle)
     return any(haystack[i : i + width] == needle for i in range(len(haystack) - width + 1))
+
+
+def resolve_tracked(name: str, entities: list[tuple[str, list[str]]]) -> str | None:
+    """The tracked entity a name stands for, or None. `entities` is
+    [(entity name, [name and aliases])]; the match is the same whole-word
+    containment as filter_untracked, so the two never disagree about whether
+    a name is tracked."""
+    n = _tokens(name)
+    if not n:
+        return None
+    for entity, aliases in entities:
+        for alias in aliases:
+            t = _tokens(alias)
+            if t and (_contains(n, t) or _contains(t, n)):
+                return entity
+    return None
