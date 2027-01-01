@@ -3,6 +3,115 @@
 Spec §11.7: when the spec is ambiguous, choose the smaller interpretation and
 note it here.
 
+## M76 — The consultant findings, fixed: what is measured, what is claimed, what is proven (2027-01-01)
+
+The owner read M75's list and said to make all the fixes, including those
+that change methodology. Seven streams, merged and tested together (841
+tests). Nothing here was run against a live provider. Two migrations: m46
+(cut-off flag) and m47 (the `forced` variant).
+
+**What is measured**
+
+1. **The headline is the answer a user gets.** ChatGPT's and Perplexity's
+   API answers were sent with a web search forced. The `search` variant now
+   offers the tool and forces nothing, on every engine. The rotating slice
+   that was the unforced probe is sent as `forced` instead: "when it
+   searches, is the brand named and cited?". No new `natural` rows. A series
+   break is recorded for both engines; history is not reprocessed. The
+   change date is `api.plans.UNFORCED_HEADLINE_FROM` (default 2027-01-01,
+   env `UNFORCED_HEADLINE_FROM`): set it to the deploy day if that is later.
+2. **API engines are told the country.** The tenant's search country (`gl`
+   on `aio_geo`) goes to OpenAI, Anthropic, Meta and Perplexity as the search
+   tool's user location. The shape is unverified, so a 400/422 on a request
+   that carried it is retried once without it and the payload says so.
+   Gemini gets nothing. Every tenant created with the default has "ca"
+   stored: set the right country per tenant before relying on this.
+3. **A cut-off answer is asked once more** at double the cap; both calls are
+   priced.
+4. **A link is not a mention** (detector v3.1.0). Link targets, bare URLs and
+   lowercase domain tokens are blanked before matching, so a link to
+   godaddy.com no longer counts where one to hostinger.com did not. Sentiment
+   reads the brand's own clause and handles negation. "Avoid X" keeps the
+   mention but ranks X after every brand the answer does not reject. "Go
+   Daddy" matches GoDaddy. It is still a rule-based reader with no labelled
+   validation set. Reprocessing a tenant restates history at no provider
+   cost; without it the trend steps at the first new run.
+5. **No AI Overview shown is not "not named".** The engine row gives "shown
+   on X%" and "named when shown"; the second is pooled. Ten or more searches
+   in a run with none shown reads as a capture fault, not 0%.
+
+**What a number is called**
+
+6. **"Real change"** is tested within each question (Cochran-Mantel-Haenszel)
+   at 0.0005 per look: a simulated steady brand shows a false verdict in
+   about 5% of years, against nearly all before. The smallest callable change
+   grows by about half.
+7. **The trend chart plots the mention rate with its range.** The composite
+   score's rank term counts every answer (scorer v3.1.0).
+8. **Stability is a test** of whether runs differ by more than sampling
+   predicts. **"Winnable now" is "still changing"**, measured across runs
+   against the noise within a run, and labelled our reasoning. **Agent
+   prompts say "named first"** with counts. **The AI Overview type is not
+   shown**; the AI Overview card reads whether one appeared.
+9. **Search likelihood is the observed search rate** per question and engine
+   over 28 days (classifier v4.0.0). The no-search twin takes no part. Each
+   engine goes to the card its own label says, so one engine no longer
+   decides for all.
+
+**What is claimed**
+
+10. **"Proven" means a fix beat its control, read once, at day 28.** The
+    difference between the fixed and control questions is tested with a
+    bootstrap over questions; before day 28 a fix is "early signal"; no
+    control caps at "improved, not proven"; overlapping fixes are flagged;
+    Benjamini-Hochberg across fixes read together; the ship day is in
+    neither window. The older all-history calculation is deleted.
+11. **Cards say what was seen.** Found / not found is per engine and one hit
+    is not found; a card resting only on Google's top 10 says so and grades
+    moderate. A sub-search is "one re-asked answer (1 sample)", emerging.
+    "Pages fetched for answers but not cited" counts verified answer fetches
+    only (ChatGPT-User, Claude-User, Perplexity-User), three or more, and is
+    emerging. Crawler cards use verified requests; where none can be
+    verified the card says so and ranks low. The access audit reports a
+    refused bot-name probe as inconclusive. The Brave check says "didn't
+    return this page for its own URL". Unsourced phrasing in card text now
+    fails the evidence guard, which also scans `engine/audit` and
+    `engine/agents`.
+12. **Winning pages** need three pages; only levers with a controlled test
+    are steps, the rest are observations; the page detectors no longer count
+    stylesheet links as sources or years as statistics.
+13. **Drafts edit the page the card names** and carry the fact sheet, the
+    wrong values with their engines, and the stored headings.
+
+**The product**
+
+14. A Drafts screen (open, copy, download); clients keep their own fact
+    sheet; a read-only Settings page; the run email leads with the headline
+    and the top three jobs, as text and HTML, with no dollar figures; report
+    downloads follow the picked dates; phones get a grouped menu; the README
+    describes the product as it is.
+
+**Known loose ends**
+
+- The recommendation reach (`impact.Universe`) and the daily rollup still
+  count a no-Overview search as an answer.
+- The PDF and workbook still plot the composite and say "picked first"; the
+  Sub-questions screen still says "absent"; the Questions page shows one
+  search label per question.
+- Stored final fix outcomes from before this keep their old status.
+- The demo tenant now shows an early signal (its fix is 14 days old), no
+  site-search card and no "down" verdict on Claude: its data was tuned to the
+  old rules.
+- Own-page and bot-analytics citation counts include the forced slice. That
+  is deliberate: they are inventories of what gets cited, and the forced
+  slice is where ChatGPT's citations now mostly come from.
+- Thresholds introduced here (search-rate buckets, found = 2 answers and a
+  fifth, the 0.0005 level, contestability cut-offs) are judgements, named as
+  constants, not calibrated on client data.
+- Not built, because they are new products and not fixes: an API and MCP
+  server, self-serve signup, multi-market support, a validated (labelled)
+  answer reader.
+
 ## M75 — Three-consultant sweep: defects fixed, methodology questions listed (2026-12-31)
 
 Three reviewers read the app on three lenses (is the measurement valid; does
