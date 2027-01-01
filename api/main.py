@@ -11,3 +11,7 @@ app.include_router(tenant.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 app.include_router(ingest.router, prefix="/api")
 app.include_router(waitlist.router, prefix="/api")
+# Upgrade S1 (answer reader): /api/tenant/reader and its admin agreement read.
+from api.routes import tenant_reader  # noqa: E402
+
+app.include_router(tenant_reader.router, prefix="/api")

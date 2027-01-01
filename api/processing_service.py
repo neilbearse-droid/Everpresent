@@ -14,6 +14,7 @@ from sqlmodel import Session, col, delete, select
 from api import plans as plan_rules
 from api.models import (
     AccuracyFinding,
+    AnswerReading,
     BrandFact,
     BrandProfile,
     Citation,
@@ -44,14 +45,17 @@ from engine.processing.classify import (
     classify_web_search_likelihood,
     compute_divergence,
 )
-from engine.processing.entities import (
-    _EXTRACTION_SYSTEM,
-    EXTRACTION_VERSION,
-    build_extraction_prompt,
-    filter_untracked,
-    parse_entities,
-)
+from engine.processing.entities import filter_untracked
 from engine.processing.mentions import DETECTOR_VERSION, detect_mentions
+from engine.processing.reader import (
+    READER_MAX_TOKENS,
+    READER_SYSTEM,
+    READER_VERSION,
+    Reading,
+    build_reader_prompt,
+    link_tracked,
+    parse_reading,
+)
 from engine.processing.scoring import SCORER_VERSION, ResultSignals, score_entity
 from engine.retrievers.google_aio import AIOCaptureSummary
 
@@ -132,24 +136,33 @@ def _sponsored_units(
     return out
 
 
-def _extract_untracked(
+def _read_answers(
     session: Session,
     run: Run,
     tenant: Tenant,
     results: list[Result],
     texts: dict[int, str],
-    tracked_aliases: list[str],
+    brand: tuple[str, list[str]],
+    competitors: list[tuple[str, list[str]]],
 ) -> int:
-    """Governed open entity-extraction pass (§step 4). Runs only when the tenant
-    opted in AND is AI-approved AND the utility model is on its allowlist AND a
-    key is configured — otherwise a hard no-op (returns 0). Bounded by the
-    monthly spend cap; per-call cost accrues to the run. Extraction failures on
-    a single answer are swallowed (missing data, never a crashed run).
+    """The governed answer-reading pass: one utility-model call per distinct
+    answer text returns how every product or company in it is presented
+    (engine/processing/reader.py). The reading is stored per result
+    (AnswerReading), and the names in it that are not tracked are written as
+    UntrackedMention rows for the "who else shows up" screen.
+
+    Runs only when the tenant opted in AND is AI-approved AND the utility
+    model is on its allowlist AND a key is configured — otherwise a hard
+    no-op (returns 0). Bounded by the monthly spend cap; per-call cost accrues
+    to the run. A call that fails, or a reply that is not a reading, is
+    missing data: the answer is not stamped, nothing is booked for it, and a
+    later pass tries again.
 
     Each answer is paid for once: a result stamped with the current
-    EXTRACTION_VERSION keeps its rows and is not sent again, so reprocessing
-    history costs nothing. Identical answer texts share one call. Returns the
-    run's untracked-mention count (kept rows plus new ones)."""
+    READER_VERSION keeps its rows and is not sent again, so reprocessing
+    history costs nothing. An answer stamped by the names-only extractor the
+    reader replaced is read once more. Identical answer texts share one call.
+    Returns the run's untracked-mention count (kept rows plus new ones)."""
     from concurrent.futures import ThreadPoolExecutor
 
     from api.config import get_settings
@@ -164,10 +177,16 @@ def _extract_untracked(
     if model not in tenant.approved_utility_models or not settings.anthropic_api_key:
         return 0
 
+    tracked_aliases = [brand[0], *brand[1]]
+    for cname, caliases in competitors:
+        tracked_aliases.append(cname)
+        tracked_aliases.extend(caliases)
+
     by_id = {r.id: r for r in results if r.id is not None}
-    done_ids = [rid for rid, r in by_id.items() if r.entities_version == EXTRACTION_VERSION]
-    # Already-extracted answers: keep their rows, minus any name that has
-    # since become tracked (a competitor added after the extraction).
+    done_ids = [rid for rid, r in by_id.items() if r.entities_version == READER_VERSION]
+    # Already-read answers: keep their rows, minus any name that has since
+    # become tracked (a competitor added after the reading). The stored
+    # reading gets the same correction, so the two never disagree.
     kept = 0
     if done_ids:
         for row in session.exec(
@@ -177,6 +196,21 @@ def _extract_untracked(
                 kept += 1
             else:
                 session.delete(row)
+        for reading_row in session.exec(
+            select(AnswerReading).where(AnswerReading.result_id.in_(done_ids))  # pyright: ignore[reportAttributeAccessIssue]
+        ).all():
+            relinked, changed = [], False
+            for entry in reading_row.brands or []:
+                if entry.get("tracked") is None:
+                    hit, kind = link_tracked(str(entry.get("name") or ""), None,
+                                             brand, competitors)
+                    if hit is not None:
+                        entry = {**entry, "tracked": hit, "kind": kind}
+                        changed = True
+                relinked.append(entry)
+            if changed:
+                reading_row.brands = relinked
+                session.add(reading_row)
 
     done = set(done_ids)
     todo = [(rid, text) for rid, text in texts.items() if text and rid in by_id
@@ -205,39 +239,46 @@ def _extract_untracked(
     api_key = settings.anthropic_api_key
     timeout_s = settings.utility_llm_timeout_s
 
-    def _one(text: str) -> tuple[str, list[str] | None]:
+    def _one(text: str) -> tuple[str, Reading | None]:
         try:
             raw = router.complete(
-                build_extraction_prompt(text),
+                build_reader_prompt(text, brand, competitors),
                 model=model,
                 api_key=api_key,
-                system=_EXTRACTION_SYSTEM,
-                max_tokens=400,
+                system=READER_SYSTEM,
+                max_tokens=READER_MAX_TOKENS,
                 timeout_s=timeout_s,
             )
-        except Exception:  # noqa: BLE001 — a failed extraction is missing data
+        except Exception:  # noqa: BLE001 — a failed reading is missing data
             return text, None
-        return text, filter_untracked(parse_entities(raw), tracked_aliases)
+        return text, parse_reading(raw, brand, competitors)
 
     count = 0
     paid = 0
     with ThreadPoolExecutor(max_workers=8) as pool:
-        for text, names in pool.map(_one, distinct):
-            if names is None:
+        for text, reading in pool.map(_one, distinct):
+            if reading is None:
                 continue  # not stamped: retried on the next pass
             paid += 1
             rids = by_text[text]
+            names = filter_untracked(reading.untracked_names(), tracked_aliases)
             session.exec(delete(UntrackedMention).where(UntrackedMention.result_id.in_(rids)))  # pyright: ignore[reportAttributeAccessIssue, reportCallIssue, reportArgumentType]
+            session.exec(delete(AnswerReading).where(AnswerReading.result_id.in_(rids)))  # pyright: ignore[reportAttributeAccessIssue, reportCallIssue, reportArgumentType]
             for rid in rids:
-                by_id[rid].entities_version = EXTRACTION_VERSION
+                by_id[rid].entities_version = READER_VERSION
                 session.add(by_id[rid])
+                session.add(AnswerReading(
+                    result_id=rid, tenant_id=run.tenant_id, reader_version=READER_VERSION,
+                    brands=[b.as_dict() for b in reading.brands],
+                    top_pick=reading.top_pick or "",
+                ))
                 for name in names:
                     session.add(
                         UntrackedMention(
                             result_id=rid,
                             tenant_id=run.tenant_id,
                             entity_name=name,
-                            detector_version=EXTRACTION_VERSION,
+                            detector_version=READER_VERSION,
                         )
                     )
                     count += 1
@@ -362,7 +403,7 @@ def process_run(session: Session, run: Run) -> dict[str, int]:
         session.exec(delete(Mention).where(Mention.result_id.in_(result_ids)))  # pyright: ignore[reportAttributeAccessIssue, reportCallIssue, reportArgumentType]
         session.exec(delete(AccuracyFinding).where(AccuracyFinding.result_id.in_(result_ids)))  # pyright: ignore[reportAttributeAccessIssue, reportCallIssue, reportArgumentType]
         # UntrackedMention rows are NOT cleared here: each one was bought with
-        # a utility-LLM call, and _extract_untracked replaces them only for
+        # a utility-LLM call, and _read_answers replaces them only for
         # the answers it actually re-reads.
         session.exec(delete(SponsoredUnit).where(SponsoredUnit.result_id.in_(result_ids)))  # pyright: ignore[reportAttributeAccessIssue, reportCallIssue, reportArgumentType]
 
@@ -442,15 +483,14 @@ def process_run(session: Session, run: Run) -> dict[str, int]:
                 context_snippet=detected.context_snippet, detector_version=DETECTOR_VERSION,
             ))
 
-    # Open out-of-list entity extraction (§step 4 — the whitespace slide).
+    # The answer reader: who each answer recommends, lists or warns against,
+    # and the names it presents that are not tracked (the whitespace screen).
     # Governed utility-LLM pass; opt-in, cost-bounded, and a hard no-op for
     # tenants that haven't enabled it, so existing tenants are untouched.
-    tracked_aliases = [brand_name, *brand_aliases]
-    for _cid, cname, caliases in competitor_specs:
-        tracked_aliases.append(cname)
-        tracked_aliases.extend(caliases)
-    counts["untracked_mentions"] = _extract_untracked(
-        session, run, tenant, search_results, texts, tracked_aliases
+    counts["untracked_mentions"] = _read_answers(
+        session, run, tenant, search_results, texts,
+        (brand_name, list(brand_aliases)),
+        [(cname, list(caliases)) for _cid, cname, caliases in competitor_specs],
     )
 
     # Citation categorization (all variants — cheap and harmless). Bucket by

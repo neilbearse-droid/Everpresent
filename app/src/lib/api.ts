@@ -1314,3 +1314,59 @@ export type WaitlistReport = {
   counts: Record<string, number>;
   statuses: string[];
 };
+
+// --- Upgrade S1 (answer reader) ------------------------------------------------
+export type ReaderShare = {
+  rate: number;
+  low: number;
+  high: number;
+  answers: number;
+  mentioned: number;
+};
+
+export type ReaderTally = {
+  recommended: ReaderShare;
+  named_not_recommended: ReaderShare;
+  warned: ReaderShare;
+  named_at_all: ReaderShare;
+  median_position: number | null;
+  positioned_answers: number;
+};
+
+export type ReaderSummary = {
+  observed: boolean;
+  brand_name: string;
+  segment: string;
+  window: { start: string; end: string };
+  min_answers: number;
+  reader_on: boolean;
+  coverage: { answers: number; read: number; rate: number };
+  method: string;
+  brand?: ReaderTally;
+  competitors?: (ReaderTally & { name: string })[];
+};
+
+export type ReaderAgreement = {
+  reader_version: string;
+  window: { start: string; end: string };
+  answers_read: number;
+  agree: number;
+  agreement_rate: number | null;
+  low: number | null;
+  high: number | null;
+  both_named: number;
+  neither_named: number;
+  reader_only: number;
+  detector_only: number;
+  disagreements: {
+    result_id: number;
+    run_id: number;
+    query_text: string;
+    surface: string;
+    created_at: string;
+    reader_named: boolean;
+    detector_named: boolean;
+  }[];
+  validated: boolean;
+  note: string;
+};

@@ -994,3 +994,23 @@ class WaitlistSignup(SQLModel, table=True):
     submissions: int = Field(default=1)
     created_at: datetime = Field(default_factory=utcnow, index=True)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+# --- Upgrade S1 (answer reader), m48 ------------------------------------------
+class AnswerReading(SQLModel, table=True):
+    """How one answer presents each product or company, as read by a utility
+    model (engine/processing/reader.py). One row per result; bought once and
+    kept on reprocess. `brands` is the ordered list of
+    {name, position, stance, tracked, kind}; `top_pick` is "" when the answer
+    singles nobody out. An addition to the Mention rows, which it never
+    replaces."""
+
+    __tablename__ = "answer_readings"  # pyright: ignore[reportAssignmentType]
+
+    id: int | None = Field(default=None, primary_key=True)
+    result_id: int = Field(foreign_key="results.id", index=True, unique=True)
+    tenant_id: int = Field(foreign_key="tenants.id", index=True)
+    reader_version: str = ""
+    brands: list[dict[str, Any]] = Field(default_factory=list, sa_column=Column(JSON))
+    top_pick: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
