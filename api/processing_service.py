@@ -1,5 +1,5 @@
 """Post-run processing (§6.4): mention detection, citation categorization,
-query classification from the dual-query diff, and the visibility_daily
+query classification from the observed search rate, and the visibility_daily
 rollup. Idempotent — reprocessing a run (or a day) deletes and recomputes its
 derived rows, so detector/classifier upgrades can be applied to history."""
 
@@ -8,8 +8,10 @@ from collections import defaultdict
 from datetime import UTC, datetime, timedelta
 
 from sqlalchemy import and_, or_
+from sqlalchemy import select as sa_select
 from sqlmodel import Session, col, delete, select
 
+from api import plans as plan_rules
 from api.models import (
     AccuracyFinding,
     BrandFact,
@@ -22,6 +24,7 @@ from api.models import (
     ResultStatus,
     ResultVariant,
     Run,
+    RunMode,
     RunStatus,
     SponsoredUnit,
     SurfaceCode,
@@ -258,6 +261,61 @@ def _extract_untracked(
     return kept + count
 
 
+# The window the search rate is counted over: the headline's (api.impact).
+SEARCH_RATE_WINDOW_DAYS = 28
+# Until this date the `search` variant on these engines was sent with the
+# search forced (tool_choice), so "it searched" says nothing about what the
+# engine chose. Those answers are left out of the rate; the unforced probes
+# of the same days (variant `natural`) are counted. One date for the whole
+# product: api.plans.UNFORCED_HEADLINE_FROM.
+FORCED_SEARCH_UNTIL: dict[str, datetime] = {
+    surface: plan_rules.UNFORCED_HEADLINE_FROM
+    for surface in plan_rules.FORCED_SEARCH_SURFACES
+}
+
+
+def _search_rates(
+    session: Session, tenant_id: int, api_results: list[Result]
+) -> dict[tuple[str, SurfaceCode], tuple[int, int]]:
+    """(answers that searched, answers) per (question, engine) among this
+    run's API answers, counted over every sample and run of the window that
+    ends at the run's newest answer. An answer counts when the engine was
+    free to search or not: the `search` variant (unless it was forced, see
+    FORCED_SEARCH_UNTIL) and the unforced `natural` probe."""
+    keys = {(r.query_text, r.surface) for r in api_results}
+    if not keys:
+        return {}
+
+    def aware(stamp: datetime) -> datetime:
+        return stamp if stamp.tzinfo else stamp.replace(tzinfo=UTC)
+
+    until = max(aware(r.created_at) for r in api_results)
+    since = until - timedelta(days=SEARCH_RATE_WINDOW_DAYS)
+    out: dict[tuple[str, SurfaceCode], tuple[int, int]] = {}
+    for query_text, surface, variant, created_at, calls in session.execute(
+        sa_select(col(Result.query_text), col(Result.surface), col(Result.variant),
+                  col(Result.created_at), col(Result.web_search_calls))
+        .where(col(Result.tenant_id) == tenant_id, col(Result.status) == ResultStatus.ok,
+               col(Result.mode) == RunMode.A,
+               col(Result.variant).in_([ResultVariant.search, ResultVariant.natural]),
+               col(Result.query_text).in_({q for q, _s in keys}))
+    ).all():
+        key = (query_text, surface)
+        stamp = aware(created_at)
+        if key not in keys or not since <= stamp <= until:
+            continue
+        forced_until = FORCED_SEARCH_UNTIL.get(str(surface))
+        if variant == ResultVariant.search and forced_until and stamp < forced_until:
+            continue
+        searched, answers = out.get(key, (0, 0))
+        out[key] = (searched + (1 if (calls or 0) > 0 else 0), answers + 1)
+    # A key with no countable answer (all of them forced) still gets a row,
+    # labelled "possible": not enough data.
+    for key in keys:
+        out.setdefault(key, (0, 0))
+    return out
+
+
 def process_run(session: Session, run: Run) -> dict[str, int]:
     assert run.id is not None
     tenant = session.get(Tenant, run.tenant_id)
@@ -410,36 +468,34 @@ def process_run(session: Session, run: Run) -> dict[str, int]:
             citations_by_result[citation.result_id].append(citation)
             counts["citations_categorized"] += 1
 
-    # Query classification from the dual-query diff. The nosearch variant ran
-    # on one persona per (query, surface); classify against that persona's
-    # search-enabled twin.
-    for (query_text, persona_name, surface), nosearch in nosearch_by_key.items():
-        twin = next(
-            (
-                r
-                for r in search_results
-                if r.query_text == query_text
-                and r.persona_name == persona_name
-                and r.surface == surface
-            ),
-            None,
-        )
-        if twin is None or twin.id is None:
-            continue
-        citation_count = len(citations_by_result.get(twin.id, ()))
-        signals = WebSearchSignals(
-            # Use the count each adapter's parser already stored on the row
-            # (§audit H3). The old envelope-scan only understood OpenAI's shape
-            # and returned 0 for Gemini/Claude/Perplexity, biasing them toward
-            # "did not search".
-            web_search_calls=twin.web_search_calls,
-            citation_count=citation_count,
-            divergence=compute_divergence(
-                texts.get(twin.id, ""),
-                other_texts.get(nosearch.id or -1) or _response_text(nosearch, session)
-            ),
-        )
+    # Query classification from the observed search rate (classify.py). For
+    # every (question, engine) this run asked through an API, count the
+    # engine's answers to that question over the window and how many of them
+    # ran a search. Only API engines report their searches per answer; a
+    # browser capture or a Google results page carries no such count, so those
+    # surfaces get no row here. The no-search twin takes no part in the label:
+    # where one exists its token divergence is stored for reference only.
+    api_results = [r for r in search_results if r.mode == RunMode.A]
+    for (query_text, surface), tally in _search_rates(session, run.tenant_id, api_results).items():
+        newest = max((r for r in api_results
+                      if r.query_text == query_text and r.surface == surface),
+                     key=lambda r: r.id or 0)
+        signals = WebSearchSignals(searched=tally[0], answers=tally[1])
         bucket = classify_web_search_likelihood(signals)
+        stored: dict = {"searched": signals.searched, "answers": signals.answers,
+                        "window_days": SEARCH_RATE_WINDOW_DAYS}
+        if signals.rate is not None:
+            stored["search_rate"] = signals.rate
+        nosearch = next((n for (q, _p, s), n in nosearch_by_key.items()
+                         if q == query_text and s == surface), None)
+        twin = next((r for r in api_results
+                     if nosearch is not None and r.query_text == query_text
+                     and r.surface == surface and r.persona_name == nosearch.persona_name),
+                    None)
+        if nosearch is not None and twin is not None and twin.id is not None:
+            stored["divergence"] = compute_divergence(
+                texts.get(twin.id, ""),
+                other_texts.get(nosearch.id or -1) or _response_text(nosearch, session))
         existing = session.exec(
             select(QueryClassification).where(
                 QueryClassification.tenant_id == run.tenant_id,
@@ -452,13 +508,9 @@ def process_run(session: Session, run: Run) -> dict[str, int]:
                 tenant_id=run.tenant_id, query_text=query_text, surface=surface,
                 web_search_likelihood=bucket,
             )
-        existing.query_id = twin.query_id
+        existing.query_id = newest.query_id
         existing.web_search_likelihood = bucket
-        existing.signals = {
-            "web_search_calls": signals.web_search_calls,
-            "citation_count": signals.citation_count,
-            "divergence": signals.divergence,
-        }
+        existing.signals = stored
         existing.classifier_version = CLASSIFIER_VERSION
         existing.run_id = run.id
         existing.updated_at = utcnow()

@@ -113,6 +113,7 @@ def test_aio_play_ranks_with_the_access_gate_and_web_search_cites_facts(db_sessi
     db_session.add(QueryClassification(
         tenant_id=tid, query_text="best crm", surface=SurfaceCode.google_aio,
         web_search_likelihood="", google_aio_source_type="aio_dominant",
+        google_aio_triggered=True,  # the card reads this, not the type
         google_aio_signals={"cited_domains": ["g2.com"]}))
     db_session.commit()
     [aio] = _query_plays(db_session, tid, {})
@@ -251,9 +252,11 @@ def test_spam_risk_is_for_self_ranked_lists_not_comparisons():
 
 
 def test_recrawl_copy_does_not_state_chatgpt_uses_bing_as_fact():
-    assert "by most accounts, ChatGPT search" in _RECRAWL
-    # Claude's search runs on Brave, which takes URL submissions (M67).
-    assert "ChatGPT and Perplexity have no recrawl request" in _RECRAWL
+    # The card step no longer says anything about what feeds ChatGPT search:
+    # "by most accounts" was an outside assertion with no registered source.
+    assert "ChatGPT search" not in _RECRAWL and "by most accounts" not in _RECRAWL
+    # Brave takes URL submissions (M67).
+    assert "We know of no recrawl request for ChatGPT or Perplexity" in _RECRAWL
     assert "Brave's submit-a-URL form" in _RECRAWL
     assert "which feeds Copilot and ChatGPT)" not in _RECRAWL
     outline = _brief_outline("best crm", "Acme", ["Globex"], ["crm pricing"])

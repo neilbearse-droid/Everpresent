@@ -396,8 +396,9 @@ def _first_party(session: Session, tenant_id: int, now: datetime) -> None:
 
 
 def _classify(session: Session, tenant_id: int, last_run_id: int) -> None:
-    """The web-search classifier needs no-search twin answers, which this demo
-    doesn't simulate, so each question gets the class its story needs."""
+    """The web-search classifier reads each engine's search rate off real
+    answers, which this demo doesn't simulate, so each question gets the
+    class its story needs, the same on every API engine."""
     session.execute(sa_delete(QueryClassification).where(
         col(QueryClassification.tenant_id) == tenant_id))
     ids = {q.text: q.id for q in session.exec(select(Query).where(Query.tenant_id == tenant_id))}
@@ -427,13 +428,16 @@ def _classify(session: Session, tenant_id: int, last_run_id: int) -> None:
                                                      "g2.com"]} if aio else {}
         if text in organic:
             signals["organic_urls"] = organic[text]
-        session.add(QueryClassification(
-            tenant_id=tenant_id, query_id=ids.get(text), query_text=text,
-            surface=SurfaceCode.openai_api, web_search_likelihood=likelihood,
-            signals={"demo": True}, classifier_version="demo", run_id=last_run_id,
-            google_aio_triggered=aio, google_aio_confidence=0.9 if aio else 0.0,
-            google_aio_source_type="aio_dominant" if aio else "no_aio",
-            google_aio_signals=signals))
+        # One row per API engine, as the classifier writes them: the page
+        # and memory cards are decided per engine, on each engine's own label.
+        for surface in API:
+            session.add(QueryClassification(
+                tenant_id=tenant_id, query_id=ids.get(text), query_text=text,
+                surface=surface, web_search_likelihood=likelihood,
+                signals={"demo": True}, classifier_version="demo", run_id=last_run_id,
+                google_aio_triggered=aio, google_aio_confidence=0.9 if aio else 0.0,
+                google_aio_source_type="aio_dominant" if aio else "no_aio",
+                google_aio_signals=signals))
 
 
 def build_demo_client(session: Session, clerk_org_id: str | None = None) -> dict[str, Any]:

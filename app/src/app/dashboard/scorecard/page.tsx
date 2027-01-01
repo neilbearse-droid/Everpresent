@@ -147,7 +147,7 @@ function MentionRatePanel({ m, brand }: { m: MentionRates; brand: string }) {
               <p className="mt-1 max-w-xs text-[11px] text-[var(--text-3)]">
                 ChatGPT and Perplexity asked with a web search forced, on a rotating share of
                 your questions ({o.when_searching.answers} answers). The rate above is the
-                answer as a user gets it. Before 1 Jan 2027 the rate above was itself measured
+                answer as a user gets it. Before January 2027 the rate above was itself measured
                 with a search forced on these two engines.
               </p>
             </div>
@@ -178,7 +178,7 @@ function MentionRatePanel({ m, brand }: { m: MentionRates; brand: string }) {
                     {e.forced && (
                       <span
                         className="ml-1.5 text-[11px] text-[var(--text-3)]"
-                        title="Answers before 1 Jan 2027 were measured with a web search forced."
+                        title="Answers before January 2027 were measured with a web search forced."
                       >
                         part forced
                       </span>

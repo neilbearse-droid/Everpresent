@@ -11,9 +11,10 @@ ai_processing_approved AND have the draft model on approved_utility_models AND a
 key configured; otherwise ContentGenUnavailable is raised (the caller renders a
 clear reason, not a crash)."""
 
-from datetime import timedelta
+from collections import Counter
+from datetime import UTC, datetime, timedelta
 
-from sqlmodel import Session, func, select
+from sqlmodel import Session, col, func, select
 
 from api.config import get_settings
 from api.dashboards_service import _surface_label
@@ -26,6 +27,8 @@ from api.models import (
     ContentDraft,
     ContentDraftStatus,
     FanoutShard,
+    PagePresence,
+    PageSnapshot,
     Result,
     SpendEntry,
     Tenant,
@@ -36,6 +39,7 @@ from engine.content.draft import (
     DRAFT_SYSTEM,
     DRAFT_VERSION,
     AccuracyGapContext,
+    PageContext,
     ShardGapContext,
     build_accuracy_draft_prompt,
     build_shard_draft_prompt,
@@ -63,7 +67,81 @@ def _require_governed_draft_model(tenant: Tenant) -> tuple[str, str]:
     return model, settings.anthropic_api_key
 
 
+def _page_context(url: str, features: dict, seen_at: datetime | None,
+                  statements: list[str] | None = None) -> PageContext:
+    """A stored crawl row as the drafter sees it: features only. The crawl
+    keeps no page text, so this is all there is."""
+    headings = features.get("headings")
+    words = features.get("word_count")
+    return PageContext(
+        url=url,
+        headings=[str(h) for h in headings] if isinstance(headings, list) else [],
+        statements=statements or [],
+        seen_on=seen_at.date().isoformat() if seen_at else "",
+        has_price=bool(features["has_price"]) if "has_price" in features else None,
+        updated_on=str(features.get("updated_on") or ""),
+        word_count=int(words) if isinstance(words, int) else None,
+    )
+
+
+def _stored_page(session: Session, tenant_id: int, url: str) -> tuple[dict, datetime | None]:
+    """The newest stored features for a URL: its latest version (PageSnapshot)
+    or, before one exists, the crawl row (PagePresence). No network call."""
+    snap = session.exec(
+        select(PageSnapshot).where(PageSnapshot.tenant_id == tenant_id,
+                                   PageSnapshot.url == url, PageSnapshot.status == "ok")
+        .order_by(col(PageSnapshot.last_seen_at).desc(), col(PageSnapshot.id).desc())
+    ).first()
+    if snap is not None:
+        return dict(snap.features or {}), snap.last_seen_at
+    row = session.exec(
+        select(PagePresence).where(PagePresence.tenant_id == tenant_id,
+                                   PagePresence.url == url, PagePresence.status == "ok")
+    ).first()
+    if row is not None:
+        return dict(row.features or {}), row.fetched_at
+    return {}, None
+
+
+def _own_page_stating(session: Session, tenant_id: int, fact_id: int) -> PageContext | None:
+    """The brand's own page whose newest stored version states this fact
+    wrong, if any: the page the card says to correct. Only a URL's newest
+    version counts, so a page already fixed is not offered again."""
+    newest: dict[str, tuple[dict, datetime | None]] = {}
+    for snap in session.exec(
+        select(PageSnapshot).where(PageSnapshot.tenant_id == tenant_id,
+                                   PageSnapshot.owner == "brand", PageSnapshot.status == "ok")
+        .order_by(col(PageSnapshot.last_seen_at).desc(), col(PageSnapshot.id).desc())
+    ).all():
+        newest.setdefault(snap.url, (dict(snap.features or {}), snap.last_seen_at))
+    for row in session.exec(
+        select(PagePresence).where(PagePresence.tenant_id == tenant_id,
+                                   PagePresence.status == "ok")
+    ).all():
+        if (row.features or {}).get("owned"):
+            newest.setdefault(row.url, (dict(row.features or {}), row.fetched_at))
+
+    def aware(stamp: datetime | None) -> datetime:
+        if stamp is None:
+            return datetime.min.replace(tzinfo=UTC)
+        return stamp if stamp.tzinfo else stamp.replace(tzinfo=UTC)
+
+    best: tuple[datetime, str, PageContext] | None = None
+    for url, (features, seen_at) in newest.items():
+        hits = [c for c in features.get("fact_conflicts") or []
+                if isinstance(c, dict) and c.get("fact_id") == fact_id]
+        if not hits:
+            continue
+        statements = [str(c.get("snippet") or c.get("stated") or "") for c in hits]
+        page = _page_context(url, features, seen_at, [s for s in statements if s])
+        key = (aware(seen_at), url, page)
+        if best is None or key[:2] > best[:2]:
+            best = key
+    return best[2] if best else None
+
+
 def _accuracy_context(session: Session, tenant: Tenant, fact: BrandFact) -> AccuracyGapContext:
+    assert tenant.id is not None and fact.id is not None
     brand = session.exec(
         select(BrandProfile).where(BrandProfile.tenant_id == tenant.id)
     ).first()
@@ -77,18 +155,22 @@ def _accuracy_context(session: Session, tenant: Tenant, fact: BrandFact) -> Accu
     ).all()
     engines: set[str] = set()
     snippets: list[str] = []
-    stated: set[str] = set()
+    # Each wrong value with the engines that stated it, most-stated first.
+    by_stated: dict[str, set[str]] = {}
+    times: Counter[str] = Counter()
     result_ids: list[int] = []
     for f in findings:
         result = session.get(Result, f.result_id)
+        label = _surface_label(str(result.surface)) if result is not None else ""
         if result is not None:
-            engines.add(_surface_label(str(result.surface)))
+            engines.add(label)
             if result.id is not None:
                 result_ids.append(result.id)
         if f.snippet:
             snippets.append(f.snippet)
         if f.stated:
-            stated.add(f.stated)
+            times[f.stated] += 1
+            by_stated.setdefault(f.stated, set()).update([label] if label else [])
 
     domains: list[str] = []
     seen_domains: set[str] = set()
@@ -107,7 +189,7 @@ def _accuracy_context(session: Session, tenant: Tenant, fact: BrandFact) -> Accu
         wrong_claim = fact.expected
         correct_value = fact.label
     else:
-        wrong_claim = ", ".join(sorted(stated)) or "an incorrect value"
+        wrong_claim = ", ".join(sorted(by_stated)) or "an incorrect value"
         correct_value = fact.expected
 
     return AccuracyGapContext(
@@ -118,6 +200,11 @@ def _accuracy_context(session: Session, tenant: Tenant, fact: BrandFact) -> Accu
         engines=sorted(engines),
         snippets=snippets,
         source_domains=domains[:8],
+        fact_label=fact.label,
+        fact_kind=fact.kind,
+        wrong_statements=[(stated, sorted(by_stated[stated]))
+                          for stated, _n in times.most_common()],
+        own_page=_own_page_stating(session, tenant.id, fact.id),
     )
 
 
@@ -137,7 +224,8 @@ def generate_accuracy_draft(session: Session, tenant: Tenant, fact_id: int) -> C
         prompt=build_accuracy_draft_prompt(ctx),
         source_kind="accuracy",
         source_ref=f"fact:{fact_id}",
-        fallback_title=f"The correct facts: {fact.subject}",
+        fallback_title=(f"Edit to {ctx.own_page.url}: {fact.subject}" if ctx.own_page
+                        else f"The correct facts: {fact.subject}"),
     )
 
 
@@ -214,8 +302,12 @@ def _draft(
 
 
 def _shard_context(session: Session, tenant: Tenant, shard: FanoutShard) -> ShardGapContext:
-    """What the drafter needs about a lost shard, read from the re-probe answer
-    itself: how it framed the winners and which sources it cited."""
+    """What the drafter needs about a sub-search whose re-asked answer left
+    the brand out, read from that answer itself (how it framed the winners,
+    which sources it cited) and from what is stored about the pages involved:
+    the cited pages' headings, and the brand's page already cited for the
+    parent question. No network call."""
+    assert tenant.id is not None
     brand = session.exec(
         select(BrandProfile).where(BrandProfile.tenant_id == tenant.id)
     ).first()
@@ -224,6 +316,7 @@ def _shard_context(session: Session, tenant: Tenant, shard: FanoutShard) -> Shar
 
     snippets: list[str] = []
     domains: list[str] = []
+    cited_urls: list[str] = []
     probe = session.get(Result, shard.probe_result_id) if shard.probe_result_id else None
     if probe is not None and probe.raw_uri:
         envelope = read_raw_envelope(probe.raw_uri, session=session) or {}
@@ -243,6 +336,30 @@ def _shard_context(session: Session, tenant: Tenant, shard: FanoutShard) -> Shar
             domain = c.get("domain", "")
             if domain and domain not in domains:
                 domains.append(domain)
+            url = c.get("url", "")
+            if url and url not in cited_urls:
+                cited_urls.append(url)
+
+    cited_pages: list[PageContext] = []
+    for url in cited_urls[:8]:
+        features, seen_at = _stored_page(session, tenant.id, url)
+        if features.get("headings"):
+            cited_pages.append(_page_context(url, features, seen_at))
+    # The brand's page most cited for the parent question in the last 28 days:
+    # the page a new section belongs on, rather than a second page.
+    since = utcnow() - timedelta(days=28)
+    own_cited: Counter[str] = Counter(session.exec(
+        select(col(Citation.url))
+        .join(Result, col(Result.id) == col(Citation.result_id))
+        .where(Citation.tenant_id == tenant.id, Citation.source_category == "brand",
+               Result.query_text == shard.parent_query_text,
+               col(Result.created_at) >= since)
+    ).all())
+    own_page = None
+    if own_cited:
+        url = sorted(own_cited.items(), key=lambda kv: (-kv[1], kv[0]))[0][0]
+        features, seen_at = _stored_page(session, tenant.id, url)
+        own_page = _page_context(url, features, seen_at)
 
     return ShardGapContext(
         brand_name=brand_name,
@@ -252,13 +369,16 @@ def _shard_context(session: Session, tenant: Tenant, shard: FanoutShard) -> Shar
         engine=_surface_label(shard.probe_surface) if shard.probe_surface else "",
         snippets=snippets,
         source_domains=domains[:8],
+        cited_pages=cited_pages,
+        own_page=own_page,
     )
 
 
 def generate_shard_draft(session: Session, tenant: Tenant, shard_id: int) -> ContentDraft:
-    """Close the loop on a lost fan-out shard (§FANOUT_SCORECARD M25c): a brief
-    + draft that answers the sub-query the engine searched. Only for a shard a
-    re-probe actually measured as a miss — never for an unresolved one. Keyed
+    """Close the loop on a fan-out sub-search (§FANOUT_SCORECARD M25c): a brief
+    + draft that answers the sub-query the engine searched. Only for one that
+    was re-asked and whose answer left the brand out (one sample) — never for
+    an unresolved one. Keyed
     by the shard's normalized text so the same shard across runs shares one
     draft."""
     assert tenant.id is not None
@@ -267,7 +387,8 @@ def generate_shard_draft(session: Session, tenant: Tenant, shard_id: int) -> Con
         raise ContentGenUnavailable("no such sub-search for this tenant")
     if shard.source != "reprobed" or shard.brand_present is not False:
         raise ContentGenUnavailable(
-            "only a re-checked sub-search you're absent from gets a brief")
+            "only a sub-search that was re-asked, and whose answer didn't name or cite "
+            "you, gets a brief")
     model, api_key = _require_governed_draft_model(tenant)
 
     ctx = _shard_context(session, tenant, shard)

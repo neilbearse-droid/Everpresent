@@ -379,3 +379,67 @@ def assign_bands(impacts: list[dict]) -> None:
                     else "medium" if seen < BAND_MEDIUM_MASS * total else "low")
         i["band"] = "medium" if tier == "high" and not i.get("measured") else tier
         seen += i["score"]
+
+
+# ---- Recommendation cards (stream E2): the odds behind each play ------------
+#
+# Every `directness`, `severity`, `risk` and `floor` the plays in
+# api/recommendations_service.py are ranked with, named, so the judgement in
+# each can be argued with here and not hunted for in the play code. Each is a
+# judgement, none is calibrated: what they buy is a stable order, and the
+# proof engine measures what a fix did.
+
+# A page job, by what is known about whether the page is found.
+DIRECTNESS_NOT_FOUND = 0.8     # getting found has no reliably tested method
+# The found / not-found diagnosis rests on Google's top 10 for the question as
+# typed only: a proxy, so the fix is credited less than one aimed at what an
+# engine's own answers retrieved.
+DIRECTNESS_PROXY_ONLY = 0.85
+DIRECTNESS_CONTEST_DEFAULT = 0.85  # no history yet on how settled the answer is
+# Only Google's AI answer is missing: a page fix is one input among Google's.
+DIRECTNESS_AIO_ONLY = 0.6
+# ...and where that answer wasn't measured, its audience share spread over the
+# questions is credited at moderate evidence (0.6) times that directness.
+AIO_UNMEASURED_ODDS = 0.6 * DIRECTNESS_AIO_ONLY
+DIRECTNESS_MEMORY = 0.5        # coverage elsewhere reaches a model at its next training
+
+# A wrong fact told to a buyer is worse than being left out.
+SEVERITY_WRONG_FACT = 1.5
+FLOOR_WRONG_FACT_IN_ANSWERS = 0.6
+FLOOR_WRONG_FACT_ON_OWN_PAGE = 1.2
+
+DIRECTNESS_LOST_CITATION = 0.8
+FLOOR_LOST_CITATION = 0.5
+
+# Sub-searches: "absent" is one re-asked answer on one engine, so the fix is
+# credited as a pointer. The share of the question's answers counted as at
+# stake although they name the brand today is larger when that one answer
+# named a rival.
+DIRECTNESS_SUBSEARCH_ONE_SAMPLE = 0.5
+RISK_SUBSEARCH_RIVAL_NAMED = 0.35
+RISK_SUBSEARCH = 0.2
+FLOOR_SUBSEARCH = 0.3
+
+# Third-party sources.
+DIRECTNESS_NO_ROUTE_IN = 0.5   # an article, someone else's video, a reference entry
+DIRECTNESS_ALREADY_LISTED = 0.7  # multiplier: the brand is on the page already
+
+# Site-wide habits: not aimed at particular answers, so credited lightly, and
+# each floor is below any card with a measured cause.
+DIRECTNESS_SITE_SEARCH = 0.25
+FLOOR_SITE_SEARCH = 0.4
+DIRECTNESS_PRIMARY_SOURCES = 0.4
+FLOOR_PRIMARY_SOURCES = 0.3
+DIRECTNESS_OWNED_DOCS = 0.2
+FLOOR_OWNED_DOCS = 0.4
+
+DIRECTNESS_META = 0.5
+FLOOR_META = 0.3
+DIRECTNESS_OBJECTION = 0.5     # the caveat's sources are mostly other people's pages
+
+# The brand's own pages.
+FLOOR_NOINDEX = 0.8
+DIRECTNESS_BRAVE = 0.1         # one page, on one engine
+FLOOR_BRAVE = 0.4
+DIRECTNESS_PAGE_HEALTH = 0.6
+FLOOR_PAGE_HEALTH = 0.4

@@ -1,10 +1,13 @@
 """Site searches: which websites the engines search *inside* (`site:` in their
 sub-searches) while answering your questions, yours against your rivals'.
 
-ChatGPT now sends a share of its sub-searches to one domain, mostly brand
-sites, to check facts at the source. If it checks your rivals' sites and not
-yours, their pages are the ones answering. Read from the sub-searches we
-already store; no extra calls."""
+Some of the sub-searches we store are limited to one domain, often a brand's
+own site. This counts them per site: yours, each rival's, and everyone
+else's. Each rival is reported on its own (`targets`), because the play that
+reads this compares the brand with one rival at a time: every rival pooled
+against one brand is nearly always the bigger number. What a site-limited
+search means for the answer is our reasoning, not measured (api/evidence.py,
+"site_search"). Read from the sub-searches we already store; no extra calls."""
 
 import re
 from collections import Counter, defaultdict

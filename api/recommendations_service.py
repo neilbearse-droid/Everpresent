@@ -37,6 +37,8 @@ from urllib.parse import urlsplit
 
 from sqlmodel import Session, col, select
 
+from api import impact as odds
+from api.engine_weights import FAMILY_LABELS, family_of
 from api.evidence import evidence as _ev
 from api.impact import (
     Reach,
@@ -167,9 +169,12 @@ class Play:
     # One card per job (see _merge_jobs). `page` is the brand's own page the
     # play is about and `kind` what is wrong with it; `also` is the sentence
     # and `also_steps` the steps it adds to another play's card when the two
-    # are the same job. `merged_into` is then that play's gap_ref.
+    # are the same job. `merged_into` is then that play's gap_ref. `job` names
+    # a job that isn't about one page (the site-wide "state your facts on your
+    # own site" plays): plays with the same `job` are one card.
     page: str = ""
     kind: str = ""  # facts | noindex | error | brave | lost
+    job: str = ""
     fact_id: int | None = None
     also: str = ""
     also_steps: list[str] = field(default_factory=list)
@@ -254,11 +259,12 @@ def _own_page_answers(session: Session, uni: Universe) -> dict[str, set[int]]:
     return cached
 
 
+# Names the three indexes that take a recrawl request and nothing about which
+# engine reads which beyond what the "access" claim in api/evidence.py covers.
 _RECRAWL = (
-    "Request a recrawl after the change: IndexNow (Bing, which feeds Copilot and, by most "
-    "accounts, ChatGPT search), URL Inspection in Google Search Console, and Brave's "
-    "submit-a-URL form (Claude's search runs on Brave); ChatGPT and Perplexity have no "
-    "recrawl request"
+    "Request a recrawl after the change: IndexNow for Bing, URL Inspection in Google "
+    "Search Console, and Brave's submit-a-URL form. We know of no recrawl request for "
+    "ChatGPT or Perplexity, so expect those to follow their own crawl"
 )
 
 
@@ -285,20 +291,23 @@ def _query_gaps(
             Query.branded == False,  # noqa: E712
         )
     ).all()
-    # A query is classified per (query_text, surface); collapse to one row per
-    # query DETERMINISTICALLY (lowest surface code wins) rather than last-wins
-    # over an unordered result set, so the web_search-vs-training branch a query
-    # takes doesn't flip between runs (§audit low).
-    # Prefer a row that actually has a web-search classification (the AIO
-    # pass can create placeholder rows with an empty one), then the lowest
-    # surface code as TEXT — Postgres orders a native enum by declaration
-    # order, which would pick a different row than SQLite.
-    classifications: dict[str, QueryClassification] = {}
+    # A question is classified per (question, engine): whether THAT engine
+    # searches for it or answers from memory. One engine's label says nothing
+    # about another's, so the branch is decided per engine family below. Where
+    # a family has more than one classified surface, the lowest surface code
+    # as TEXT decides (Postgres orders a native enum by declaration order,
+    # which would pick a different row than SQLite). Rows the AIO pass made
+    # as placeholders carry an empty label and are skipped.
+    likelihood: dict[tuple[str, str], str] = {}
+    aio_rows: dict[str, QueryClassification] = {}
     rows = session.exec(
         select(QueryClassification).where(QueryClassification.tenant_id == tenant_id)
     ).all()
-    for c in sorted(rows, key=lambda r: (not r.web_search_likelihood, str(r.surface))):
-        classifications.setdefault(c.query_text, c)
+    for c in sorted(rows, key=lambda r: str(r.surface)):
+        aio_rows.setdefault(c.query_text, c)
+        if c.web_search_likelihood:
+            likelihood.setdefault((c.query_text, family_of(str(c.surface))),
+                                  c.web_search_likelihood)
 
     # Every ok search answer from the LATEST run that measured each
     # (query_text, surface) — all personas and locations of that run, not one
@@ -352,20 +361,33 @@ def _query_gaps(
         named = {str(r.surface) for r in answer_results if r.id in brand_mentioned_ids}
         answer_gap = bool(measured) and len(named) * 3 < len(measured)
         presence = {"named": sorted(named), "missing": sorted(measured - named)}
-        classification = classifications.get(query.text)
-        if answer_gap and classification and classification.web_search_likelihood:
-            if classification.web_search_likelihood in ("very_likely", "likely"):
-                active_gaps[(query.text, "web_search")] = presence
-            elif classification.web_search_likelihood == "unlikely":
-                active_gaps[(query.text, "training")] = presence
-            # "possible" is ambiguous — no prescription (§6.4 matrix maps
-            # clear classifications only).
+        if answer_gap:
+            # Each engine that leaves the brand out goes to the branch its own
+            # label says: it searches for this question (a page can win it) or
+            # it answers from memory (a page can't). "possible" and engines
+            # with no label get no prescription: not enough to say which.
+            searching, memory = [], []
+            for surface in presence["missing"]:
+                fam = family_of(surface)
+                label = ("very_likely" if fam in _SEARCH_BY_DESIGN
+                         else likelihood.get((query.text, fam), ""))
+                if label in ("very_likely", "likely"):
+                    searching.append(surface)
+                elif label == "unlikely":
+                    memory.append(surface)
+            for branch, surfaces in (("web_search", searching), ("training", memory)):
+                if surfaces:
+                    active_gaps[(query.text, branch)] = {
+                        "named": presence["named"], "missing": surfaces,
+                        "families": sorted({family_of(x) for x in surfaces})}
 
         # AIO branch: the Overview dominates and cites none of our domains.
-        if classification and classification.google_aio_source_type in (
-            "aio_dominant",
-            "aio_plus_organic",
-        ):
+        # The Overview's type is written onto every row of the question, so
+        # any of them carries it.
+        classification = aio_rows.get(query.text)
+        # Whether an Overview appeared and what it cited are measured; its
+        # "type" is an uncalibrated rule, so the branch no longer reads it.
+        if classification and classification.google_aio_triggered:
             cited = classification.google_aio_signals.get("cited_domains", [])
             if not any(domain_is_owned(d, brand_domains) for d in cited):
                 active_gaps[(query.text, "aio")] = presence
@@ -377,12 +399,30 @@ def _query_gaps(
 
 _CHATGPT_SURFACES = {"openai_api", "chatgpt_web"}
 _GOOGLE_AI = ("google_aio", "google_ai_mode")
+# Engines that answer from a search by construction and report no per-answer
+# search count we could classify: Google's AI Mode is a mode of Google Search.
+_SEARCH_BY_DESIGN = ("google_ai_mode",)
 
 # How squarely a page fix acts, by how settled the answer is (Action Plan's
 # contestability): an answer whose named brands keep changing is still being
 # decided; one that names the same brands every run is harder to enter.
-_CONTEST_DIRECTNESS = {"winnable now": 1.0, "contested": 0.85, "needs history": 0.85,
-                       "locked in": 0.5}
+_CONTEST_DIRECTNESS = {"winnable now": 1.0, "contested": 0.85,
+                       "needs history": odds.DIRECTNESS_CONTEST_DEFAULT, "locked in": 0.5}
+
+
+def _probe_note(shard: FanoutShard) -> str:
+    """What was measured for a sub-search, in the words every card uses. A
+    sub-search marked absent is ONE answer: the sub-search asked on its own,
+    once, on one engine, and that answer neither named nor cited the brand.
+    It is not a reading of what the search returns."""
+    from api.dashboards_service import _surface_label
+
+    if shard.brand_present is None:
+        return "not re-asked yet"
+    engine = _surface_label(shard.probe_surface) if shard.probe_surface else "the engine"
+    if shard.brand_present:
+        return f"asked on its own, {engine}'s answer named or cited you (1 sample)"
+    return f"asked on its own, {engine}'s answer didn't name or cite you (1 sample)"
 
 
 def _query_context(session: Session, tenant_id: int) -> dict[str, dict]:
@@ -398,7 +438,7 @@ def _query_context(session: Session, tenant_id: int) -> dict[str, dict]:
     ctx: dict[str, dict] = {}
 
     def entry(q: str) -> dict:
-        return ctx.setdefault(q, {"rivals": {}, "sources": {}, "subs": []})
+        return ctx.setdefault(q, {"rivals": {}, "sources": {}, "subs": [], "sub_notes": {}})
 
     if q_of:
         for rid, name, etype in session.exec(
@@ -429,12 +469,15 @@ def _query_context(session: Session, tenant_id: int) -> dict[str, dict]:
             )).all(),
             key=lambda x: -x.reach,
         ):
-            entry(sh.parent_query_text)["subs"].append(sh.shard_text)
+            e = entry(sh.parent_query_text)
+            e["subs"].append(sh.shard_text)
+            e["sub_notes"][sh.shard_text] = _probe_note(sh)
 
     def top(d: dict[str, int]) -> list[str]:
         return [k for k, _n in sorted(d.items(), key=lambda kv: (-kv[1], kv[0]))]
 
-    return {q: {"rivals": top(e["rivals"]), "sources": top(e["sources"]), "subs": e["subs"]}
+    return {q: {"rivals": top(e["rivals"]), "sources": top(e["sources"]), "subs": e["subs"],
+                "sub_notes": e["sub_notes"]}
             for q, e in ctx.items()}
 
 
@@ -445,9 +488,11 @@ def _query_plays(
     gap and a Google AI Overview gap on the same question are one job (the
     same page), so they are one play; the sub-searches behind the question
     are its checklist. Questions engines answer from memory can't be won
-    with a page, so they are gathered into one long-term play."""
+    with a page, so they are gathered into one long-term play. Each branch
+    is about the engines it applies to: a question that ChatGPT searches for
+    and Claude answers from memory is on both cards, each with its engines."""
     from api.dashboards_service import _surface_label
-    from api.retrieval_service import Retrieval, retrieval_by_question
+    from api.retrieval_service import GOOGLE_FAMILIES, Retrieval, retrieval_by_question
 
     uni = uni or Universe(session, tenant_id)
     briefs = {b["query"]: b for b in plan.get("briefs", [])}
@@ -462,11 +507,11 @@ def _query_plays(
         [q for q, br in by_query.items() if "web_search" in br or "aio" in br])
 
     plays: list[Play] = []
-    memory: list[str] = []
+    memory: dict[str, list[str]] = {}  # question -> engine families answering from memory
     for query_text in sorted(by_query):
         branches = by_query[query_text]
         if "training" in branches:
-            memory.append(query_text)
+            memory[query_text] = list(branches["training"].get("families") or [])
         search_gap, aio_gap = "web_search" in branches, "aio" in branches
         if not (search_gap or aio_gap):
             continue
@@ -474,6 +519,11 @@ def _query_plays(
         presence = branches[branch]
         missing = [_surface_label(x) for x in presence["missing"]]
         named_on = [_surface_label(x) for x in presence["named"]]
+        # The engines this card is about: the ones that search for the
+        # question and leave the brand out, and Google's AI answer when that
+        # is missing too.
+        search_fams: list[str] = list(presence.get("families") or []) if search_gap else []
+        card_fams: list[str] = sorted({*search_fams, *(("google_aio",) if aio_gap else ())})
         b = briefs.get(query_text) or {}
         c = context.get(query_text) or {}
         rivals = b.get("competitors_winning") or c.get("rivals") or []
@@ -481,6 +531,7 @@ def _query_plays(
         # related questions is not what "engines search" means.
         subs = c.get("subs") or (
             b.get("subtopics") if b.get("subtopics_source") == "observed" else []) or []
+        sub_notes: dict[str, str] = c.get("sub_notes") or {}
         cit = b.get("citability") or {}
         your_page = ((cit.get("your_page") or {}).get("url") or "") if cit.get("ready") else ""
         page_gaps = [g for g in (cit.get("gaps") or [])
@@ -489,26 +540,46 @@ def _query_plays(
         contest = (b.get("contestability") or {}).get("label", "needs history")
 
         if search_gap:
-            text = f'AI answers for "{query_text}" search the web and mostly leave you out'
+            one = len(missing) == 1
+            text = (f"{_join(missing, 4)} search{'es' if one else ''} the web for "
+                    f"“{query_text}” and leave{'s' if one else ''} you out")
             text += f"; {_join(rivals)} show up instead." if rivals else "."
             if named_on:
-                text += (f" You're named on {_join(named_on, 4)} but missing on "
-                         f"{_join(missing, 4)}.")
+                text += f" You're named on {_join(named_on, 4)}."
+            if query_text in memory:
+                text += (f" {_join([FAMILY_LABELS.get(f, f) for f in memory[query_text]], 4)} "
+                         "answer it from memory; a page won't change those (see the memory "
+                         "card).")
             if aio_gap:
                 text += " Google's AI Overview answers it without citing you."
         else:
             text = f'Google\'s AI Overview answers "{query_text}" without citing you'
             text += f"; it names {_join(rivals)}." if rivals else "."
         r = look.get(query_text) or Retrieval()
-        if r.facts():
-            text += f" {r.facts()}"
-        page = your_page or (r.page if r.verdict == "found" else "")
+        verdict, basis = r.judge(card_fams)
+        # Only Google's top 10 for the question as typed speaks: a proxy. The
+        # card keeps the weaker grade and says what it rests on.
+        proxy = basis == "google"
+        if r.facts(card_fams):
+            text += f" {r.facts(card_fams)}"
+        if proxy:
+            text += (" That Google ranking is the only evidence here"
+                     + ("." if set(card_fams) <= set(GOOGLE_FAMILIES) else
+                        "; it speaks for Google's own AI answers and only loosely for the "
+                        "other engines.")
+                     + " Treat the diagnosis as a first guess.")
+        page = your_page or (r.page if verdict == "found" else "")
+        check_elsewhere = (
+            "Check the other indexes before you start: search the question on Bing and on "
+            "search.brave.com. Google's top 10 is the only ranking we captured")
 
         steps: list[str] = []
-        if r.verdict == "not_found":
+        if verdict == "not_found":
             # The page isn't among what engines retrieve: search work first.
             title = f"Get a page of yours found for “{query_text}”"
-            claim = "retrieval"
+            claim = "retrieval_proxy" if proxy else "retrieval"
+            if proxy:
+                steps.append(check_elsewhere)
             steps += [
                 "Pick the one page that should answer this question, or write it if none "
                 "does. Use the buyer's wording in its title and first lines",
@@ -520,10 +591,12 @@ def _query_plays(
                 steps.append("Make it answer the searches engines run for this question, each "
                              f"under its own heading: {_join(subs, 4)}")
             steps.append("Link to it from your related pages, so crawlers and readers reach it")
-        elif r.verdict == "found":
+        elif verdict == "found":
             # Found, and passed over: what the page says decides.
             title = f"Rework {_short_path(page, 36)} so engines cite it for “{query_text}”"
-            claim = "relevance"
+            claim = "relevance_proxy" if proxy else "relevance"
+            if proxy:
+                steps.append(check_elsewhere)
             steps.append(f"Answer the question directly in the first lines of "
                          f"{_short_path(page)}, in the buyer's words")
             if subs:
@@ -554,7 +627,7 @@ def _query_plays(
         if aio_gap:
             steps.append("For Google's AI answer, check the page is indexed and "
                          "snippet-eligible (no nosnippet; content in the HTML, not only in "
-                         "scripts). Skip special AI markup: Google says none is needed")
+                         "scripts). We know of no special AI markup it needs")
         if b.get("spam_risk"):
             steps.append("Don't answer it with your own ranked 'best X' list (see Don'ts)")
         steps.append("Mark this done the day it goes live: the fix is then measured against "
@@ -564,18 +637,20 @@ def _query_plays(
         if page:
             targets.append({"kind": "Your page", "label": _short_path(page), "url": page,
                             "note": ("already cited for this question" if your_page
-                                     else "found for this question")})
+                                     else "in Google's top 10 for this question" if proxy
+                                     else "retrieved or cited for this question")})
         if r.google_known:
             targets.append({"kind": "Google rank",
                             "label": f"#{r.google_rank}" if r.google_rank
                             else f"not in the top {10}",
                             **({"url": r.google_url} if r.google_url else {}),
-                            "note": "organic results for this question"})
-        if r.found_answers:
-            targets.append({"kind": "Found by", "label": _join(r.found_by, 4),
-                            "detail": f"{r.found_answers} of {r.answers} answers"})
-        targets += [{"kind": "Sub-question", "label": s, "note": "you're absent from its results"}
-                    for s in subs[:5]]
+                            "note": "organic results for this question as typed"})
+        targets += [{"kind": "Found by", "label": e.label,
+                     "detail": f"{e.found_answers} of {e.answers} answers"}
+                    for _f, e in sorted(r.engines.items()) if e.found_answers]
+        targets += [{"kind": "Sub-question", "label": sub,
+                     **({"note": sub_notes[sub]} if sub_notes.get(sub) else {})}
+                    for sub in subs[:5]]
         targets += [{"kind": "Cited instead", "label": _short_path(w), "url": w}
                     for w in winners[:3]]
 
@@ -587,11 +662,15 @@ def _query_plays(
             speed="weeks", targets=targets, page=_path_of(page) if page else "")
         # Getting found has no reliably tested method (api/evidence.py,
         # "retrieval"), so a fix there is credited less than one on a page
-        # that is already found.
-        directness = _CONTEST_DIRECTNESS.get(contest, 0.85) * (
-            0.8 if r.verdict == "not_found" else 1.0)
+        # that is already found; a diagnosis read off the proxy, less again.
+        directness = _CONTEST_DIRECTNESS.get(contest, odds.DIRECTNESS_CONTEST_DEFAULT) * (
+            odds.DIRECTNESS_NOT_FOUND if verdict == "not_found" else 1.0) * (
+            odds.DIRECTNESS_PROXY_ONLY if proxy else 1.0)
         if search_gap:
-            _rank(p, uni, uni.for_query(query_text), directness=directness)
+            # Ranked on the answers of the engines the card is about, not on
+            # every engine's answers to the question.
+            fams = {*search_fams, *(_GOOGLE_AI if aio_gap else ())}
+            _rank(p, uni, uni.for_query(query_text, fams or None), directness=directness)
         else:
             # Only Google's AI answer is missing: its answers to this question
             # are the reach. Where the Overview was read off the results page
@@ -599,23 +678,28 @@ def _query_plays(
             # spread over the questions.
             ids = uni.for_query(query_text, _GOOGLE_AI)
             floor = (100 * sum(uni.family_share.get(f, 0.0) for f in _GOOGLE_AI)
-                     / max(1, uni.questions) * 0.6 * 0.6)
-            _rank(p, uni, ids, directness=0.6, floor=round(floor, 2),
+                     / max(1, uni.questions) * odds.AIO_UNMEASURED_ODDS)
+            _rank(p, uni, ids, directness=odds.DIRECTNESS_AIO_ONLY, floor=round(floor, 2),
                   basis="" if ids else "Google shows an AI Overview for this question and "
                                        "cites none of your pages.")
         plays.append(p)
 
     if memory:
-        listed = [f"“{q}”" for q in memory]
-        more = f" and {len(memory) - 3} more" if len(memory) > 3 else ""
-        ids = [i for q in memory for i in uni.for_query(q)]
-        n = len(memory)
+        questions = sorted(memory)
+        listed = [f"“{q}”" for q in questions]
+        more = f" and {len(questions) - 3} more" if len(questions) > 3 else ""
+        ids = [i for q in questions for i in uni.for_query(q, memory[q] or None)]
+        n = len(questions)
+        fams = sorted({f for q in questions for f in memory[q]},
+                      key=lambda f: FAMILY_LABELS.get(f, f))
+        who = _join([FAMILY_LABELS.get(f, f) for f in fams], 4) or "Engines"
         p = Play(
             "training:memory", "training",
             f"Build coverage for {n} question{'s' if n != 1 else ''} engines answer from "
             "memory",
-            f"Engines answer {', '.join(listed[:3])}{more} from memory, without searching, "
-            "and mostly leave you out. A new page won't change these answers.",
+            f"{who} answer{'s' if len(fams) == 1 else ''} {', '.join(listed[:3])}{more} from "
+            "memory, without searching, and leave"
+            f"{'s' if len(fams) == 1 else ''} you out. A new page won't change these answers.",
             0, *_ev("training"),
             ["Earn coverage in the sources models learn from: independent reviews, trade "
              "press and reference entries (Third-party mentions lists the ones cited today)",
@@ -623,8 +707,10 @@ def _query_plays(
              "Expect movement only when a new model version ships"],
             link="/dashboard/action-plan", category="third_party", control="earn",
             effort="weeks", speed="model",
-            targets=[{"kind": "Question", "label": q} for q in memory[:8]])
-        plays.append(_rank(p, uni, ids, directness=0.5))
+            targets=[{"kind": "Question", "label": q,
+                      "detail": _join([FAMILY_LABELS.get(f, f) for f in memory[q]], 4)}
+                     for q in questions[:8]])
+        plays.append(_rank(p, uni, ids, directness=odds.DIRECTNESS_MEMORY))
     return plays
 
 
@@ -710,8 +796,8 @@ def _accuracy_plays(
         whose = "answers about you" if base is about_you else "measured answers"
         basis = (f"Stated wrong in {reach.answers} of the {len(base):,} {whose} in the last "
                  f"28 days ({engines_phrase(reach.families)}).") if reach.answers else ""
-        plays.append(_rank(p, base, reach=reach, severity=1.5, floor=0.6, basis=basis,
-                           at_stake=True))
+        plays.append(_rank(p, base, reach=reach, severity=odds.SEVERITY_WRONG_FACT,
+                           floor=odds.FLOOR_WRONG_FACT_IN_ANSWERS, basis=basis, at_stake=True))
     return plays
 
 
@@ -981,8 +1067,8 @@ def _refresh_plays(
                          f"{'this question' if len(asked) == 1 else 'these questions'} "
                          f"({engines_phrase(reach.families)}); the latest run cites it for "
                          "none of them.")
-        plays.append(_rank(p, uni, reach=reach, directness=0.8, floor=0.5, basis=basis,
-                           at_stake=True))
+        plays.append(_rank(p, uni, reach=reach, directness=odds.DIRECTNESS_LOST_CITATION,
+                           floor=odds.FLOOR_LOST_CITATION, basis=basis, at_stake=True))
     return plays
 
 
@@ -990,10 +1076,16 @@ def _subquery_plays(
     session: Session, tenant_id: int, uni: Universe | None = None,
     covered: frozenset[str] = frozenset(),
 ) -> list[Play]:
-    """Sub-searches where the brand is absent, per parent question. Questions
-    that already have a page play carry their sub-questions there, so only
-    the rest (named in the answer, absent from the searches behind it) get a
-    play of their own."""
+    """Sub-searches that, asked on their own, got an answer without the
+    brand, per parent question. Questions that already have a page play
+    carry their sub-questions there, so only the rest (named in the answer,
+    missing from the re-asked sub-searches behind it) get a play of their own.
+
+    What "missing" means here is narrow, and the card says it: each
+    sub-search was asked once, on one engine (the cheapest that issued it),
+    and that one answer neither named nor cited the brand. Nothing was read
+    of what the search itself returns. So the play is graded as our
+    reasoning and credited as a pointer (api.impact)."""
     last = session.exec(
         select(col(FanoutShard.run_id)).where(FanoutShard.tenant_id == tenant_id)
         .order_by(col(FanoutShard.run_id).desc()).limit(1)
@@ -1012,37 +1104,49 @@ def _subquery_plays(
             by_parent.setdefault(sh.parent_query_text, []).append(sh)
     if not by_parent:
         return []
+    from api.dashboards_service import _surface_label
+
     uni = uni or Universe(session, tenant_id)
     plays = []
     for parent, group in by_parent.items():
         group.sort(key=lambda x: (-x.reach, x.shard_norm))
         winners = sorted({w for sh in group for w in (sh.winners or [])})
         listed = [f"“{sh.shard_text}”" for sh in group[:5]]
+        engines = sorted({_surface_label(sh.probe_surface) for sh in group if sh.probe_surface})
+        who = _join(engines) or "the engine"
+        one = len(group) == 1
         p = Play(
             f"subquery:{parent}", "subquery",
             f"Cover the sub-questions behind “{parent}”",
             f"To answer “{parent}”, engines also search {_join(listed, 5)}"
             + (f" (and {len(group) - 5} more)" if len(group) > 5 else "")
-            + ". You're absent from those results"
-            + (f"; {_join(winners)} {'appears' if len(winners) == 1 else 'appear'}."
-               if winners else "."),
+            + f". Asked on its own, {who}'s answer to "
+            + ("it" if one else "each")
+            + " didn't name or cite you (1 sample"
+            + ("" if one else " each") + ")"
+            + (f"; {'it' if one else 'they'} named or cited {_join(winners)}." if winners
+               else "."),
             0, *_ev("subsearch"),
             ["Answer each sub-question in its own section (or page), first lines under "
              "a clear heading",
              "State the facts they ask about explicitly: numbers, prices, dates",
-             "Check which pages rank for them and whether you can be listed there"],
+             "Search each one yourself and see which pages come up: one re-asked answer "
+             "doesn't show what the search returns"],
             query_text=parent, link="/dashboard/fanout", category="content", control="own",
             effort="days", speed="weeks",
             targets=[{"kind": "Sub-question", "label": sh.shard_text,
-                      "note": (f"{_join(list(sh.winners), 2)} "
-                               f"{'appears' if len(sh.winners) == 1 else 'appear'}"
-                               if sh.winners else "you're absent")}
+                      "note": _probe_note(sh) + (
+                          f"; it named or cited {_join(list(sh.winners), 2)}"
+                          if sh.winners else "")}
                      for sh in group[:6]])
-        # The sub-searches decide which pages the answer is written from, so
-        # a quarter of the question's answers count as at stake even where
-        # the brand is named today; rivals on those results make it likelier.
-        plays.append(_rank(p, uni, uni.for_query(parent), directness=0.7,
-                           risk=0.35 if winners else 0.2, floor=0.3))
+        # One re-asked answer per sub-search: a pointer. A share of the
+        # question's answers still counts as at stake where the brand is
+        # named today, larger when that one answer named a rival.
+        plays.append(_rank(p, uni, uni.for_query(parent),
+                           directness=odds.DIRECTNESS_SUBSEARCH_ONE_SAMPLE,
+                           risk=(odds.RISK_SUBSEARCH_RIVAL_NAMED if winners
+                                 else odds.RISK_SUBSEARCH),
+                           floor=odds.FLOOR_SUBSEARCH))
     plays.sort(key=lambda p: (-p.impact["score"], p.gap_ref))
     return plays[:6]
 
@@ -1179,7 +1283,7 @@ def _source_play(s: dict, uni: Universe, crawled: dict[str, PagePresence]) -> Pl
         branch, category, control, effort, speed = (
             "press", "third_party", "earn", "weeks", "months")
         evidence, why = _ev("earned")
-        directness = 0.5  # a published article isn't edited to add a brand
+        directness = odds.DIRECTNESS_NO_ROUTE_IN  # a published article isn't edited
         title = f"Give {domain} a reason to cover you"
         text += " These are articles, not lists, so they won't be edited to add you."
         steps = [
@@ -1208,7 +1312,7 @@ def _source_play(s: dict, uni: Universe, crawled: dict[str, PagePresence]) -> Pl
         branch, category, control, effort, speed = (
             "video", "community", "own", "weeks", "months")
         evidence, why = _ev("community")
-        directness = 0.5  # your own video still has to be the one that gets cited
+        directness = odds.DIRECTNESS_NO_ROUTE_IN  # your own video still has to get cited
         title = f"Publish video answers where AI cites {domain}"
         steps = [
             "You can't get into someone else's video, so make your own for these questions: "
@@ -1222,7 +1326,7 @@ def _source_play(s: dict, uni: Universe, crawled: dict[str, PagePresence]) -> Pl
         branch, category, control, effort, speed = (
             "reference", "third_party", "influence", "days", "months")
         evidence, why = _ev("reference")
-        directness = 0.5
+        directness = odds.DIRECTNESS_NO_ROUTE_IN
         title = "Check your Wikipedia and Wikidata entries"
         steps = [
             "Check whether you have an entry at all. Without independent press coverage "
@@ -1247,7 +1351,7 @@ def _source_play(s: dict, uni: Universe, crawled: dict[str, PagePresence]) -> Pl
         ]
     if on_page and kind in ("review", "list", "listing"):
         steps.insert(0, already)
-        directness *= 0.7
+        directness *= odds.DIRECTNESS_ALREADY_LISTED
     p = Play(f"source:{domain}", branch, title, text, 0, evidence, why, steps,
              link="/dashboard/citations", category=category, control=control,
              effort=effort, speed=speed, targets=targets)
@@ -1281,40 +1385,62 @@ def _source_plays(
     return kept
 
 
-SITE_SEARCH_MIN = 5  # rival site searches before the gap is worth a play
+SITE_SEARCH_MIN = 5    # searches inside ONE rival's sites before it is worth a play
+SITE_SEARCH_RATIO = 2  # ...and at least this many times the searches inside yours
+
+# Steps the site-wide "state your facts on your own site" plays share, worded
+# once so that when two of them fire they fold into one card (_merge_jobs)
+# without saying the same thing twice.
+_STEP_FACTS_IN_TEXT = ("Put prices, plans and policies in page text with an updated date, not "
+                       "only in images or scripts")
+_STEP_PUBLIC_PAGES = ("Make sure help, docs and pricing pages are public HTML that AI search "
+                      "bots can reach (AI Agents tab)")
+_SITEWIDE_JOB = "own_site_facts"
 
 
 def _site_search_play(
     session: Session, tenant_id: int, uni: Universe | None = None
 ) -> list[Play]:
-    """Engines check rivals' sites far more often than yours while answering."""
+    """Engines search inside one rival's site materially more than inside
+    the brand's. Compared rival by rival: all rivals pooled against one brand
+    is nearly always the bigger number, whatever the engines do."""
     from api.site_search_service import site_searches
 
     s = site_searches(session, tenant_id)
-    if not s["has_domains"] or s["rivals"] < SITE_SEARCH_MIN or s["rivals"] < 2 * s["owned"]:
+    if not s["has_domains"]:
+        return []
+    ahead = [t for t in s["targets"] if t["kind"] == "competitor"
+             and t["count"] >= SITE_SEARCH_MIN
+             and t["count"] >= SITE_SEARCH_RATIO * max(s["owned"], 1)]
+    if not ahead:
         return []
     uni = uni or Universe(session, tenant_id)
-    rivals = [t for t in s["targets"] if t["kind"] == "competitor"][:3]
-    asks = [a for t in rivals for a in t["top_asks"]][:4]
+    top, others = ahead[0], ahead[1:3]
+    asks = top["top_asks"][:4]
+    times = f"{s['owned']} time{'s' if s['owned'] != 1 else ''}"
+    also_ahead = [f"{t['name']}'s ({t['count']})" for t in others]
     p = Play(
         "site_search:rivals", "owned",
-        "Answer on your site what engines look up on rivals' sites",
-        f"While answering your questions, engines searched inside "
-        f"{_join([t['name'] for t in rivals])}'s sites {s['rivals']} times and inside yours "
-        f"{s['owned']} "
-        f"time{'s' if s['owned'] != 1 else ''} in the last {s['days']} days."
-        + (f" They looked for {_join([f'“{a}”' for a in asks], 4)}." if asks else ""),
+        f"Answer on your site what engines look up on {top['name']}'s site",
+        f"While answering your questions, engines searched inside {top['name']}'s sites "
+        f"{top['count']} times and inside yours {times} in the last {s['days']} days."
+        + (f" Also {_join(also_ahead)}." if also_ahead else "")
+        + (f" On {top['name']}'s they looked for {_join([f'“{a}”' for a in asks], 4)}."
+           if asks else ""),
         0, *_ev("site_search"),
-        ["Check each thing they look up on rivals' sites, and make sure a page on your site "
-         "answers it plainly in the first lines",
-         "Put prices, plans and policies in page text with an updated date, not only in "
-         "images or scripts",
-         "Confirm the AI search bots can reach those pages (AI Agents tab)"],
+        [f"Check each thing engines look up on {top['name']}'s site (listed), and make sure "
+         "a page on your site answers it plainly in the first lines",
+         _STEP_FACTS_IN_TEXT, _STEP_PUBLIC_PAGES],
         link="/dashboard/pages", category="content", control="own", effort="days",
-        speed="weeks",
-        targets=[{"kind": "Looked up on a rival's site", "label": a} for a in asks])
+        speed="weeks", job=_SITEWIDE_JOB,  # always carries the card (_JOB_ORDER)
+        targets=[{"kind": "Looked up on a rival's site", "label": a, "note": top["name"]}
+                 for a in asks]
+        + [{"kind": "Site searched", "label": t["name"], "detail": f"{t['count']}×"}
+           for t in ahead[:3]]
+        + [{"kind": "Site searched", "label": "Your site", "detail": f"{s['owned']}×"}])
     # Site-limited searches are measured on ChatGPT's answers.
-    return [_rank(p, uni, uni.for_families(("chatgpt",)), directness=0.25, floor=0.4)]
+    return [_rank(p, uni, uni.for_families(("chatgpt",)),
+                  directness=odds.DIRECTNESS_SITE_SEARCH, floor=odds.FLOOR_SITE_SEARCH)]
 
 
 RESEARCH_MIN = 3  # research citations before the play fires
@@ -1342,25 +1468,30 @@ def _research_play(
         return []
     uni = uni or Universe(session, tenant_id)
     top = [d for d, _c in research.most_common(4)]
+    # Only the counts are stated: what engines prefer to cite is not something
+    # measured here, and the registry's claim says which part is reasoning.
+    measured = (f"answers to your questions cite studies and official data: {_join(top, 4)} "
+                f"({n} of {len(domains)} citations in the latest run).")
+    link_step = ("On pages that make a claim (ingredients, results, safety, prices), link the "
+                 "study or official source behind it, and say what it found in plain words")
     p = Play(
         "sources:research", "evidence", "Back your claims with primary evidence",
-        f"Answers to your questions cite studies and official data: {_join(top, 4)} "
-        f"({n} of {len(domains)} citations). Engines tend to cite the original source of a "
-        "fact over pages that summarize it.",
-        0, *_ev("extractable"),
-        ["On pages that make a claim (ingredients, results, safety, prices), link the study "
-         "or official source behind it, and say what it found in plain words",
+        measured[0].upper() + measured[1:],
+        0, *_ev("primary_sources"),
+        [link_step,
          "Publish your own data where you have it: tests, surveys, product data, with "
          "method and date",
          "Don't overstate what a study shows; health and safety claims need review before "
          "publishing"],
         link="/dashboard/citations", category="content", control="own", effort="days",
-        speed="weeks",
+        speed="weeks", job=_SITEWIDE_JOB,
+        also="Also, " + measured, also_steps=[link_step],
         targets=[{"kind": "Primary source cited", "label": d,
                   "detail": f"{research[d]}×"} for d in top])
     cited = {rid for rid, domain, _url, _cat in _citations(session, uni)
              if domain and classify_source_type(domain) == "research"}
-    return [_rank(p, uni, cited, directness=0.4, floor=0.3)]
+    return [_rank(p, uni, cited, directness=odds.DIRECTNESS_PRIMARY_SOURCES,
+                  floor=odds.FLOOR_PRIMARY_SOURCES)]
 
 
 # Muse steps, shared: the Meta AI play carries the first two for brands that
@@ -1424,16 +1555,18 @@ def _meta_play(session: Session, tenant_id: int, uni: Universe | None = None) ->
                  "fetches pages when a user's request needs them"],
                 link="/dashboard/engines", category="platforms", control="own",
                 effort="days", speed="weeks")
-        plays.append(_rank(p, uni, ids, directness=0.5, floor=0.3))
+        plays.append(_rank(p, uni, ids, directness=odds.DIRECTNESS_META,
+                           floor=odds.FLOOR_META))
     return plays
 
 
 def _owned_docs_play(
     session: Session, tenant_id: int, plan: dict, uni: Universe | None = None
 ) -> list[Play]:
-    """ChatGPT shifted to searching inside brand sites in August 2026; if its
-    answers rarely cite the brand's own pages, the help/docs/pricing pages are
-    the cheapest lever for that engine."""
+    """ChatGPT's answers to the brand's questions rarely cite the brand's own
+    pages. Help, docs and pricing pages are where a brand states its facts,
+    so they are the place to start; that is our reasoning (api/evidence.py,
+    "owned_docs"), and the card states only the measured share."""
     from api.dashboards_service import _latest_results_by_variant
 
     # Agent coding prompts count here: they are where docs get cited most.
@@ -1448,24 +1581,30 @@ def _owned_docs_play(
     ).all()
     if len(cats) < 20:
         return []
-    share = sum(1 for c in cats if c == "brand") / len(cats)
+    own = sum(1 for c in cats if c == "brand")
+    share = own / len(cats)
     if share >= 0.10:
         return []
     uni = uni or Universe(session, tenant_id)
+    measured = (f"{own} of ChatGPT's {len(cats)} citations on your questions in the latest "
+                "run point at your own site.")
     p = Play(
         "owned:chatgpt_docs", "owned",
         "Make your help, docs and pricing pages ChatGPT-ready",
-        ("None" if share == 0 else f"Only {round(100 * share)}%")
-        + " of ChatGPT's citations on your questions point at your own site, and help "
-        "centers and product docs are the brand pages it now cites most.",
+        measured,
         0, *_ev("owned_docs"),
-        ["Make sure help-center, docs and pricing pages are public, crawlable HTML",
-         "One page per real customer question, answer first, facts explicit",
+        [_STEP_PUBLIC_PAGES,
+         "One page per real customer question, answer first",
+         _STEP_FACTS_IN_TEXT,
          "Keep plan names, prices and limits identical across pricing, docs and help"],
         link="/dashboard/citations", category="content", control="own", effort="days",
-        speed="weeks")
+        speed="weeks", job=_SITEWIDE_JOB, also=measured,
+        also_steps=[_STEP_PUBLIC_PAGES, _STEP_FACTS_IN_TEXT,
+                    "Keep plan names, prices and limits identical across pricing, docs and "
+                    "help"])
     # A site-wide habit, not a fix aimed at particular answers.
-    return [_rank(p, uni, uni.for_families(("chatgpt",)), directness=0.2, floor=0.4)]
+    return [_rank(p, uni, uni.for_families(("chatgpt",)),
+                  directness=odds.DIRECTNESS_OWNED_DOCS, floor=odds.FLOOR_OWNED_DOCS)]
 
 
 OBJECTION_MIN_ANSWERS = 5  # fewer answers than this is a turn of phrase, not a pattern
@@ -1546,8 +1685,8 @@ def _objection_plays(
         reach = uni_all.reach(ids, problem=lambda _a: True)
         basis = (f"Said in {reach.answers} of the {named:,} answers that name you in the last "
                  f"28 days ({engines_phrase(reach.families)}).") if reach.answers else ""
-        plays.append(_rank(p, uni_all, reach=reach, directness=0.5, basis=basis,
-                           at_stake=True))
+        plays.append(_rank(p, uni_all, reach=reach, directness=odds.DIRECTNESS_OBJECTION,
+                           basis=basis, at_stake=True))
     return plays
 
 
@@ -1643,7 +1782,8 @@ def _own_page_plays(
             data={"path": r["path"], "said": said, "rule": rule, "fix": fix})
         own_play.add(p.page)
         reach = citing(r["path"])
-        plays.append(_rank(p, uni_all, reach=reach, severity=1.5, floor=1.2, at_stake=True,
+        plays.append(_rank(p, uni_all, reach=reach, severity=odds.SEVERITY_WRONG_FACT,
+                           floor=odds.FLOOR_WRONG_FACT_ON_OWN_PAGE, at_stake=True,
                            basis=basis(reach, "Your own page states something your fact "
                                               "sheet says is wrong.")))
     for r in rep["pages"]:
@@ -1665,7 +1805,8 @@ def _own_page_plays(
                             "page"])
             own_play.add(p.page)
             reach = citing(r["path"])
-            plays.append(_rank(p, uni_all, reach=reach, floor=0.8, at_stake=True,
+            plays.append(_rank(p, uni_all, reach=reach, floor=odds.FLOOR_NOINDEX,
+                               at_stake=True,
                                basis=basis(reach, "No engine that searches can retrieve "
                                                   "this page while the tag is there.")))
         elif "not in Brave" in r["flags"]:
@@ -1691,7 +1832,8 @@ def _own_page_plays(
             own_play.add(p.page)
             # One page on one engine: Claude's answers, lightly.
             ids = uni.for_families(("claude",)) if uni is not None else None
-            plays.append(_rank(p, uni, ids, directness=0.1, floor=0.4,
+            plays.append(_rank(p, uni, ids, directness=odds.DIRECTNESS_BRAVE,
+                               floor=odds.FLOOR_BRAVE,
                                basis="Brave didn't return this page when searched for its "
                                      "own URL. Claude's search runs on Brave."))
     weak = [r for r in rep["pages"]
@@ -1721,8 +1863,8 @@ def _own_page_plays(
                      for r in weak[:8]])
         reach = (uni_all.reach({i for path in paths for i in cited_by.get(path, ())},
                                problem=lambda _a: True) if uni_all is not None else None)
-        plays.append(_rank(p, uni_all, reach=reach, directness=0.6, floor=0.4,
-                           at_stake=True,
+        plays.append(_rank(p, uni_all, reach=reach, directness=odds.DIRECTNESS_PAGE_HEALTH,
+                           floor=odds.FLOOR_PAGE_HEALTH, at_stake=True,
                            basis=basis(reach, "AI answers rely on these pages; none cited "
                                               "them in the last 28 days.", many=True)))
     return plays
@@ -1765,6 +1907,7 @@ _SETUP_PRIORITY = 0
 # score, so the card doesn't change identity from run to run.
 _KIND_ORDER = {"facts": 0, "noindex": 1, "error": 2, "brave": 3, "lost": 4}
 _EFFORT_ORDER = {"": 0, "hours": 1, "days": 2, "weeks": 3}
+_JOB_ORDER = {"site_search:rivals": 0, "owned:chatgpt_docs": 1, "sources:research": 2}
 
 
 def _is_tail(step: str) -> bool:
@@ -1851,6 +1994,18 @@ def _merge_jobs(plays: list[Play]) -> dict[str, Play]:
         for member in group:
             if member is not head:
                 _absorb(head, member)
+    # The site-wide "state your facts on your own site" plays (engines look
+    # things up on a rival's site, few citations point at the brand's site,
+    # answers cite primary sources): when more than one fires they ask for
+    # the same kind of work on the same pages, so they are one card. The
+    # order is fixed (most specific signal first), never the score.
+    sitewide = sorted((p for p in plays if p.job and not p.merged_into),
+                      key=lambda p: (p.job, _JOB_ORDER.get(p.gap_ref, 9), p.gap_ref))
+    job_heads: dict[str, Play] = {}
+    for p in sitewide:
+        head = job_heads.setdefault(p.job, p)
+        if head is not p:
+            _absorb(head, p)
     # A question's page job on a page that also has a problem card (it errors,
     # it is noindexed, it states a wrong fact): rewriting it waits on that fix.
     for p in plays:

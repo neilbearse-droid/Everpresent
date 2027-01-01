@@ -116,7 +116,9 @@ def test_subquery_plays_group_by_query(db_session):
     # Highest reach first; the shard the brand already wins is left out.
     assert p.action_text.index("crm pricing 2026") < p.action_text.index("crm for startups")
     assert "acme crm review" not in p.action_text
-    assert "Globex appears" in p.action_text and p.category == "content"
+    # Worded as what was measured: one re-asked answer per sub-search.
+    assert "they named or cited Globex" in p.action_text and p.category == "content"
+    assert "didn't name or cite you (1 sample each)" in p.action_text
     assert [t["label"] for t in p.targets] == ["crm pricing 2026", "crm for startups"]
 
 
@@ -161,11 +163,12 @@ def test_query_gap_when_named_on_a_minority_of_engines(db_session):
     t = _tenant(db_session)
     run = _run(db_session, t.id)
     db_session.add(Query(tenant_id=t.id, text="best crm"))
-    db_session.add(QueryClassification(tenant_id=t.id, query_text="best crm",
-                                       surface=SurfaceCode.openai_api,
-                                       web_search_likelihood="likely"))
     surfaces = [SurfaceCode.openai_api, SurfaceCode.claude_api, SurfaceCode.gemini_api,
                 SurfaceCode.perplexity_api]
+    # The branch is decided per engine now, so each engine carries its label.
+    for sc in surfaces:
+        db_session.add(QueryClassification(tenant_id=t.id, query_text="best crm", surface=sc,
+                                           web_search_likelihood="likely"))
     for i, sc in enumerate(surfaces):
         r = Result(run_id=run.id, tenant_id=t.id, query_text="best crm", persona_name="p",
                    surface=sc, variant=ResultVariant.search, status=ResultStatus.ok)
@@ -177,5 +180,7 @@ def test_query_gap_when_named_on_a_minority_of_engines(db_session):
     db_session.commit()
     [p] = _query_plays(db_session, t.id, {})
     assert p.branch == "web_search" and "Globex" in p.action_text
-    assert "named on ChatGPT but missing on" in p.action_text
+    # The card names the engines it is about, then where the brand is named.
+    assert p.action_text.startswith("Claude, Gemini and Perplexity search the web")
+    assert "You're named on ChatGPT." in p.action_text
     assert "Perplexity" in p.action_text

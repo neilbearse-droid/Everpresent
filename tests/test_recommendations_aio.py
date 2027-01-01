@@ -84,6 +84,12 @@ def _run_both(db_session, tenant, monkeypatch):
     from worker.jobs import run_mode_a, run_mode_b
 
     monkeypatch.setattr("worker.jobs.enqueue_run_mode_b", lambda run_id: None)
+    # The search-likelihood label now needs three answers per question and
+    # engine before it says more than "possible" (classifier v4), so two
+    # earlier runs come first. Their API half is enough: it is what the label
+    # is counted on, and without a Google capture they raise no card.
+    for _ in range(2):
+        run_mode_a(_pending_run(db_session, tenant))
     run_id = _pending_run(db_session, tenant)
     run_mode_a(run_id)
     run_mode_b(run_id)
@@ -120,7 +126,7 @@ def test_aio_capture_stored_and_classified(
         assert c.google_aio_source_type == "aio_plus_organic"  # top, modest size
         assert c.google_aio_confidence == 0.0  # no calibrated confidence exists
         assert "smith.queensu.ca" in c.google_aio_signals["cited_domains"]
-        # Orthogonal: the web-search bucket from the dual-query diff is intact.
+        # Orthogonal: the web-search bucket (searched in 3 of 3 answers) is intact.
         assert c.web_search_likelihood == "very_likely"
 
 

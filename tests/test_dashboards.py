@@ -67,8 +67,10 @@ def test_queries_intel(client, login, member, processed_run):
     body = client.get("/api/tenant/queries-intel").json()
     assert len(body["queries"]) == 2
     for q in body["queries"]:
-        assert q["classification"]["web_search_likelihood"] == "very_likely"
-        assert q["classification"]["signals"]["citation_count"] == 2
+        # Classifier v4: two answers in one run is under the minimum of three,
+        # so the label is "possible"; the signals are the search rate.
+        assert q["classification"]["web_search_likelihood"] == "possible"
+        assert q["classification"]["signals"]["answers"] == 2
         latest = q["latest_results"]["openai_api"]
         assert latest["mode"] == "A"
         assert latest["brand_mentioned"] is True

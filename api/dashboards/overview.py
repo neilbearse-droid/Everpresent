@@ -8,6 +8,7 @@ from sqlalchemy import not_
 from sqlalchemy import select as sa_select
 from sqlmodel import Session, col, func, select
 
+from api import plans as plan_rules
 from api.dashboards.common import (
     GENERIC_SEGMENTS,
     _brand_name,
@@ -391,7 +392,7 @@ SERIES_BREAKS: list[tuple[str, SurfaceCode, str]] = [
 # Appended here, out of date order: every reader filters by date.
 SERIES_BREAKS += [
     (
-        "2027-01-01",
+        plan_rules.UNFORCED_HEADLINE_FROM.date().isoformat(),
         surface,
         "Measured as asked from this date: the answer a user gets, without a "
         "search being forced. Earlier points forced a search on every question, "

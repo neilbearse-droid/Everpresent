@@ -5,7 +5,16 @@ a re-probe answer into per-shard presence.
 Harvest and scoring are pure reads/writes over this run; the provider calls
 live in worker.jobs.run_fanout_reprobe. Presence is only ever claimed from a
 re-probe of the shard itself — the parent answer's citations are answer-level
-and say nothing about any one shard (§2)."""
+and say nothing about any one shard (§2).
+
+What a re-probe measures, and the words for it. The sub-search is asked as a
+question of its own, ONCE, on the cheapest engine that issued it
+(REPROBE_SURFACE_ORDER). `brand_present` is whether that one answer named the
+brand or cited one of its domains. It is not a reading of the results the
+search returned, and one answer is one sample. So nothing client-facing says
+"absent from the results": the wording is "asked on its own, <engine>'s
+answer didn't name or cite you (1 sample)", and the play built on it is
+graded as our reasoning (api/evidence.py "subsearch")."""
 
 from collections import defaultdict
 from dataclasses import dataclass
@@ -39,9 +48,11 @@ def names_present(text_low: str, tokens: set[str]) -> bool:
 
 
 def shard_priority(brand_present: bool | None, winners: list[str]) -> str:
-    """§6, settled for two fan-out engines (DECISIONS.md M25b): HIGH = you're
-    absent and a competitor won the shard; MED = you're absent, nobody tracked
-    won; LOW = you're present. Reach orders shards within a band rather than
+    """§6, settled for two fan-out engines (DECISIONS.md M25b): HIGH = the
+    re-asked answer left you out and named or cited a competitor; MED = it
+    left you out and named no tracked competitor; LOW = it named or cited
+    you. Each rests on one answer (see the module docstring). Reach orders
+    shards within a band rather than
     gating HIGH — with only Gemini and OpenAI exposing fan-out, an exact
     shard match across both is rare, so a reach ≥ 2 gate would leave HIGH
     empty. Unresolved shards get no priority."""
@@ -227,10 +238,12 @@ def evaluate_probe(
     brand_domains: list[str],
     competitors: list[tuple[int | None, str, list[str], list[str]]],
 ) -> tuple[bool, list[str]]:
-    """Presence + winners for one re-probe answer, from the same mention
-    detector and owned-domain match the main pipeline uses. You're present if
-    the answer names you or cites one of your domains; a competitor 'won' the
-    shard on the same test. competitors = (id, name, aliases, domains)."""
+    """Presence + winners for ONE re-probe answer, from the same mention
+    detector and owned-domain match the main pipeline uses. "Present" means
+    this answer names you or cites one of your domains; a competitor "won"
+    on the same test. That is all it says: one sample of one engine's
+    answer, not what the sub-search returns. competitors = (id, name,
+    aliases, domains)."""
     specs = [(cid, name, aliases) for cid, name, aliases, _domains in competitors]
     detected = detect_mentions(text, brand_name, brand_aliases, specs)
     brand_present = any(d.entity_type == "brand" for d in detected) or any(

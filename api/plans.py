@@ -10,6 +10,7 @@ The per-tier models are real consumer models; the §4 runtime-model ban is
 enforced by the policy test, which scans this file for forbidden substrings.
 """
 
+import os
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from enum import StrEnum
@@ -71,7 +72,23 @@ PAID_PLAN_PROBE_FRACTION = 0.34
 # UNFORCED_HEADLINE_FROM their `search` answer was sent forced; from that day
 # it is sent as a user gets it, with the tool offered and the model deciding.
 FORCED_SEARCH_SURFACES = frozenset({"openai_api", "perplexity_api"})
-UNFORCED_HEADLINE_FROM = datetime(2027, 1, 1, tzinfo=UTC)
+
+
+def _change_date(default: str) -> datetime:
+    """The UTC day from which a stored `search` answer is read as unforced.
+    Answers stored before it on the two forceable engines are read as forced.
+    If the unforced run is deployed later than the default, set
+    UNFORCED_HEADLINE_FROM (YYYY-MM-DD) to the deploy day, or forced answers
+    from the days in between will be read as unforced. A bad value falls back
+    to the default."""
+    raw = os.environ.get("UNFORCED_HEADLINE_FROM", default)
+    try:
+        return datetime.fromisoformat(raw).replace(tzinfo=UTC)
+    except ValueError:
+        return datetime.fromisoformat(default).replace(tzinfo=UTC)
+
+
+UNFORCED_HEADLINE_FROM = _change_date("2027-01-01")
 
 
 def search_was_forced(surface: str, created_at: datetime | None) -> bool:
