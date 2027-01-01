@@ -4,6 +4,7 @@ only place the two meet a database session and a provider key."""
 
 import asyncio
 import hashlib
+import inspect
 import threading
 import time
 import uuid
@@ -73,7 +74,7 @@ from engine.retrievers import (
     perplexity_web,
 )
 from engine.retrievers.blocking import BlockedError
-from engine.retrievers.openai_api import BilledFailure
+from engine.retrievers.openai_api import BilledFailure, billed_attempts, country_code
 from engine.retrievers.stealth import ScrapeEnv
 
 
@@ -154,10 +155,41 @@ class _AAdapter:
     cost_fn: Any  # (model, in_tok, out_tok, search_calls) -> usd
     env_var: str  # for the "not configured" message
     supports_nosearch: bool  # whether the search-disabled dual-query twin applies
-    # Whether the search variant is FORCED (tool_choice). Only a forced surface
-    # hides natural routing, so only these get the M2 natural probe; the others
-    # already reveal routing via their search variant's web_search_calls.
+    # Whether the API lets the search be forced (tool_choice). The measured
+    # `search` answer is never forced, on any engine: it is what a user gets.
+    # These engines also get the forced-search diagnostic slice (`forced`),
+    # which says how the brand does when a search does happen.
     forces_search: bool = False
+
+
+def _accepts_country(retrieve: Any) -> bool:
+    """Whether an adapter's `retrieve` names a `country` parameter. Checked
+    at call time so a retrieve with the older fixed keyword list still works.
+    A bare **kwargs does not count: a wrapper that forwards its keywords to
+    such a retrieve would fail on one it never declared."""
+    try:
+        return "country" in inspect.signature(retrieve).parameters
+    except (TypeError, ValueError):
+        return False
+
+
+def tenant_country(tenant: Tenant) -> str:
+    """The country the API engines are told the user is in: the tenant's own
+    search country (`aio_geo.gl`, the one the Google captures already use),
+    upper-cased. Only what is stored on the tenant is used. A row from before
+    the setting existed has none, and is sent no location: DEFAULT_AIO_GEO is
+    a fallback for where to run a Google search, not something the client or
+    operator chose, so it is not passed on as the user's country."""
+    return country_code(str((tenant.aio_geo or {}).get("gl") or ""))
+
+
+def _billed_cost(adapter: "_AAdapter", model: str, parsed: Any) -> float:
+    """What a call cost, including an attempt whose answer was replaced (the
+    cut-off retry asks twice and both are billed)."""
+    return round(sum(
+        adapter.cost_fn(parsed.model or model, in_tok, out_tok, searches)
+        for in_tok, out_tok, searches in billed_attempts(parsed)
+    ), 6)
 
 
 def _add_cost(counts: dict, surface: str, cost: float, kind: str = "cost") -> None:
@@ -241,6 +273,9 @@ _B_BREAKER_THRESHOLD = 5  # consecutive failures before a surface is skipped
 
 # Conservative per-call upper bounds for the cap reservation (§audit H6). A
 # real call rarely exceeds these; over-reserving errs toward withholding early.
+# A cut-off answer that is asked a second time can exceed them. That is rare,
+# its real cost is booked when it returns, and the check after dispatch still
+# marks the run capped if the total crossed the line.
 _EST_INPUT_TOKENS = 3000
 _EST_OUTPUT_TOKENS = 1500
 _EST_SEARCH_CALLS = 4
@@ -394,7 +429,8 @@ _GENERIC_SEGMENT = "generic"
 def _call_kind(wi: "_AWorkItem") -> str:
     """What a Mode A call was for: the first answer to a question ("first"),
     a persona's answer ("persona"), an extra sample of a generic cell
-    ("repeat"), or the variant's own name (natural, nosearch, shard)."""
+    ("repeat"), or the variant's own name (forced, nosearch, shard; natural
+    on runs from before 2027)."""
     if wi.variant != ResultVariant.search:
         return str(wi.variant)
     if wi.asked_text:
@@ -414,7 +450,8 @@ def _persona_cell(persona: _PersonaTuple, overlay: str = "") -> _PersonaTuple:
 
 
 def _baseline_persona(personas: list[_PersonaTuple]) -> _PersonaTuple | None:
-    """The baseline persona used for the diagnosis twin and natural probe: the
+    """The baseline persona used for the diagnosis twin and the forced-search
+    diagnostic: the
     'generic' persona when the tenant has one (selective mode), else the first
     persona (legacy)."""
     for p in personas:
@@ -541,6 +578,7 @@ async def _dispatch_all(
     cap_usd: float,
     on_progress: Any = None,
     on_outcome: Any = None,
+    country: str = "",
 ) -> tuple[list[dict[str, Any] | None], bool]:
     """Runs the (query × persona × surface) matrix with a concurrency limit,
     routing each item to its provider adapter by surface code. NO database
@@ -548,7 +586,8 @@ async def _dispatch_all(
     data. The spend cap is checked BEFORE each dispatch (§6.1/§9); a None slot
     means the call was withheld by the cap. `on_outcome(index, item)` is
     awaited for every answer or error as it returns, so the caller can save
-    it at once instead of at the end."""
+    it at once instead of at the end. `country` is the tenant's search
+    country, passed to the adapters that take one."""
     semaphore = asyncio.Semaphore(concurrency)
     lock = asyncio.Lock()
     # `spent` = actual cost of returned calls; `reserved` = conservative
@@ -576,50 +615,53 @@ async def _dispatch_all(
                     state["capped"] = True
                     return None
                 state["reserved"] += est
+            retrieve = adapter.module.retrieve
+            geo_kwargs = ({"country": country}
+                          if country and _accepts_country(retrieve) else {})
             try:
-                outcome = await adapter.module.retrieve(
+                outcome = await retrieve(
                     item.persona_prompt,
                     item.asked_text or item.query_text,
                     api_key=getattr(settings, adapter.key_attr),
                     model=model,
                     timeout_s=getattr(settings, adapter.timeout_attr),
-                    # Search, natural and shard probes all search; only the
-                    # diagnosis twin runs with retrieval disabled.
+                    # Every variant has the search tool except the diagnosis
+                    # twin, which runs with retrieval disabled.
                     web_search=item.variant != ResultVariant.nosearch,
-                    # M2 natural probe: offer the tool but don't force it.
-                    force_search=item.variant != ResultVariant.natural,
+                    # The measured answer is never forced: the model decides
+                    # whether to search, as it does for a user. Forced are the
+                    # diagnostic slice, and the shard re-probe, which asks
+                    # what a search for that sub-query returns (unchanged).
+                    force_search=item.variant in (ResultVariant.forced,
+                                                  ResultVariant.shard),
+                    **geo_kwargs,
                 )
             except Exception as exc:  # noqa: BLE001 — a failed call is data, not a crash
                 # A provider that answered but gave nothing usable still
                 # billed the call: book it, so the cap sees the money.
                 billed = 0.0
                 if isinstance(exc, BilledFailure):
-                    p = exc.parsed
-                    billed = adapter.cost_fn(
-                        p.model or model, p.input_tokens, p.output_tokens, p.web_search_calls
-                    )
+                    billed = _billed_cost(adapter, model, exc.parsed)
                 async with lock:
                     state["reserved"] -= est
                     state["spent"] += billed
                     state["failed"] += 1
                 await report()
                 failed = {"item": item, "model": model, "cost": billed,
+                          "country": geo_kwargs.get("country", ""),
                           "error": f"{type(exc).__name__}: {exc}"[:500]}
                 if on_outcome is not None:
                     await on_outcome(index, failed)
                 return failed
-            cost = adapter.cost_fn(
-                outcome.parsed.model or model,
-                outcome.parsed.input_tokens,
-                outcome.parsed.output_tokens,
-                outcome.parsed.web_search_calls,
-            )
+            # Both attempts of a cut-off retry are priced.
+            cost = _billed_cost(adapter, model, outcome.parsed)
             async with lock:
                 state["reserved"] -= est
                 state["spent"] += cost
                 state["ok"] += 1
             await report()
-            done = {"item": item, "outcome": outcome, "cost": cost, "model": model}
+            done = {"item": item, "outcome": outcome, "cost": cost, "model": model,
+                    "country": geo_kwargs.get("country", "")}
             if on_outcome is not None:
                 await on_outcome(index, done)
             return done
@@ -702,6 +744,10 @@ def _persist_a_outcome(run_id: int, tenant_slug: str, index: int, item: dict[str
                     "persona": wi.persona_name,
                     "persona_prompt": wi.persona_prompt,
                     "model": item.get("model", ""),
+                    # The user country sent with the search tool ("" = none).
+                    # If the provider refused it, the response carries
+                    # `_everpresent_no_user_location` and none was applied.
+                    "country": item.get("country", ""),
                     "response": outcome.payload,
                     "parsed_text": outcome.parsed.text,
                     "cost_usd": item["cost"],
@@ -710,9 +756,10 @@ def _persist_a_outcome(run_id: int, tenant_slug: str, index: int, item: dict[str
             )
         session.add(result)
         session.flush()
-        if "error" not in item and wi.variant == ResultVariant.search:
-            # Citation rows are client-facing measurement data; the
-            # nosearch twin is classifier input only.
+        if "error" not in item and wi.variant in (ResultVariant.search, ResultVariant.forced):
+            # Citation rows are measurement data: the measured answer's, and
+            # the forced diagnostic's (what gets cited when a search happens).
+            # The nosearch twin is classifier input only.
             assert result.id is not None
             for parsed_citation in item["outcome"].parsed.citations:
                 session.add(
@@ -837,6 +884,7 @@ async def _run_mode_a(run_id: int) -> None:
         tenant = session.get(Tenant, run.tenant_id)
         assert tenant is not None
         tenant_slug = tenant.slug
+        country = tenant_country(tenant)
         cap_usd = tenant.monthly_spend_cap_usd
         limits = limits_for(tenant.plan)
         # Samples per generic cell follow the audience weight of each engine
@@ -980,9 +1028,9 @@ async def _run_mode_a(run_id: int) -> None:
     # for tenants without a 'generic' baseline), plus one search-disabled twin
     # per (query, surface) on the baseline persona — the dual-query diff the
     # classifier consumes (§6.1). The twin applies to every provider with a
-    # search-disabled mode (all four since Perplexity's Agent API migration).
-    # Plain snapshots: no DB
-    # connection during dispatch.
+    # search-disabled mode (all five API engines). Every `search` cell is sent
+    # with the search tool offered and not forced, on every engine.
+    # Plain snapshots: no DB connection during dispatch.
     cells = matrix_cells(queries, personas)
     work: list[_AWorkItem] = [
         _AWorkItem(qid, qtext, pid, pname, pprompt, pseg, s, ResultVariant.search)
@@ -1019,25 +1067,26 @@ async def _run_mode_a(run_id: int) -> None:
             if (qtext, s) not in cached_twins  # twin still fresh — reuse below
         ]
 
-    # M2 natural routing probe: an un-forced call on a deterministic fraction of
-    # queries, for the surfaces that force search (only those hide routing).
-    # Baseline persona only; measurement-only, excluded from scoring. The plan
-    # sets the fraction (Diagnose and above probe every query); a plan without
-    # one uses the deployment setting.
+    # Forced-search diagnostic: the same question with the search FORCED, on a
+    # rotating fraction of queries, for the engines whose API can force it.
+    # It answers "when a search happens, is the brand named and cited?".
+    # Baseline persona only; never part of the headline. The plan sets the
+    # fraction (Diagnose and above: a third); a plan without one uses the
+    # deployment setting. Until 2027-01-01 this slice was the reverse: the
+    # headline was forced and the slice was sent unforced (`natural`).
     probe_frac = limits.natural_probe_fraction
     if probe_frac is None:
         probe_frac = getattr(settings, "natural_probe_fraction", 0.0)
     forced_surfaces = [s for s in configured if A_ADAPTERS[s].forces_search]
     if baseline is not None and probe_frac > 0 and forced_surfaces and queries:
         n_probe = max(1, round(probe_frac * len(queries)))
-        # Rotate the probed slice run to run, so over a few runs every question
-        # gets an unforced answer (the "what users see" rate needs all of them,
-        # not the same first third forever).
+        # Rotate the slice run to run, so over a few runs every question gets
+        # a forced answer, not the same first third forever.
         start = (run_ordinal * n_probe) % len(queries)
         probe_queries = (queries[start:] + queries[:start])[:n_probe]
         bpid, bpname, bpprompt, bpseg = baseline
         work += [
-            _AWorkItem(qid, qtext, bpid, bpname, bpprompt, bpseg, s, ResultVariant.natural)
+            _AWorkItem(qid, qtext, bpid, bpname, bpprompt, bpseg, s, ResultVariant.forced)
             for s in forced_surfaces
             for (qid, qtext, _runs) in probe_queries
         ]
@@ -1078,6 +1127,7 @@ async def _run_mode_a(run_id: int) -> None:
         month_spent_before=month_spent_before,
         cap_usd=cap_usd,
         on_outcome=persist,
+        country=country,
     )
 
     # Phase 3 — close the books with a fresh connection: the answers are
@@ -1555,6 +1605,7 @@ async def _run_fanout_reprobe(run_id: int) -> None:
             return
         tenant_id = run.tenant_id
         tenant_slug = tenant.slug
+        country = tenant_country(tenant)
         cap_usd = tenant.monthly_spend_cap_usd
 
         brand = session.exec(
@@ -1670,6 +1721,7 @@ async def _run_fanout_reprobe(run_id: int) -> None:
         month_spent_before=month_spent_before,
         cap_usd=cap_usd,
         on_outcome=persist,
+        country=country,
     )
 
     # Phase 3 — close the books: the probes are already in; this stamps the

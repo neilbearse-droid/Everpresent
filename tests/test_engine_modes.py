@@ -17,6 +17,7 @@ from api.models import (
     SurfaceCode,
     Tenant,
 )
+from tests.test_sweep_matrix import forced_era  # noqa: F401
 
 
 def _tenant(db):
@@ -65,7 +66,9 @@ def _by_surface(report):
     return {e["surface"]: e for e in report["engines"]}
 
 
-def test_gemini_retrieves_chatgpt_recalls(db_session):
+def test_gemini_retrieves_chatgpt_recalls(db_session, forced_era):  # noqa: F811
+    # History: answers from when ChatGPT's measured answer was forced (before
+    # the m47 change date). Newer answers are covered in test_sweep_matrix.
     tid = _tenant(db_session)
     run = _run(db_session, tid)
 

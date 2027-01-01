@@ -16,10 +16,14 @@ from api.models import (
 )
 from engine.retrievers.openai_api import build_request_body
 from tests.test_runs import _pending_run, fake_retrieve, job_env, make_tenant  # noqa: F401
+from tests.test_sweep_matrix import forced_era  # noqa: F401
 
 
 def test_forced_vs_natural_request_body():
-    forced = build_request_body("p", "q", model="gpt-5.6-terra", web_search=True)
+    # Forcing is opt-in since m47 (the diagnostic slice); the default is the
+    # answer as a user gets it.
+    forced = build_request_body("p", "q", model="gpt-5.6-terra", web_search=True,
+                                force_search=True)
     assert forced["tool_choice"] == {"type": "web_search"}
 
     natural = build_request_body("p", "q", model="gpt-5.6-terra", web_search=True,
@@ -41,7 +45,8 @@ def _seed(db, *, variant, surface, qtext, searches):
     db.commit()
 
 
-def test_routing_report_uses_probe_for_forced_surface(db_session):
+def test_routing_report_uses_probe_for_forced_surface(db_session, forced_era):  # noqa: F811
+    # History: answers from when the measured answer was forced.
     tenant = Tenant(name="Smith", slug="smith")
     db_session.add(tenant)
     db_session.commit()
@@ -102,9 +107,10 @@ def test_natural_probe_dispatched_for_openai(
     run_id = _pending_run(db_session, tenant)
     run_mode_a(run_id)
 
+    # The slice is sent as the forced-search diagnostic since m47.
     natural = db_session.exec(
-        select(Result).where(Result.run_id == run_id, Result.variant == ResultVariant.natural)
+        select(Result).where(Result.run_id == run_id, Result.variant == ResultVariant.forced)
     ).all()
-    # openai_api is the only forced surface enabled → 2 queries × 1 probe each.
+    # openai_api is the only forceable surface enabled → 2 queries × 1 probe each.
     assert len(natural) == 2
     assert all(r.surface == SurfaceCode.openai_api for r in natural)

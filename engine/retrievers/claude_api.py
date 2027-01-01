@@ -22,11 +22,14 @@ from typing import Any
 import httpx
 
 from engine.retrievers.openai_api import (
+    LOCATION_REJECT_STATUS,
     BilledFailure,
     ParsedCitation,
     ParsedResponse,
     RetrievalOutcome,
     _error_message,
+    country_code,
+    retry_if_truncated,
     should_retry_transport,
 )
 
@@ -42,7 +45,9 @@ ANTHROPIC_VERSION = "2023-06-01"
 # fixture-tested against this shape, and no live key was available to capture
 # the new one (DECISIONS M71).
 WEB_SEARCH_TOOL = {"type": "web_search_20250305", "name": "web_search", "max_uses": 3}
-# Consumer answers run a few hundred tokens; the cap bounds cost.
+# Consumer answers run a few hundred tokens; the cap bounds cost. This is the
+# first-attempt cap: an answer that hits it is asked once more with double
+# (openai_api.retry_if_truncated).
 ANSWER_MAX_TOKENS = 1024
 # Claude 5 models think before answering unless told otherwise, and thinking
 # counts toward max_tokens even though its text isn't returned. Left alone, a
@@ -131,41 +136,48 @@ def parse_claude_payload(payload: dict[str, Any]) -> ParsedResponse:
     )
 
 
+def search_tool(country: str = "") -> dict[str, Any]:
+    """The web search tool, with the user's country when one is given (the
+    tool's `user_location`, which localises the results it searches)."""
+    tool: dict[str, Any] = dict(WEB_SEARCH_TOOL)
+    code = country_code(country)
+    if code:
+        tool["user_location"] = {"type": "approximate", "country": code}
+    return tool
+
+
 def build_request_body(
-    persona_prompt: str, query_text: str, *, model: str, web_search: bool = True
+    persona_prompt: str, query_text: str, *, model: str, web_search: bool = True,
+    country: str = "", cap_scale: int = 1,
 ) -> dict[str, Any]:
     body: dict[str, Any] = {
         "model": model,
-        "max_tokens": ANSWER_MAX_TOKENS,
+        "max_tokens": ANSWER_MAX_TOKENS * cap_scale,
         "messages": [{"role": "user", "content": query_text.strip()}],
     }
     if model.startswith(EFFORT_MODEL_PREFIXES):
         # Earlier models (Sonnet 4.6, Haiku 4.5) don't think unless asked and
         # Haiku 4.5 rejects an effort level, so they keep the plain body.
         body["output_config"] = {"effort": REASONING_EFFORT}
-        body["max_tokens"] = ANSWER_MAX_TOKENS + THINKING_HEADROOM
+        # Thinking shares the cap, so the retry doubles the headroom as well.
+        body["max_tokens"] = (ANSWER_MAX_TOKENS + THINKING_HEADROOM) * cap_scale
     # The generic baseline persona has no prompt; send no system field rather
     # than an empty one.
     if persona_prompt.strip():
         body["system"] = persona_prompt.strip()
     if web_search:
         # The search-DISABLED twin is the other half of the dual-query diff.
-        body["tools"] = [WEB_SEARCH_TOOL]
+        body["tools"] = [search_tool(country)]
     return body
 
 
-async def retrieve(
-    persona_prompt: str,
-    query_text: str,
-    *,
-    api_key: str,
-    model: str,
-    web_search: bool = True,
-    force_search: bool = True,  # §AEO-plan M2: honored only by OpenAI
-    timeout_s: float = 90.0,
-    max_attempts: int = 3,
+async def _retrieve_once(
+    persona_prompt: str, query_text: str, *, api_key: str, model: str, web_search: bool,
+    timeout_s: float, max_attempts: int, country: str, cap_scale: int,
 ) -> RetrievalOutcome:
-    body = build_request_body(persona_prompt, query_text, model=model, web_search=web_search)
+    body = build_request_body(persona_prompt, query_text, model=model, web_search=web_search,
+                              country=country, cap_scale=cap_scale)
+    no_location = ""
     headers = {
         "x-api-key": api_key,
         "anthropic-version": ANTHROPIC_VERSION,
@@ -173,7 +185,9 @@ async def retrieve(
     }
     started = time.monotonic()
     async with httpx.AsyncClient(timeout=timeout_s) as client:
-        for attempt in range(1, max_attempts + 1):
+        attempt = 0
+        while True:
+            attempt += 1
             try:
                 resp = await client.post(ANTHROPIC_URL, json=body, headers=headers)
             except httpx.TransportError as exc:
@@ -184,6 +198,15 @@ async def retrieve(
                 raise
             if resp.status_code in RETRYABLE_STATUS and attempt < max_attempts:
                 await asyncio.sleep(2**attempt)
+                continue
+            if (web_search and not no_location and country_code(country)
+                    and resp.status_code in LOCATION_REJECT_STATUS):
+                # The location field's shape is not verified against the live
+                # API: resend once without it before believing the error.
+                no_location = f"{resp.status_code}: {_error_message(resp)[:160]}"
+                body = build_request_body(persona_prompt, query_text, model=model,
+                                          web_search=web_search, cap_scale=cap_scale)
+                attempt -= 1  # the resend is not one of the transient retries
                 continue
             if resp.status_code >= 400:
                 # Carry Anthropic's own message: "model: <id>" on a 404 is how
@@ -200,6 +223,8 @@ async def retrieve(
                     await asyncio.sleep(2**attempt)
                     continue
                 raise
+            if no_location:
+                payload["_everpresent_no_user_location"] = no_location
             parsed = parse_claude_payload(payload)
             stop_reason = payload.get("stop_reason") or "unknown"
             if stop_reason == "refusal":
@@ -217,4 +242,23 @@ async def retrieve(
                 parsed=parsed,
                 latency_ms=int((time.monotonic() - started) * 1000),
             )
-    raise RuntimeError("unreachable")  # pragma: no cover
+
+
+async def retrieve(
+    persona_prompt: str,
+    query_text: str,
+    *,
+    api_key: str,
+    model: str,
+    web_search: bool = True,
+    force_search: bool = False,  # accepted for the shared signature; never forced
+    timeout_s: float = 90.0,
+    max_attempts: int = 3,
+    country: str = "",
+) -> RetrievalOutcome:
+    """One measured answer. The search tool is offered and Claude decides;
+    `country` (ISO two-letter) is the user's location for the search."""
+    return await retry_if_truncated(lambda scale: _retrieve_once(
+        persona_prompt, query_text, api_key=api_key, model=model, web_search=web_search,
+        timeout_s=timeout_s, max_attempts=max_attempts, country=country, cap_scale=scale,
+    ))

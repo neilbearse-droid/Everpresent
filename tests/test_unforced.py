@@ -15,6 +15,7 @@ from api.models import (
     Tenant,
 )
 from tests.test_runs import _pending_run, fake_retrieve, job_env, make_tenant  # noqa: F401
+from tests.test_sweep_matrix import forced_era  # noqa: F401
 
 
 def _answers(db, tid, run_id, surface, variant, n, *, named, searched):
@@ -31,7 +32,8 @@ def _answers(db, tid, run_id, surface, variant, n, *, named, searched):
     db.commit()
 
 
-def test_forced_engines_report_their_unforced_answers(db_session):
+def test_forced_engines_report_their_unforced_answers(db_session, forced_era):  # noqa: F811
+    # History: the measured answer was forced and the probe was unforced.
     t = Tenant(name="Acme", slug="acme")
     db_session.add(t)
     db_session.commit()
@@ -85,11 +87,12 @@ def test_probe_rotates_through_every_question(db_session, job_env, fake_retrieve
         run_mode_a(run_id)
         probed |= {r.query_text for r in db_session.exec(
             select(Result).where(Result.run_id == run_id,
-                                 Result.variant == ResultVariant.natural)).all()}
+                                 # the forced-search diagnostic since m47
+                                 Result.variant == ResultVariant.forced)).all()}
     assert len(probed) == 6  # a third per run, a different third each time
 
 
-def test_pooled_rate_waits_for_every_forced_engine(db_session):
+def test_pooled_rate_waits_for_every_forced_engine(db_session, forced_era):  # noqa: F811
     t = Tenant(name="Acme", slug="acme")
     db_session.add(t)
     db_session.commit()

@@ -33,7 +33,9 @@ def test_generic_cells_are_sampled_n_times_with_rotating_wordings(
 
     async def _fake(persona_prompt, query_text, *, api_key, model, timeout_s,
                     web_search=True, force_search=True):
-        if web_search and force_search:
+        # The measured (search) cells are sent unforced since m47; the forced
+        # call is the diagnostic slice, which is not a sample.
+        if web_search and not force_search:
             asked.append((persona_prompt, query_text))
         return RetrievalOutcome(payload=FIXTURE, parsed=parse_responses_payload(FIXTURE),
                                 latency_ms=1)

@@ -6,9 +6,11 @@ After that date legacy `/chat/completions` calls were still answered, but
 "reformulated as Agent API requests" — so the data changed underneath without
 an error. We call the Agent API directly:
 
-- model `perplexity/sonar` with web search FORCED. Perplexity's "presets"
-  (fast/low/...) resolve to OpenAI models, so they would measure the wrong
-  engine; `sonar-pro` has no Agent API slug and maps here too.
+- model `perplexity/sonar` with the web search tool offered. Search is not
+  automatic on the Agent API, so the measured answer leaves the choice to the
+  model; the forced-search diagnostic sets `tool_choice`. Perplexity's
+  "presets" (fast/low/...) resolve to OpenAI models, so they would measure
+  the wrong engine; `sonar-pro` has no Agent API slug and maps here too.
 - the persona prompt is `instructions`, the query is `input`.
 - web search is an explicit tool, so a search-disabled (training-only) twin is
   possible for the first time: omit the tool.
@@ -33,11 +35,15 @@ from typing import Any
 import httpx
 
 from engine.retrievers.openai_api import (
+    LOCATION_REJECT_STATUS,
     BilledFailure,
     ParsedCitation,
     ParsedResponse,
     RetrievalOutcome,
+    country_code,
     responses_truncated,
+    retry_if_truncated,
+    search_tool,
     should_retry_transport,
 )
 
@@ -151,6 +157,7 @@ def _parse_legacy_payload(payload: dict[str, Any]) -> ParsedResponse:
         input_tokens=usage.get("prompt_tokens", 0),
         output_tokens=usage.get("completion_tokens", 0),
         model=payload.get("model", ""),
+        truncated=bool(choices) and choices[0].get("finish_reason") == "length",
     )
 
 
@@ -168,29 +175,31 @@ ANSWER_MAX_TOKENS = 1200
 
 def build_request_body(
     persona_prompt: str, query_text: str, *, model: str, web_search: bool = True,
-    force_search: bool = True,
+    force_search: bool = False, country: str = "", cap_scale: int = 1,
 ) -> dict[str, Any]:
     """Agent API body. The API rejects ANY unknown field with a 400, so only
-    documented fields are sent."""
+    documented fields are sent (the user location is the exception: its shape
+    is unverified, and `retrieve` resends without it on a rejection)."""
     body: dict[str, Any] = {
         "model": agent_model(model),
         "input": query_text.strip(),
-        "max_output_tokens": ANSWER_MAX_TOKENS,
+        "max_output_tokens": ANSWER_MAX_TOKENS * cap_scale,
     }
     if persona_prompt.strip():  # no empty instructions for the baseline
         body["instructions"] = persona_prompt.strip()
     if web_search:
-        # Search is NOT automatic on the Agent API. Forced by default so every
-        # search variant is grounded (Sonar always searched — keeps the series
-        # comparable); the natural probe offers the tool without forcing it.
-        body["tools"] = [{"type": "web_search"}]
+        # Search is NOT automatic on the Agent API: the tool is offered and
+        # the model decides, which is the answer a user gets. Only the
+        # forced-search diagnostic forces it. (Sonar always searched, and so
+        # did this adapter until 2027-01-01: see the series-break note.)
+        body["tools"] = [search_tool(country)]
         if force_search:
             body["tool_choice"] = {"type": "web_search"}
     return body
 
 
 def build_legacy_request_body(
-    persona_prompt: str, query_text: str, *, model: str
+    persona_prompt: str, query_text: str, *, model: str, cap_scale: int = 1,
 ) -> dict[str, Any]:
     messages = [{"role": "user", "content": query_text.strip()}]
     if persona_prompt.strip():  # no empty system message for the baseline
@@ -198,7 +207,7 @@ def build_legacy_request_body(
     legacy_model = model.split("/", 1)[1] if model.startswith("perplexity/") else model
     return {
         "model": legacy_model or "sonar", "messages": messages,
-        "max_tokens": ANSWER_MAX_TOKENS,
+        "max_tokens": ANSWER_MAX_TOKENS * cap_scale,
     }
 
 
@@ -231,31 +240,38 @@ async def _post_with_retries(
     raise RuntimeError("unreachable")  # pragma: no cover
 
 
-async def retrieve(
-    persona_prompt: str,
-    query_text: str,
-    *,
-    api_key: str,
-    model: str,
-    web_search: bool = True,
-    force_search: bool = True,
-    timeout_s: float = 90.0,
-    max_attempts: int = 3,
+async def _retrieve_once(
+    persona_prompt: str, query_text: str, *, api_key: str, model: str, web_search: bool,
+    force_search: bool, timeout_s: float, max_attempts: int, country: str, cap_scale: int,
 ) -> RetrievalOutcome:
     headers = {"Authorization": f"Bearer {api_key}", "Content-Type": "application/json"}
     started = time.monotonic()
     async with httpx.AsyncClient(timeout=timeout_s) as client:
         body = build_request_body(
             persona_prompt, query_text, model=model, web_search=web_search,
-            force_search=force_search,
+            force_search=force_search, country=country, cap_scale=cap_scale,
         )
         resp = await _post_with_retries(client, PERPLEXITY_AGENT_URL, body, headers, max_attempts)
+        no_location = ""
+        if (web_search and country_code(country)
+                and resp.status_code in LOCATION_REJECT_STATUS):
+            # The user-location field is unverified on this API. Resend
+            # without it before concluding the Agent API refused the request,
+            # or one optional field would push every call to the legacy path.
+            no_location = f"{resp.status_code}: {resp.text[:160]}"
+            body = build_request_body(
+                persona_prompt, query_text, model=model, web_search=web_search,
+                force_search=force_search, cap_scale=cap_scale,
+            )
+            resp = await _post_with_retries(
+                client, PERPLEXITY_AGENT_URL, body, headers, max_attempts)
         if resp.status_code in _FALLBACK_STATUS and web_search:
             # Agent API refused the request shape/model. Degrade to the legacy
             # endpoint (still answered via Perplexity's compatibility layer)
             # rather than losing the engine; tag the payload so it's visible.
             reason = f"agent_api_http_{resp.status_code}: {resp.text[:200]}"
-            legacy = build_legacy_request_body(persona_prompt, query_text, model=model)
+            legacy = build_legacy_request_body(
+                persona_prompt, query_text, model=model, cap_scale=cap_scale)
             resp = await _post_with_retries(client, PERPLEXITY_URL, legacy, headers, max_attempts)
             resp.raise_for_status()
             payload = resp.json()
@@ -272,6 +288,8 @@ async def retrieve(
                     f"Perplexity run {status}: {msg or 'no detail'}",
                     parse_perplexity_payload(payload),
                 )
+        if no_location:
+            payload["_everpresent_no_user_location"] = no_location
         parsed = parse_perplexity_payload(payload)
         if not parsed.text:
             # Out of budget / empty run: an error, not "brand absent".
@@ -282,3 +300,24 @@ async def retrieve(
             parsed=parsed,
             latency_ms=int((time.monotonic() - started) * 1000),
         )
+
+
+async def retrieve(
+    persona_prompt: str,
+    query_text: str,
+    *,
+    api_key: str,
+    model: str,
+    web_search: bool = True,
+    force_search: bool = False,
+    timeout_s: float = 90.0,
+    max_attempts: int = 3,
+    country: str = "",
+) -> RetrievalOutcome:
+    """One measured answer. `force_search` is for the forced-search diagnostic
+    only; `country` (ISO two-letter) is the user's location for the search."""
+    return await retry_if_truncated(lambda scale: _retrieve_once(
+        persona_prompt, query_text, api_key=api_key, model=model, web_search=web_search,
+        force_search=force_search, timeout_s=timeout_s, max_attempts=max_attempts,
+        country=country, cap_scale=scale,
+    ))

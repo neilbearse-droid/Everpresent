@@ -13,6 +13,7 @@ import pytest
 
 from engine.costs import estimate_meta_cost_usd
 from engine.retrievers import meta_api
+from tests.test_sweep_matrix import forced_era  # noqa: F401
 
 FIXTURE = json.loads(
     (Path(__file__).parent / "fixtures" / "meta_responses_web_search.json").read_text()
@@ -174,7 +175,8 @@ def _tenant_with_rates(db, meta_named: int, other_named: int, surface: str = "me
     return t.id
 
 
-def test_meta_play_fires_on_a_real_gap(db_session):
+def test_meta_play_fires_on_a_real_gap(db_session, forced_era):  # noqa: F811
+    # History: ChatGPT's measured answer was forced, its probe was unforced.
     from api.recommendations_service import _meta_play
 
     tid = _tenant_with_rates(db_session, meta_named=4, other_named=20)
@@ -184,7 +186,7 @@ def test_meta_play_fires_on_a_real_gap(db_session):
     assert any("meta-webindexer" in s for s in play.steps)
 
 
-def test_meta_play_stays_quiet_within_the_noise(db_session):
+def test_meta_play_stays_quiet_within_the_noise(db_session, forced_era):  # noqa: F811
     from api.recommendations_service import _meta_play
 
     tid = _tenant_with_rates(db_session, meta_named=18, other_named=20)

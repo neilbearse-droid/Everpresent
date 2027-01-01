@@ -137,7 +137,8 @@ def test_two_samples_reach_both_paraphrases_across_runs(db_session, job_env, mon
 
     async def _fake(persona_prompt, query_text, *, api_key, model, timeout_s,
                     web_search=True, force_search=True):
-        if web_search and force_search:
+        # Measured cells are unforced since m47; forced = the diagnostic slice.
+        if web_search and not force_search:
             asked.append(query_text)
         return RetrievalOutcome(payload=FIXTURE, parsed=parse_responses_payload(FIXTURE),
                                 latency_ms=1)
@@ -178,12 +179,14 @@ def test_sample_without_paraphrases_repeats_the_canonical_text(db_session, job_e
     assert [r.asked_text for r in search] == ["best crm", "best crm"]
 
 
-# --- Gap 4: the natural probe fraction follows the plan ---------------------
+# --- Gap 4: the probe fraction follows the plan ------------------------------
+# Since m47 the rotating slice is the forced-search diagnostic (`forced`); the
+# fraction logic and rotation are the ones the unforced probe used.
 
 
 def _natural(db_session, run_id) -> list[Result]:
     return db_session.exec(select(Result).where(
-        Result.run_id == run_id, Result.variant == ResultVariant.natural)).all()
+        Result.run_id == run_id, Result.variant == ResultVariant.forced)).all()
 
 
 def test_diagnose_probes_a_rotating_third_regardless_of_the_setting(db_session, job_env,  # noqa: F811
@@ -197,8 +200,8 @@ def test_diagnose_probes_a_rotating_third_regardless_of_the_setting(db_session, 
     t.plan = "diagnose"
     db_session.add(t)
     db_session.commit()
-    # A third of the queries get an unforced answer each run on the forced
-    # engine (OpenAI here); the slice rotates, so three runs cover them all.
+    # A third of the queries get a forced-search answer each run on the
+    # forceable engine (OpenAI here); the slice rotates, so three runs cover them all.
     seen: set[str] = set()
     for _ in range(3):
         run_id = _pending_run(db_session, t)

@@ -358,19 +358,20 @@ def process_run(session: Session, run: Run) -> dict[str, int]:
                 )
             )
 
-    # Mentions on the measurement-only answers too: the unforced probe (what a
-    # user usually gets) and the no-search twin (what the model knows). Every
-    # score reads search answers only, so these feed the "what users see" and
-    # "named from memory" numbers without touching the headline.
+    # Mentions on the measurement-only answers too: the forced-search
+    # diagnostic (named when it searches), the unforced probe of runs before
+    # 2027 and the no-search twin (what the model knows). Every score reads
+    # search answers only, so these feed their own numbers without touching
+    # the headline.
     other_texts: dict[int, str] = {}
     for result in results:
         if result.status != ResultStatus.ok or result.id is None or result.variant not in (
-            ResultVariant.natural, ResultVariant.nosearch
+            ResultVariant.natural, ResultVariant.forced, ResultVariant.nosearch
         ):
             continue
         envelope = _envelope(result, session)
         other_texts[result.id] = envelope.get("parsed_text", "")
-        if result.variant == ResultVariant.natural:
+        if result.variant in (ResultVariant.natural, ResultVariant.forced):
             _backfill_fanout(result, envelope)
         for detected in detect_mentions(other_texts[result.id], brand_name, brand_aliases,
                                         competitor_specs):

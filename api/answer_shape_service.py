@@ -22,12 +22,15 @@ from sqlalchemy import select as sa_select
 from sqlmodel import Session, col, select
 
 from api.models import Citation, Mention, Result, ResultStatus, ResultVariant
+from api.plans import FORCED_SEARCH_SURFACES, search_was_forced
 from engine.processing.stats import rate_summary
 
 WINDOW_DAYS = 60
-# Surfaces whose measurement call forces web search: their unforced "natural"
-# probe is the only honest read of whether the engine would search.
-_FORCED = {"openai_api", "perplexity_api"}
+# Surfaces whose measurement call forced web search until 2027-01-01. For
+# answers from before that date, their unforced "natural" probe is the only
+# honest read of whether the engine would search; from that date the measured
+# answer is unforced and counts itself.
+_FORCED = set(FORCED_SEARCH_SURFACES)
 _SERP = {"google_aio", "google_ai_mode"}
 _WEB = {"chatgpt_web", "perplexity_web", "copilot_web"}
 
@@ -172,15 +175,19 @@ def answer_shape(session: Session, tenant_id: int, days: int = WINDOW_DAYS) -> d
     ).all():
         cites[rid].append((cat or "", kind or ""))
 
-    # Per (surface, model): search-variant answers carry the shape; natural
-    # probes carry "would it search on its own" for forced-search surfaces.
+    # Per (surface, model): search-variant answers carry the shape. "Would it
+    # search on its own", for the engines that were forced, is tallied from
+    # their unforced answers: the natural probes, and the measured answers
+    # since those stopped being forced.
     shape: dict[tuple[str, str], dict[str, Any]] = {}
     timeline: dict[str, list[dict]] = defaultdict(list)
     natural: dict[str, list[int]] = defaultdict(lambda: [0, 0])  # searched, total
     for rid, surface, variant, model, searches, logged_in, created in rows:
         surface = str(surface)
         model = model or ""
-        if variant == ResultVariant.natural:
+        if variant == ResultVariant.natural or (
+                variant == ResultVariant.search and surface in _FORCED
+                and not search_was_forced(surface, created)):
             natural[surface][0] += 1 if searches > 0 else 0
             natural[surface][1] += 1
         if variant != ResultVariant.search:
@@ -219,12 +226,12 @@ def answer_shape(session: Session, tenant_id: int, days: int = WINDOW_DAYS) -> d
         engines.append({
             **{k: e[k] for k in ("surface", "label", "model", "answers", "logged_in",
                                  "first_seen", "last_seen")},
-            # For forced-search surfaces the honest search rate is the
-            # unforced probe's, per surface (probes aren't split by model).
+            # For the engines that were forced, the honest search rate is
+            # that of their unforced answers, per surface (not split by model).
             "search_rate": round(100 * nat[0] / nat[1], 1) if (e["surface"] in _FORCED and nat
                                                                 and nat[1]) else
             (round(100 * e["searched"] / n, 1) if n else 0.0),
-            "search_rate_source": "unforced probe" if e["surface"] in _FORCED else "observed",
+            "search_rate_source": "unforced answers" if e["surface"] in _FORCED else "observed",
             "citations_per_answer": round(c / n, 2) if n else 0.0,
             "inline_share": round(100 * e["inline"] / c, 1) if c else 0.0,
             "own_share": round(100 * e["own"] / c, 1) if c else 0.0,
@@ -258,7 +265,8 @@ def answer_shape(session: Session, tenant_id: int, days: int = WINDOW_DAYS) -> d
 def _memory_vs_search(rows: Sequence[Any], brand_ids: set[int]) -> list[dict]:
     """Brand mention rate without search (memory) vs with search, per engine.
     The no-search twin plus natural probes that chose not to search are the
-    memory sample; search-variant answers are the search sample."""
+    memory sample; search-variant answers and the forced-search diagnostic
+    are the search sample."""
     mem: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     srch: dict[str, list[int]] = defaultdict(lambda: [0, 0])
     for rid, surface, variant, _model, searches, _li, _c in rows:
@@ -268,7 +276,7 @@ def _memory_vs_search(rows: Sequence[Any], brand_ids: set[int]) -> list[dict]:
                                                  and searches == 0):
             mem[s][0] += hit
             mem[s][1] += 1
-        elif variant == ResultVariant.search:
+        elif variant in (ResultVariant.search, ResultVariant.forced):
             srch[s][0] += hit
             srch[s][1] += 1
     out = []

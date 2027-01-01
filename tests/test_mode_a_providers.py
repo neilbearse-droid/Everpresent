@@ -44,16 +44,19 @@ def test_perplexity_dedupes_search_results_and_citations():
 def test_perplexity_agent_body_forces_search_and_maps_persona():
     body = pplx_body("You are a persona.", "best MBA?", model="sonar")
     # Agent API: legacy names map to the Perplexity-native slug, persona is
-    # `instructions`, search is an explicit forced tool, and nothing else is
-    # sent (unknown fields are rejected with a 400).
-    assert body == {
+    # `instructions`, search is an explicit tool, and nothing else is sent
+    # (unknown fields are rejected with a 400). Since m47 the tool is offered,
+    # not forced; only the forced-search diagnostic adds tool_choice.
+    expected = {
         "model": "perplexity/sonar",
         "input": "best MBA?",
         "max_output_tokens": 1200,
         "instructions": "You are a persona.",
         "tools": [{"type": "web_search"}],
-        "tool_choice": {"type": "web_search"},
     }
+    assert body == expected
+    assert pplx_body("You are a persona.", "best MBA?", model="sonar", force_search=True) == {
+        **expected, "tool_choice": {"type": "web_search"}}
     assert pplx_body("p", "q", model="sonar-pro")["model"] == "perplexity/sonar"
 
 

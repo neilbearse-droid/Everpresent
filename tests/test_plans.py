@@ -143,8 +143,8 @@ def test_diagnosis_twin_cached_across_runs(db_session, env, monkeypatch):
     run2 = _run(db_session, t)
     run_mode_a(run2)
     assert sum(1 for (_s, ws) in calls if not ws) == 0   # twins reused, not re-bought
-    # Searches still live: 24 forced, plus Diagnose's natural probe of every
-    # query on the two engines that force search (3 queries x 2).
+    # Searches still live: 24 measured answers, plus the rotating slice on
+    # the two forceable engines (the forced diagnostic since m47; 3 queries x 2).
     # 4 fewer than before: the unforced probe covers a third of the queries
     # a run (1 of 3, on the two forced engines), not all of them.
     assert sum(1 for (_s, ws) in calls if ws) == 26

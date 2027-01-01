@@ -284,6 +284,13 @@ class ResultVariant(StrEnum):
     # logged-out answers did; paid tiers search far more often). Measurement
     # only — excluded from scoring.
     natural = "natural"
+    # Forced-search diagnostic (value added in m47): the same question with
+    # the search tool forced, on a rotating slice of questions, on the engines
+    # that can be forced. Since 2027-01-01 the `search` answer is sent
+    # unforced on every engine and no new `natural` rows are written; this
+    # variant answers "when it does search, is the brand named?". Measurement
+    # only: never part of the headline.
+    forced = "forced"
     # Fan-out re-probe (§FANOUT_SCORECARD M25b; enum value added in m26): one
     # shard run as its own query
     # to measure per-shard presence. Measurement only — never scored; every

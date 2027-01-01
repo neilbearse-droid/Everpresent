@@ -23,20 +23,25 @@ from typing import Any
 import httpx
 
 from engine.retrievers.openai_api import (
+    LOCATION_REJECT_STATUS,
     RETRYABLE_STATUS,
     BilledFailure,
     ParsedResponse,
     RetrievalOutcome,
     _error_message,
     _retry_after,
+    country_code,
     parse_responses_payload,
+    retry_if_truncated,
+    search_tool,
     should_retry_transport,
 )
 
 META_RESPONSES_URL = "https://api.meta.ai/v1/responses"
 ADAPTER_VERSION = "meta-responses-v1"
 # Same cap as the other API engines, for the same reason (bounded cost,
-# consumer-length answers, comparable across engines).
+# consumer-length answers, comparable across engines). The first-attempt cap:
+# a cut-off answer is asked once more with double.
 ANSWER_MAX_TOKENS = 1200
 # Muse Spark always reasons (no "none"), the API defaults to medium or higher,
 # and reasoning tokens come out of max_output_tokens before any answer text.
@@ -58,36 +63,38 @@ def parse_meta_payload(payload: dict[str, Any]) -> ParsedResponse:
 
 def build_request_body(
     persona_prompt: str, query_text: str, *, model: str, web_search: bool = True,
+    country: str = "", cap_scale: int = 1,
 ) -> dict[str, Any]:
     body: dict[str, Any] = {
         "model": model,
         "input": query_text,
-        "max_output_tokens": ANSWER_MAX_TOKENS,
+        # Reasoning comes out of this cap too, so the retry doubles both.
+        "max_output_tokens": ANSWER_MAX_TOKENS * cap_scale,
         "reasoning": {"effort": REASONING_EFFORT},
     }
     if persona_prompt.strip():
         body["instructions"] = persona_prompt.strip()
     if web_search:
-        body["tools"] = [{"type": "web_search"}]
+        # The location uses the OpenAI tool's shape, which this API mirrors;
+        # Meta does not document the field, so `retrieve` resends without it
+        # on a rejection.
+        body["tools"] = [search_tool(country)]
     return body
 
 
-async def retrieve(
-    persona_prompt: str,
-    query_text: str,
-    *,
-    api_key: str,
-    model: str,
-    web_search: bool = True,
-    force_search: bool = True,  # §AEO-plan M2: honored only by OpenAI and Perplexity
-    timeout_s: float = 90.0,
-    max_attempts: int = 3,
+async def _retrieve_once(
+    persona_prompt: str, query_text: str, *, api_key: str, model: str, web_search: bool,
+    timeout_s: float, max_attempts: int, country: str, cap_scale: int,
 ) -> RetrievalOutcome:
-    body = build_request_body(persona_prompt, query_text, model=model, web_search=web_search)
+    body = build_request_body(persona_prompt, query_text, model=model, web_search=web_search,
+                              country=country, cap_scale=cap_scale)
+    no_location = ""
     headers = {"Authorization": f"Bearer {api_key}"}
     started = time.monotonic()
     async with httpx.AsyncClient(timeout=timeout_s) as client:
-        for attempt in range(1, max_attempts + 1):
+        attempt = 0
+        while True:
+            attempt += 1
             try:
                 resp = await client.post(META_RESPONSES_URL, json=body, headers=headers)
             except httpx.TransportError as exc:
@@ -97,6 +104,13 @@ async def retrieve(
                 raise
             if resp.status_code in RETRYABLE_STATUS and attempt < max_attempts:
                 await asyncio.sleep(_retry_after(resp) or 2**attempt)
+                continue
+            if (web_search and not no_location and country_code(country)
+                    and resp.status_code in LOCATION_REJECT_STATUS):
+                no_location = f"{resp.status_code}: {_error_message(resp)[:160]}"
+                body = build_request_body(persona_prompt, query_text, model=model,
+                                          web_search=web_search, cap_scale=cap_scale)
+                attempt -= 1  # the resend is not one of the transient retries
                 continue
             if resp.status_code >= 400:
                 raise httpx.HTTPStatusError(
@@ -110,6 +124,8 @@ async def retrieve(
                     await asyncio.sleep(2**attempt)
                     continue
                 raise
+            if no_location:
+                payload["_everpresent_no_user_location"] = no_location
             parsed = parse_meta_payload(payload)
             if not parsed.text:
                 # No answer text is an error, never an answer that "doesn't
@@ -122,4 +138,23 @@ async def retrieve(
                 parsed=parsed,
                 latency_ms=int((time.monotonic() - started) * 1000),
             )
-    raise RuntimeError("unreachable")  # pragma: no cover
+
+
+async def retrieve(
+    persona_prompt: str,
+    query_text: str,
+    *,
+    api_key: str,
+    model: str,
+    web_search: bool = True,
+    force_search: bool = False,  # accepted for the shared signature; never forced
+    timeout_s: float = 90.0,
+    max_attempts: int = 3,
+    country: str = "",
+) -> RetrievalOutcome:
+    """One measured answer. The search tool is offered and the model decides;
+    `country` (ISO two-letter) is the user's location for the search."""
+    return await retry_if_truncated(lambda scale: _retrieve_once(
+        persona_prompt, query_text, api_key=api_key, model=model, web_search=web_search,
+        timeout_s=timeout_s, max_attempts=max_attempts, country=country, cap_scale=scale,
+    ))

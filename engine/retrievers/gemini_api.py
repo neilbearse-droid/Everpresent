@@ -21,6 +21,7 @@ from engine.retrievers.openai_api import (
     ParsedCitation,
     ParsedResponse,
     RetrievalOutcome,
+    retry_if_truncated,
     should_retry_transport,
 )
 
@@ -129,7 +130,8 @@ def parse_gemini_payload(payload: dict[str, Any]) -> ParsedResponse:
 # See openai_api.ANSWER_MAX_TOKENS — the same methodology cap. Gemini bills
 # "thinking" as output tokens; Flash models accept thinkingBudget 0, which we
 # set (matching the consumer product's fast path). Pro models don't allow
-# disabling thinking, so they get only the output cap.
+# disabling thinking, so they get only the output cap. The first-attempt cap:
+# a cut-off answer is asked once more with double.
 ANSWER_MAX_TOKENS = 1200
 PRO_THINKING_BUDGET = 128  # the minimum Pro accepts
 PRO_THINKING_HEADROOM = 1024
@@ -147,14 +149,17 @@ _MODEL_GONE_STATUS = {400, 404}
 
 
 def build_request_body(
-    persona_prompt: str, query_text: str, *, model: str = "", web_search: bool = True
+    persona_prompt: str, query_text: str, *, model: str = "", web_search: bool = True,
+    cap_scale: int = 1,
 ) -> dict[str, Any]:
-    generation_config: dict[str, Any] = {"maxOutputTokens": ANSWER_MAX_TOKENS}
+    # Where thinking shares the cap, the headroom is scaled with it.
+    generation_config: dict[str, Any] = {"maxOutputTokens": ANSWER_MAX_TOKENS * cap_scale}
     if model.startswith("gemini-3") or model.startswith("gemini-4"):
         # Thinking can't be fully disabled on Gemini 3 and counts toward
         # maxOutputTokens, so keep it low and leave headroom for it.
         generation_config["thinkingConfig"] = {"thinkingLevel": GEMINI3_THINKING_LEVEL}
-        generation_config["maxOutputTokens"] = ANSWER_MAX_TOKENS + PRO_THINKING_HEADROOM
+        generation_config["maxOutputTokens"] = (
+            ANSWER_MAX_TOKENS + PRO_THINKING_HEADROOM) * cap_scale
     elif "2.5-flash" in model:
         # 2.5 Flash / Flash-Lite can turn thinking off (2.0 models have no
         # thinkingConfig at all and would reject it).
@@ -164,7 +169,8 @@ def build_request_body(
         # maxOutputTokens, so pin the minimum budget and leave headroom —
         # otherwise answers come back empty with finishReason MAX_TOKENS.
         generation_config["thinkingConfig"] = {"thinkingBudget": PRO_THINKING_BUDGET}
-        generation_config["maxOutputTokens"] = ANSWER_MAX_TOKENS + PRO_THINKING_HEADROOM
+        generation_config["maxOutputTokens"] = (
+            ANSWER_MAX_TOKENS + PRO_THINKING_HEADROOM) * cap_scale
     body: dict[str, Any] = {
         "contents": [{"role": "user", "parts": [{"text": query_text.strip()}]}],
         "generationConfig": generation_config,
@@ -186,16 +192,31 @@ async def retrieve(
     api_key: str,
     model: str,
     web_search: bool = True,
-    force_search: bool = True,  # §AEO-plan M2: honored only by OpenAI
+    force_search: bool = False,  # accepted for the shared signature; never forced
     timeout_s: float = 90.0,
     max_attempts: int = 3,
+    country: str = "",
+) -> RetrievalOutcome:
+    """One measured answer. `country` is accepted for the shared signature
+    and NOT sent: the Gemini API's search grounding has no user-location
+    field that this code base has on record, and none is guessed."""
+    return await retry_if_truncated(lambda scale: _retrieve_once(
+        persona_prompt, query_text, api_key=api_key, model=model, web_search=web_search,
+        timeout_s=timeout_s, max_attempts=max_attempts, cap_scale=scale,
+    ))
+
+
+async def _retrieve_once(
+    persona_prompt: str, query_text: str, *, api_key: str, model: str, web_search: bool,
+    timeout_s: float, max_attempts: int, cap_scale: int,
 ) -> RetrievalOutcome:
     started = time.monotonic()
     fallback_reason = ""
     async with httpx.AsyncClient(timeout=timeout_s) as client:
         for attempt in range(1, max_attempts + 2):
             body = build_request_body(
-                persona_prompt, query_text, model=model, web_search=web_search
+                persona_prompt, query_text, model=model, web_search=web_search,
+                cap_scale=cap_scale,
             )
             url = f"{GEMINI_BASE}/{model}:generateContent"
             try:

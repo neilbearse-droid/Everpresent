@@ -563,8 +563,10 @@ def test_probe_rotation_follows_the_tenants_own_runs(db_session, job_env, monkey
     for _ in range(3):
         run_id = _pending_run(db_session, tenant)
         run_mode_a(run_id)
+        # The rotating slice is the forced-search diagnostic since m47 (it was
+        # the unforced probe while the headline itself was forced).
         seen |= {r.query_text for r in db_session.exec(select(Result).where(
-            Result.run_id == run_id, Result.variant == ResultVariant.natural)).all()}
+            Result.run_id == run_id, Result.variant == ResultVariant.forced)).all()}
         # Two of the other tenant's runs in between: this tenant's ids step by 3.
         for _n in range(2):
             run_mode_a(_pending_run(db_session, other))

@@ -132,15 +132,23 @@ function MentionRatePanel({ m, brand }: { m: MentionRates; brand: string }) {
               {o.answers} answers · {o.prompts} questions · {m.window.start} to {m.window.end}
             </span>
           </div>
-          {o.unforced && o.unforced.answers > 0 && (
+          {o.when_searching && o.when_searching.answers > 0 && (
             <div className="mt-4 border-t border-[var(--border)] pt-3">
-              <p className="text-xs font-medium text-[var(--text-2)]">Without forced search</p>
+              <p className="text-xs font-medium text-[var(--text-2)]">When it searches</p>
               <div className="mt-1 flex items-baseline gap-2">
-                <span className="text-2xl font-semibold tabular-nums">{o.unforced.rate}%</span>
+                <span className="text-2xl font-semibold tabular-nums">
+                  {o.when_searching.rate}%
+                </span>
                 <span className="text-sm tabular-nums text-[var(--text-2)]">
-                  ({o.unforced.low}–{o.unforced.high}%)
+                  ({o.when_searching.low}–{o.when_searching.high}%)
                 </span>
               </div>
+              <p className="mt-1 max-w-xs text-[11px] text-[var(--text-3)]">
+                ChatGPT and Perplexity asked with a web search forced, on a rotating share of
+                your questions ({o.when_searching.answers} answers). The rate above is the
+                answer as a user gets it. Before 1 Jan 2027 the rate above was itself measured
+                with a search forced on these two engines.
+              </p>
             </div>
           )}
         </div>
@@ -152,7 +160,7 @@ function MentionRatePanel({ m, brand }: { m: MentionRates; brand: string }) {
                 <th className="pb-2 pr-4 font-medium">Engine</th>
                 <th className="pb-2 pr-4 font-medium">Rate</th>
                 <th className="pb-2 pr-4 font-medium">Range</th>
-                <th className="pb-2 pr-4 font-medium">Unforced</th>
+                <th className="pb-2 pr-4 font-medium">When it searches</th>
                 <th className="pb-2 pr-4 font-medium">Searched</th>
                 <th className="pb-2 pr-4 font-medium">Answers</th>
                 <th className="pb-2 font-medium">Change</th>
@@ -167,7 +175,12 @@ function MentionRatePanel({ m, brand }: { m: MentionRates; brand: string }) {
                       {surfaceLabel(e.surface)}
                     </span>
                     {e.forced && (
-                      <span className="ml-1.5 text-[11px] text-[var(--text-3)]">forced</span>
+                      <span
+                        className="ml-1.5 text-[11px] text-[var(--text-3)]"
+                        title="Answers before 1 Jan 2027 were measured with a web search forced."
+                      >
+                        part forced
+                      </span>
                     )}
                   </td>
                   <td className="py-1.5 pr-4 font-semibold tabular-nums">{e.rate}%</td>
@@ -175,13 +188,11 @@ function MentionRatePanel({ m, brand }: { m: MentionRates; brand: string }) {
                     {e.low}–{e.high}%
                   </td>
                   <td className="py-1.5 pr-4 tabular-nums">
-                    {!e.forced ? (
-                      <span className="text-[var(--text-3)]">same</span>
-                    ) : e.unforced && e.unforced.answers > 0 ? (
+                    {e.when_searching && e.when_searching.answers > 0 ? (
                       <>
-                        <span className="font-medium">{e.unforced.rate}%</span>{" "}
+                        <span className="font-medium">{e.when_searching.rate}%</span>{" "}
                         <span className="text-xs text-[var(--text-3)]">
-                          {e.unforced.low}–{e.unforced.high}%
+                          {e.when_searching.low}–{e.when_searching.high}%
                         </span>
                       </>
                     ) : (
