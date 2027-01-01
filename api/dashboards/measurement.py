@@ -8,6 +8,7 @@ from sqlalchemy import case
 from sqlalchemy import select as sa_select
 from sqlmodel import Session, col, func, select
 
+from api import plans as plan_rules
 from api.dashboards.action_plan import _lost_citations
 from api.dashboards.common import (
     AGENT_CORPUS_TAGS,
@@ -46,10 +47,12 @@ STABILITY_RUNS = 8
 MENTION_WINDOW_DAYS = 28
 
 
-# The measured answer is FORCED to search on these engines (kept in sync with
-# worker.jobs.A_ADAPTERS[...].forces_search). Users mostly get an answer that
-# didn't search, so the "what users see" rate reads their unforced probe.
-FORCED_SEARCH_SURFACES = frozenset({"openai_api", "perplexity_api"})
+# FORCED_SEARCH_SURFACES (api.plans): the engines whose measured answer was
+# forced to search until UNFORCED_HEADLINE_FROM. From that date their measured
+# answer is the one a user gets, and a rotating slice is asked with the search
+# forced (variant `forced`): the "when it searches" rate. The date is read
+# through the module each time, so one place defines it.
+FORCED_SEARCH_SURFACES = plan_rules.FORCED_SEARCH_SURFACES
 # Google's AI answers are search features: they always retrieve.
 _ALWAYS_SEARCH_SURFACES = frozenset({"google_aio", "google_ai_mode"})
 # Browser captures report no search count.
@@ -58,26 +61,44 @@ _NO_SEARCH_COUNT_SURFACES = frozenset({"chatgpt_web", "perplexity_web", "copilot
 
 
 def _unforced_counts(session: Session, base: list[Any], brand_hits: Any,
-                     second_half: Any) -> dict[str, dict]:
-    """Per engine, the answers a user would get: the unforced probe where the
-    measured answer is forced, the measured answer everywhere else. Counts
-    are [k_first, n_first, k_second, n_second] plus how many searched."""
+                     second_half: Any) -> tuple[dict[str, dict], dict[str, list[int]]]:
+    """Two per-engine tallies, each [k_first, n_first, k_second, n_second].
+
+    First, the answers a user would get, plus how many of them searched: the
+    measured answer, except on the two engines that were forced before
+    UNFORCED_HEADLINE_FROM, where answers from before that date come from the
+    unforced probe (`natural`) instead of the forced measured answer.
+
+    Second, the answers given with the search forced (variant `forced`): the
+    "when it searches" rate. Only ever present for the forceable engines."""
     searched = case((col(Result.web_search_calls) > 0, 1), else_=0)
+    since_change = case((col(Result.created_at) >= plan_rules.UNFORCED_HEADLINE_FROM, 1), else_=0)
     # sqlalchemy's select: sqlmodel's typed overloads stop at four columns.
     rows = session.execute(
-        sa_select(col(Result.surface), col(Result.variant), second_half,
+        sa_select(col(Result.surface), col(Result.variant), second_half, since_change,
                   func.count(col(Result.id)), func.count(brand_hits.c.result_id),
                   func.sum(searched))
         .outerjoin(brand_hits, brand_hits.c.result_id == col(Result.id))
-        .where(*base, col(Result.variant).in_([ResultVariant.search, ResultVariant.natural]))
-        .group_by(col(Result.surface), col(Result.variant), second_half)
+        .where(*base, col(Result.variant).in_(
+            [ResultVariant.search, ResultVariant.natural, ResultVariant.forced]))
+        .group_by(col(Result.surface), col(Result.variant), second_half, since_change)
     ).all()
     out: dict[str, dict] = {}
-    for surface, variant, half, n, k, n_searched in rows:
+    forced: dict[str, list[int]] = {}
+    for surface, variant, half, after, n, k, n_searched in rows:
         surface = str(getattr(surface, "value", surface))
         variant = str(getattr(variant, "value", variant))
-        wanted = "natural" if surface in FORCED_SEARCH_SURFACES else "search"
-        if variant != wanted:
+        if variant == "forced":
+            f = forced.setdefault(surface, [0, 0, 0, 0])
+            f[2 if half else 0] += int(k)
+            f[3 if half else 1] += int(n)
+            continue
+        if surface in FORCED_SEARCH_SURFACES:
+            # Before the change the probe was the unforced answer; since, the
+            # measured answer is. (A stray probe after the change counts too.)
+            if variant == "search" and not after:
+                continue
+        elif variant != "search":
             continue
         u = out.setdefault(surface, {"c": [0, 0, 0, 0], "searched": 0})
         u["c"][2 if half else 0] += int(k)
@@ -88,7 +109,7 @@ def _unforced_counts(session: Session, base: list[Any], brand_hits: Any,
             u["searched"] = None
         elif u["searched"] is not None:
             u["searched"] += int(n_searched or 0)
-    return out
+    return out, forced
 
 
 def mention_rates(
@@ -167,7 +188,9 @@ def mention_rates(
             "change": change_verdict(c[0], c[1], c[2], c[3]),
         }
 
-    unforced = _unforced_counts(session, base, brand_hits, second_half)
+    unforced, when_searching = _unforced_counts(session, base, brand_hits, second_half)
+    # The window still holds answers from when the measured answer was forced.
+    part_forced = lo_eff < plan_rules.UNFORCED_HEADLINE_FROM
 
     def _unforced_entry(u: dict) -> dict:
         return {
@@ -203,10 +226,15 @@ def mention_rates(
             "surface": surface,
             "label": _surface_label(surface),
             "prompts": prompts.get(surface, 0),
-            "forced": surface in FORCED_SEARCH_SURFACES,
+            # Part of this engine's rate in this window was measured with
+            # the search forced (answers from before the change date).
+            "forced": surface in FORCED_SEARCH_SURFACES and part_forced,
             **_entry(c),
             "unforced": (_unforced_entry(unforced[surface])
                          if surface in unforced else None),
+            # Named when the search is forced; None without such answers.
+            "when_searching": (_entry(when_searching[surface])
+                               if surface in when_searching else None),
         }
         for surface, c in counts.items()
     ]
@@ -232,6 +260,11 @@ def mention_rates(
             "unforced": (_weighted_entry({s: u["c"] for s, u in unforced.items()})
                          if uf_total[1] + uf_total[3] and not uf_missing else None),
             "unforced_missing": uf_missing,
+            # The forced-search diagnostic, pooled over the engines that have
+            # it (ChatGPT and Perplexity by API). Not a headline: it says how
+            # the brand does when a search happens, which most answers skip.
+            "when_searching": (_weighted_entry(when_searching)
+                               if when_searching else None),
         },
         "engines": engines,
     }

@@ -66,9 +66,11 @@ def test_request_body_uses_persona_as_instructions():
     assert body["instructions"] == "You are a persona."
     assert body["input"] == "best MBA?"
     assert body["tools"] == [{"type": "web_search"}]
-    # Search is forced so gpt-4o reliably retrieves (and returns citations),
-    # instead of often answering from training with no sources.
-    assert body["tool_choice"] == {"type": "web_search"}
+    # Since m47 the measured answer offers the tool and lets the model decide
+    # (what a user gets); only the forced-search diagnostic forces it.
+    assert "tool_choice" not in body
+    forced = build_request_body("p", "q", model="gpt-4o", force_search=True)
+    assert forced["tool_choice"] == {"type": "web_search"}
     # Cost cap: consumer-length answers, no runaway output billing.
     assert body["max_output_tokens"] == 1200
     assert "reasoning" not in body  # gpt-4o is not a reasoning model

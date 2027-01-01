@@ -273,6 +273,18 @@ SERIES_BREAKS: list[tuple[str, SurfaceCode, str]] = [
     ),
 ]
 
+# Appended here, out of date order: every reader filters by date.
+SERIES_BREAKS += [
+    (
+        "2027-01-01",
+        surface,
+        "Measured as asked from this date: the answer a user gets, without a "
+        "search being forced. Earlier points forced a search on every question, "
+        "so numbers before and after are not the same measurement.",
+    )
+    for surface in (SurfaceCode.openai_api, SurfaceCode.perplexity_api)
+]
+
 # Breaks that only apply where the tenant searches from (its aio_geo gl):
 # (date, surface, note, countries).
 _GEO_SERIES_BREAKS: list[tuple[str, SurfaceCode, str, frozenset[str]]] = [

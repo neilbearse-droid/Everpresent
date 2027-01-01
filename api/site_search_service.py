@@ -56,7 +56,8 @@ def site_searches(session: Session, tenant_id: int, days: int = WINDOW_DAYS) -> 
     rows = session.execute(
         sa_select(col(Result.surface), col(Result.query_text), col(Result.fanout_queries))
         .where(col(Result.tenant_id) == tenant_id, col(Result.status) == ResultStatus.ok,
-               col(Result.variant).in_([ResultVariant.search, ResultVariant.natural]),
+               col(Result.variant).in_([ResultVariant.search, ResultVariant.natural,
+                                        ResultVariant.forced]),
                col(Result.created_at) >= since)
     ).all()
 

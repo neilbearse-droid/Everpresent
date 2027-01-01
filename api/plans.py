@@ -11,6 +11,7 @@ enforced by the policy test, which scans this file for forbidden substrings.
 """
 
 from dataclasses import dataclass
+from datetime import UTC, datetime
 from enum import StrEnum
 
 
@@ -51,21 +52,35 @@ class PlanLimits:
     # over consecutive runs every wording is asked. Persona cells stay at 1.
     # See research "AEO deep dive" sampling design.
     samples_per_cell: int = 1
-    # Natural search-routing probe (§AEO-plan M2): the share of queries that
-    # also get an un-forced call on the engines that force search, so the
-    # "what users see" rate has data. None = the deployment setting
-    # (NATURAL_PROBE_FRACTION; 0.34 on Render). Diagnose and above probe a
-    # third of the queries each run. The probed slice rotates by run, so at
-    # three runs a week every question still gets an unforced answer weekly,
-    # and whether a prompt triggers search doesn't move faster than that.
-    # Probing every query every run (the earlier setting) cost about $0.03 per
-    # query per run on OpenAI and $0.01 on Perplexity: three times the spend
-    # for the same weekly coverage.
+    # Forced-search diagnostic: the share of queries that also get a call with
+    # the search tool forced, on the engines that can be forced (ChatGPT and
+    # Perplexity by API), so "named when it searches" has data. None = the
+    # deployment setting (NATURAL_PROBE_FRACTION; 0.34 on Render). Diagnose
+    # and above send a third of the queries each run. The slice rotates by
+    # run, so at three runs a week every question gets a forced answer weekly.
+    # The field keeps its old name: until 2027-01-01 the same slice was sent
+    # UNFORCED (the "natural" probe) while the headline answer was forced.
     natural_probe_fraction: float | None = None
 
 
-# The share of queries Diagnose and above send unforced each run.
+# The share of queries Diagnose and above also send with search forced.
 PAID_PLAN_PROBE_FRACTION = 0.34
+
+# Engines whose API lets the search be forced (kept in sync with
+# worker.jobs.A_ADAPTERS[...].forces_search by a test). Until
+# UNFORCED_HEADLINE_FROM their `search` answer was sent forced; from that day
+# it is sent as a user gets it, with the tool offered and the model deciding.
+FORCED_SEARCH_SURFACES = frozenset({"openai_api", "perplexity_api"})
+UNFORCED_HEADLINE_FROM = datetime(2027, 1, 1, tzinfo=UTC)
+
+
+def search_was_forced(surface: str, created_at: datetime | None) -> bool:
+    """Whether a stored `search` answer was sent with the search forced: only
+    on the two forceable engines, and only before the change date."""
+    if surface not in FORCED_SEARCH_SURFACES or created_at is None:
+        return False
+    when = created_at if created_at.tzinfo else created_at.replace(tzinfo=UTC)
+    return when < UNFORCED_HEADLINE_FROM
 
 
 PLANS: dict[str, PlanLimits] = {

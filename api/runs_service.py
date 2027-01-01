@@ -298,6 +298,7 @@ CALL_KIND_LABELS = {
     "first": "First answer per question",
     "persona": "Persona answers",
     "repeat": "Repeat samples",
+    "forced": "Forced-search diagnostics",
     "natural": "Unforced probes",
     "nosearch": "No-search twins",
     "shard": "Fan-out re-probes",

@@ -24,6 +24,7 @@ from api.models import (
     ResultVariant,
     VisibilityDaily,
 )
+from api.plans import FORCED_SEARCH_SURFACES, search_was_forced
 
 # The "why you're absent" diagnosis, derived from the search vs training-only
 # (nosearch) diff. Fixes are prescriptive and vendor-neutral.
@@ -208,10 +209,13 @@ def engine_scorecard(
     }
 
 
-# Surfaces whose search variant is FORCED (tool_choice), so their search-variant
-# results can't reveal natural routing — only their M2 natural probe can. Kept
-# in sync with worker.jobs.A_ADAPTERS[...].forces_search.
-_FORCED_SEARCH_SURFACES = {"openai_api", "perplexity_api"}
+# Surfaces whose search variant was FORCED (tool_choice) until 2027-01-01
+# (api.plans.UNFORCED_HEADLINE_FROM). A forced answer can't reveal whether the
+# engine would have searched, so for answers from before that date the signal
+# is their unforced probe; from that date their measured answer is unforced
+# like every other engine's. Kept in sync with
+# worker.jobs.A_ADAPTERS[...].forces_search.
+_FORCED_SEARCH_SURFACES = set(FORCED_SEARCH_SURFACES)
 # Google's AI answer surfaces are search features: always retrieval.
 _SERP_SURFACES = {"google_aio", "google_ai_mode"}
 # Consumer UIs captured in a browser: no search count, so a cited source is
@@ -220,15 +224,33 @@ _BROWSER_SURFACES = {"chatgpt_web", "perplexity_web", "copilot_web", "gemini_web
                      "meta_muse"}
 
 
+def _unforced_answers(
+    search: dict[tuple[str, str], Result], natural: dict[tuple[str, str], Result],
+) -> dict[tuple[str, str], Result]:
+    """Per (question, engine), the newest answer in which the engine chose for
+    itself whether to search: the measured answer, unless it was sent forced
+    (ChatGPT and Perplexity by API before the change date), in which case the
+    unforced probe of that period, when the question had one."""
+    out: dict[tuple[str, str], Result] = {}
+    for key in set(search) | set(natural):
+        row = search.get(key)
+        if row is not None and search_was_forced(key[1], row.created_at):
+            row = None
+        row = row or natural.get(key)
+        if row is not None:
+            out[key] = row
+    return out
+
+
 def routing_report(
     session: Session, tenant_id: int, start: str | None = None, end: str | None = None
 ) -> dict:
     """Search-routing map (§AEO-plan M2): per engine, the share of priority
     prompts that trigger live search vs. are answered from training. Retrieval
     optimization only pays off for prompts that actually search — this is the
-    'step one' diagnostic. For forced surfaces the signal comes from the
-    un-forced natural probe; for the rest, from their (already un-forced)
-    search variant's observed search count."""
+    'step one' diagnostic. The signal is the measured answer's observed
+    search count, except where that answer was sent forced (see
+    _unforced_answers), where it is the unforced probe's."""
     lo, hi = _date_window(start, end)
     search = _latest_results_by_variant(
         session, tenant_id, ResultVariant.search, lo, hi, scope="competitive"
@@ -239,17 +261,14 @@ def routing_report(
 
     per_surface: dict[str, dict] = defaultdict(lambda: {"measured": 0, "searched": 0})
     prompts: dict[str, dict[str, bool]] = defaultdict(dict)
-    for qtext, surface in set(search) | set(natural):
-        if surface in _FORCED_SEARCH_SURFACES:
-            src = natural.get((qtext, surface))  # only probed queries have a signal
-        else:
-            src = search.get((qtext, surface))
-        if src is None:
-            continue
+    probed: set[str] = set()
+    for (qtext, surface), src in _unforced_answers(search, natural).items():
         searched = (src.web_search_calls or 0) > 0
         per_surface[surface]["measured"] += 1
         per_surface[surface]["searched"] += 1 if searched else 0
         prompts[qtext][surface] = searched
+        if src.variant == ResultVariant.natural:
+            probed.add(surface)
 
     engines = [
         {
@@ -257,7 +276,9 @@ def routing_report(
             "measured": v["measured"],
             "searched": v["searched"],
             "search_rate": _pct(v["searched"], v["measured"]),
-            "from_probe": s in _FORCED_SEARCH_SURFACES,
+            # Some of these answers are unforced probes from before the
+            # measured answer itself became unforced.
+            "from_probe": s in probed,
         }
         for s, v in sorted(per_surface.items())
     ]
@@ -338,14 +359,14 @@ def engine_modes(
         return (r.web_search_calls or 0) > 0
 
     surfaces = sorted({s for (_q, s) in search} | {s for (_q, s) in natural})
+    signal = _unforced_answers(search, natural)
     engines = []
     for surface in surfaces:
-        # A forced-search surface can't reveal natural routing from its search
-        # variant — read its propensity + user-visible answer from the natural
-        # probe. Every other surface's search variant is already un-forced.
-        forced = surface in _FORCED_SEARCH_SURFACES
-        signal = natural if forced else search
+        # Propensity and the user-visible answer come from answers where the
+        # engine chose whether to search: the measured answer, or the unforced
+        # probe for answers that were sent forced (before the change date).
         sig_rows = [r for (q, s), r in signal.items() if s == surface]
+        forced = any(r.variant == ResultVariant.natural for r in sig_rows)
         srch_rows = [r for (q, s), r in search.items() if s == surface]
         measured = len(sig_rows)
         if not measured:

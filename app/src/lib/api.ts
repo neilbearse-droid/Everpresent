@@ -475,9 +475,9 @@ export type MentionRate = {
   change: RateChange;
 };
 
-/** The rate from answers a user would actually get: the unforced probe on
- * engines whose measured answer is forced to search, the measured answer on
- * the rest. */
+/** The rate from answers a user would actually get: the measured answer.
+ * For ChatGPT and Perplexity by API before 2027-01-01, when their measured
+ * answer was forced to search, it is their unforced probe instead. */
 export type UnforcedRate = {
   rate: number;
   low: number;
@@ -498,6 +498,9 @@ export type MentionRates = {
     unforced?: UnforcedRate | null;
     /** Forced engines without unforced answers yet (the pooled rate waits). */
     unforced_missing?: string[];
+    /** Named when the search is forced (ChatGPT and Perplexity by API, a
+     * rotating share of the questions). Null without such answers. */
+    when_searching?: Omit<MentionRate, "prompts"> | null;
     /** The pooled rate weights engine families by audience share. */
     weighting?: "audience";
     weights?: { family: string; label: string; weight: number; share_pct: number; pooled: boolean }[];
@@ -507,9 +510,12 @@ export type MentionRates = {
   engines: (MentionRate & {
     surface: string;
     label: string;
-    /** The measured answer is forced to search (ChatGPT, Perplexity). */
+    /** Part of this window's rate was measured with the search forced
+     * (ChatGPT and Perplexity by API, answers from before 2027-01-01). */
     forced?: boolean;
     unforced?: UnforcedRate | null;
+    /** Named when the search is forced; null when the engine has no such answers. */
+    when_searching?: Omit<MentionRate, "prompts"> | null;
   })[];
 };
 

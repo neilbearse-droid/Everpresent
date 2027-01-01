@@ -20,6 +20,7 @@ from api.plans import model_for
 from api.runs_service import eligible_surfaces
 from engine.costs import estimate_mode_b_cost_usd
 from engine.retrievers.blocking import BlockedError
+from engine.retrievers.openai_api import billed_attempts
 
 log = structlog.get_logger()
 
@@ -115,6 +116,8 @@ async def _check_api(adapter: Any, surface: str, settings: Any, tier: str) -> di
     outcome = await asyncio.wait_for(
         adapter.module.retrieve(PERSONA, PROBE, api_key=key, model=model,
                                 timeout_s=getattr(settings, adapter.timeout_attr),
+                                # Forced where the API allows it: the check is
+                                # that sources parse, so it needs a search.
                                 web_search=True, force_search=True),
         timeout=float(getattr(settings, adapter.timeout_attr)) + 30,
     )
@@ -125,8 +128,9 @@ async def _check_api(adapter: Any, surface: str, settings: Any, tier: str) -> di
         "latency_ms": int((time.monotonic() - started) * 1000),
         "served_model": (p.model or model)[:120], "text_chars": len(p.text),
         "citations": len(p.citations), "searches": p.web_search_calls,
-        "cost_usd": round(adapter.cost_fn(p.model or model, p.input_tokens, p.output_tokens,
-                                          p.web_search_calls), 5),
+        # Every billed attempt (a cut-off answer is asked twice).
+        "cost_usd": round(sum(adapter.cost_fn(p.model or model, *used)
+                              for used in billed_attempts(p)), 5),
     }
 
 

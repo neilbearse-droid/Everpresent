@@ -13,6 +13,7 @@ allowlist router, which governs only the platform's own extraction models.
 
 import asyncio
 import time
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
 from typing import Any
 from urllib.parse import urlparse
@@ -118,6 +119,12 @@ class ParsedResponse:
     # named lower down a list would read as "not named"; recorded so the share
     # of cut-off answers can be seen and, if it matters, acted on.
     truncated: bool = False
+    # What an earlier attempt at this same call used, when its answer was
+    # replaced (the cut-off retry). It was billed, so the dispatcher prices
+    # it; it is kept apart so the counts above still describe this answer.
+    extra_input_tokens: int = 0
+    extra_output_tokens: int = 0
+    extra_web_search_calls: int = 0
 
 
 def responses_truncated(payload: dict[str, Any]) -> bool:
@@ -132,6 +139,98 @@ class RetrievalOutcome:
     payload: dict[str, Any]  # full raw Responses API body
     parsed: ParsedResponse
     latency_ms: int
+
+
+def billed_attempts(parsed: ParsedResponse) -> list[tuple[int, int, int]]:
+    """(input tokens, output tokens, web searches) for every provider call
+    behind this answer: the one that produced it and, after a cut-off retry,
+    the one it replaced. Price each and add them up."""
+    attempts = [(parsed.input_tokens, parsed.output_tokens, parsed.web_search_calls)]
+    if parsed.extra_input_tokens or parsed.extra_output_tokens or parsed.extra_web_search_calls:
+        attempts.append((parsed.extra_input_tokens, parsed.extra_output_tokens,
+                         parsed.extra_web_search_calls))
+    return attempts
+
+
+def _carry_usage(kept: ParsedResponse, dropped: ParsedResponse) -> None:
+    kept.extra_input_tokens += dropped.input_tokens + dropped.extra_input_tokens
+    kept.extra_output_tokens += dropped.output_tokens + dropped.extra_output_tokens
+    kept.extra_web_search_calls += dropped.web_search_calls + dropped.extra_web_search_calls
+
+
+# A cut-off answer is asked again once with this many times the output cap.
+TRUNCATION_RETRY_SCALE = 2
+
+
+async def retry_if_truncated(
+    attempt: Callable[[int], Awaitable[RetrievalOutcome]],
+) -> RetrievalOutcome:
+    """Run `attempt(1)`; if the answer hit the length cap, run `attempt(2)`
+    (double the cap) once and keep the complete answer, or the longer of two
+    cut-off ones. A brand named low in a list is lost when the list is cut,
+    so a cut-off answer under-counts. Both calls are billed: the usage of the
+    one not kept rides on the returned answer (`extra_*`).
+
+    A first attempt that ran out of budget before any text (a BilledFailure
+    marked truncated) is retried the same way. If the retry fails, the first
+    answer stands; nothing is lost by having tried."""
+    try:
+        first = await attempt(1)
+    except BilledFailure as exc:
+        if not exc.parsed.truncated:
+            raise
+        try:
+            second = await attempt(TRUNCATION_RETRY_SCALE)
+        except BilledFailure as exc2:
+            _carry_usage(exc2.parsed, exc.parsed)
+            raise
+        except Exception:  # noqa: BLE001 — keep the failure that was billed
+            raise exc from None
+        _carry_usage(second.parsed, exc.parsed)
+        second.payload["_everpresent_truncation_retry"] = "first attempt had no text"
+        return second
+    if not first.parsed.truncated:
+        return first
+    try:
+        second = await attempt(TRUNCATION_RETRY_SCALE)
+    except BilledFailure as exc:
+        _carry_usage(first.parsed, exc.parsed)
+        first.payload["_everpresent_truncation_retry"] = f"retry failed: {exc}"[:200]
+        return first
+    except Exception as exc:  # noqa: BLE001 — the first answer is still an answer
+        first.payload["_everpresent_truncation_retry"] = (
+            f"retry failed: {type(exc).__name__}: {exc}"[:200])
+        return first
+    if not second.parsed.truncated or len(second.parsed.text) >= len(first.parsed.text):
+        kept, dropped = second, first
+    else:
+        kept, dropped = first, second
+    _carry_usage(kept.parsed, dropped.parsed)
+    kept.payload["_everpresent_truncation_retry"] = (
+        "complete on retry" if not kept.parsed.truncated else "still cut off on retry")
+    kept.latency_ms = first.latency_ms + second.latency_ms
+    return kept
+
+
+def country_code(country: str) -> str:
+    """An ISO-3166 two-letter code in upper case, or "" when the value isn't
+    one (nothing is sent rather than a guess)."""
+    code = (country or "").strip().upper()
+    return code if len(code) == 2 and code.isascii() and code.isalpha() else ""
+
+
+# Statuses a provider answers with when it rejects a request field.
+LOCATION_REJECT_STATUS = {400, 422}
+
+
+def search_tool(country: str = "") -> dict[str, Any]:
+    """The Responses-style web_search tool (OpenAI, Meta, Perplexity's Agent
+    API), with the user's country when one is given."""
+    tool: dict[str, Any] = {"type": "web_search"}
+    code = country_code(country)
+    if code:
+        tool["user_location"] = {"type": "approximate", "country": code}
+    return tool
 
 
 def parse_responses_payload(payload: dict[str, Any]) -> ParsedResponse:
@@ -196,10 +295,11 @@ def parse_responses_payload(payload: dict[str, Any]) -> ParsedResponse:
 
 # Consumer answers run a few hundred tokens; reasoning models bill their
 # thinking as output. Capping output (and pinning low reasoning effort on the
-# GPT-5 and GPT-6 families) bounds cost without changing who gets cited — and
-# matches the consumer app, which defaults to fast, low-reasoning replies.
-# A methodology constant, not deployment config: comparability across runs
-# requires every tenant to be measured the same way.
+# GPT-5 and GPT-6 families) bounds cost. Low effort is also our reading of
+# the app's default, which favours fast replies. A methodology constant, not
+# deployment config: comparability across runs requires every tenant to be
+# measured the same way. This is the first-attempt cap: an answer that hits
+# it is asked once more with double (retry_if_truncated).
 ANSWER_MAX_TOKENS = 1200
 # Model families that take `reasoning.effort`. Left to its default, a GPT-6
 # model can spend the whole output budget thinking and return no answer.
@@ -208,12 +308,13 @@ REASONING_MODEL_PREFIXES = ("gpt-5", "gpt-6")
 
 def build_request_body(
     persona_prompt: str, query_text: str, *, model: str, web_search: bool = True,
-    force_search: bool = True,
+    force_search: bool = False, country: str = "", cap_scale: int = 1,
 ) -> dict[str, Any]:
     body: dict[str, Any] = {
         "model": model,
         "input": query_text,
-        "max_output_tokens": ANSWER_MAX_TOKENS,
+        # Reasoning shares this cap, so doubling it doubles the room for both.
+        "max_output_tokens": ANSWER_MAX_TOKENS * cap_scale,
     }
     if persona_prompt.strip():  # the generic baseline sends no instructions
         body["instructions"] = persona_prompt.strip()
@@ -222,39 +323,39 @@ def build_request_body(
     if web_search:
         # The search-DISABLED variant of the same call is the other half of
         # the dual-query diff the classifier consumes.
-        body["tools"] = [{"type": "web_search"}]
+        body["tools"] = [search_tool(country)]
         if force_search:
-            # FORCE the search: given only the tool, gpt-4o often answers from
-            # training and never searches, so the answer carries no url_citation
-            # annotations. tool_choice makes the search variant reliably
-            # retrieve — this is what yields ChatGPT citations, and matches the
-            # consumer app (whose hidden system prompt pushes it to search).
+            # The forced-search diagnostic only. Given just the tool, the
+            # model often answers from training and never searches, which is
+            # also what a user gets, so the measured answer leaves the choice
+            # to the model (`auto`). Forcing it answers a different question:
+            # when a search does happen, is the brand named and cited?
             body["tool_choice"] = {"type": "web_search"}
-        # else (§AEO-plan M2 natural probe): tool offered, `auto` tool_choice —
-        # the model decides, so we can observe whether the prompt triggers
-        # search at all.
     return body
 
 
-async def retrieve(
-    persona_prompt: str,
-    query_text: str,
-    *,
-    api_key: str,
-    model: str,
-    web_search: bool = True,
-    force_search: bool = True,
-    timeout_s: float = 90.0,
-    max_attempts: int = 3,
+def _rejected_location(resp: httpx.Response, country: str) -> bool:
+    """A 400/422 on a request that carried a user location. The field's shape
+    is not verified against the live API, so the call is tried once more
+    without it before the error is believed."""
+    return bool(country_code(country)) and resp.status_code in LOCATION_REJECT_STATUS
+
+
+async def _retrieve_once(
+    persona_prompt: str, query_text: str, *, api_key: str, model: str, web_search: bool,
+    force_search: bool, timeout_s: float, max_attempts: int, country: str, cap_scale: int,
 ) -> RetrievalOutcome:
     body = build_request_body(
         persona_prompt, query_text, model=model, web_search=web_search,
-        force_search=force_search,
+        force_search=force_search, country=country, cap_scale=cap_scale,
     )
     headers = {"Authorization": f"Bearer {api_key}"}
     started = time.monotonic()
+    no_location = ""
     async with httpx.AsyncClient(timeout=timeout_s) as client:
-        for attempt in range(1, max_attempts + 1):
+        attempt = 0
+        while True:
+            attempt += 1
             try:
                 resp = await client.post(OPENAI_RESPONSES_URL, json=body, headers=headers)
             except httpx.TransportError as exc:
@@ -274,6 +375,14 @@ async def retrieve(
             if resp.status_code in RETRYABLE_STATUS and attempt < max_attempts:
                 await asyncio.sleep(_retry_after(resp) or 2**attempt)
                 continue
+            if web_search and not no_location and _rejected_location(resp, country):
+                no_location = f"{resp.status_code}: {_error_message(resp)[:160]}"
+                body = build_request_body(
+                    persona_prompt, query_text, model=model, web_search=web_search,
+                    force_search=force_search, cap_scale=cap_scale,
+                )
+                attempt -= 1  # the resend is not one of the transient retries
+                continue
             if resp.status_code >= 400:
                 raise httpx.HTTPStatusError(
                     f"OpenAI {resp.status_code}: {_error_message(resp)}",
@@ -287,6 +396,8 @@ async def retrieve(
                     await asyncio.sleep(2**attempt)
                     continue
                 raise
+            if no_location:
+                payload["_everpresent_no_user_location"] = no_location
             if payload.get("status") == "incomplete" and not parse_responses_payload(payload).text:
                 # Ran out of output budget before any answer text: an error,
                 # not an answer that "doesn't mention the brand".
@@ -300,4 +411,25 @@ async def retrieve(
                 parsed=parse_responses_payload(payload),
                 latency_ms=int((time.monotonic() - started) * 1000),
             )
-    raise RuntimeError("unreachable")  # pragma: no cover
+
+
+async def retrieve(
+    persona_prompt: str,
+    query_text: str,
+    *,
+    api_key: str,
+    model: str,
+    web_search: bool = True,
+    force_search: bool = False,
+    timeout_s: float = 90.0,
+    max_attempts: int = 3,
+    country: str = "",
+) -> RetrievalOutcome:
+    """One measured answer. `force_search` is for the forced-search diagnostic
+    only; `country` (ISO two-letter) tells the search tool where the user is,
+    and nothing is sent when it is empty."""
+    return await retry_if_truncated(lambda scale: _retrieve_once(
+        persona_prompt, query_text, api_key=api_key, model=model, web_search=web_search,
+        force_search=force_search, timeout_s=timeout_s, max_attempts=max_attempts,
+        country=country, cap_scale=scale,
+    ))
