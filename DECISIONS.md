@@ -3,6 +3,85 @@
 Spec §11.7: when the spec is ambiguous, choose the smaller interpretation and
 note it here.
 
+## M77 — Six upgrades: two each for analysis, tracking and recommendations (2027-01-01)
+
+Asked for major upgrades to the three things the product is for. Six were
+built in parallel and merged; 1,064 tests pass, every signed-in page renders
+in a browser against seed data, and the five migrations (m48 to m51) run in
+sequence. Nothing was run against a live provider or a real MCP client.
+
+**Analysis**
+
+1. **The answer reader (m48).** The opt-in utility-model pass that read each
+   answer for untracked names now returns a structured reading in the same
+   single call: every product the answer presents, its position counting
+   untracked brands, a stance (recommended, listed, compared unfavourably,
+   warned against, mentioned in passing) and the answer's top pick. Stored in
+   `answer_readings`; bought once per distinct answer. The Scorecard gains
+   "How you are named" (recommended / named / warned against, true position,
+   coverage). It is an addition: the deterministic headline and every
+   existing number are unchanged. **The reader is unvalidated**: no labelled
+   set of real answers exists. The admin page shows where it and the
+   detector disagree, and `scripts/reader_eval.py` scores it against a gold
+   file once one is labelled. Its per-call cost estimate is raised to $0.005
+   because the reply is longer. Answers read by the old extractor are read
+   once more on the next reprocess.
+2. **The Analysis screen.** From stored rows only: what moved the number
+   (the change split by engine and question, with a "mix" term for what
+   changed only because different questions were answered, each top mover
+   carrying its own test); how far the number generalises (a second range
+   that treats the questions as a sample, by cluster bootstrap); API against
+   app (agreement on whether the brand is named, per question, forced
+   answers left out); and rivals on the move. It reconciles with the
+   headline exactly; tests compare the two. The API-against-app block reads
+   "not enough data" until unforced answers accumulate.
+
+**Tracking**
+
+3. **API tokens, an MCP endpoint and alert webhooks (m49).** Read-only
+   tokens per tenant (shown once, stored hashed, at most 10). `/api/v1`
+   gives summary, engines, questions, recommendations, proof, runs, answers
+   and citations; `POST /api/mcp` offers the same reads as eight tools.
+   Every payload passes a filter that drops cost-like keys. Webhooks (Slack
+   or signed JSON, at most 5) post a run's alerts; the address must be https
+   and public at save and at each delivery. **The MCP endpoint is written
+   from the protocol and not tested against a real client.** Any member can
+   manage tokens and webhooks.
+4. **Discover (m50).** What to track next, from rows already stored:
+   sub-searches engines keep running, untracked names showing up on five or
+   more answers and two engines, and tracked questions that have stopped
+   teaching anything (candidates to pause). The client asks; the operator
+   approves in admin, because a new question changes what is measured and
+   what a run costs. A full plan refuses and changes nothing.
+
+**Recommendations**
+
+5. **Pre-flight test (m51).** Before shipping a rewrite, a client can put a
+   draft beside the pages engines cited most for that question (fetched at
+   test time through the public-address guard) and ask each engine they are
+   measured on, with search off, four times per arm. It reports counts of
+   how often the draft was cited, optionally against the current page. It
+   shows whether the text wins a citation once retrieved, not whether
+   engines will retrieve it; the caveat is in every result. Capped by the
+   monthly limit, 5 an hour and 20 a day, cost booked as it goes and never
+   shown to clients. It only runs for a client whose AI processing is
+   approved, on engines that client is already measured on.
+6. **The ranking learns from outcomes.** For each kind of fix, final
+   outcomes with a tested control are counted across clients (counts only).
+   The table's odds are a prior worth 20 outcomes; the posterior is used
+   only from 8 trials and may move a score at most 2x. With no outcomes
+   every score is exactly the table's. From 8 pooled outcomes a card shows
+   "Fixes like this: 3 of 11 showed a proven lift at 28 days". The admin
+   page has the calibration view. With two clients, one can infer the
+   other's count for a kind by subtraction.
+
+**Loose ends**
+
+- Thresholds throughout are judgements held in named constants.
+- Fixes logged before this deploy carry no recorded odds and do not teach
+  the ranking.
+- Not built: multi-market support, self-serve signup, shopping answers.
+
 ## M76 — The consultant findings, fixed: what is measured, what is claimed, what is proven (2027-01-01)
 
 The owner read M75's list and said to make all the fixes, including those
