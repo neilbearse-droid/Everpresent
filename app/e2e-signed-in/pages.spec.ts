@@ -4,6 +4,7 @@ import { expect, test } from "@playwright/test";
 // pages that crash, show an error state, or throw in the browser.
 const PAGES = [
   "/dashboard",
+  "/dashboard/analysis",
   "/dashboard/scorecard",
   "/dashboard/answers",
   "/dashboard/engines",
