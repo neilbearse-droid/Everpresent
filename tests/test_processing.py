@@ -84,7 +84,9 @@ def test_full_processing_pipeline(db_session, job_env, fake_retrieve, configured
         ]
         brand = ordered[2]
         assert brand.entity_type == "brand"
-        assert brand.sentiment == "positive"  # "strongest" in the window
+        # Detector v3.1.0 reads the brand's own clause: "strongest" is said of
+        # Rotman in the next sentence, so it no longer colours Smith.
+        assert brand.sentiment == "neutral"
         assert "Smith" in brand.context_snippet
 
     # Citations categorized: smith.queensu.ca is a brand domain now.

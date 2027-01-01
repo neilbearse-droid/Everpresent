@@ -165,6 +165,88 @@ def recheck_branded(session: Session, tenant_id: int) -> list[str]:
     return flipped
 
 
+# Ordinary English words that are also company names. The detector counts a
+# one-word name wherever the answer capitalises it, which for these includes
+# the start of any sentence ("Square footage matters..."). The list is ours
+# and not complete; it only decides whether to show a warning.
+_COMMON_WORDS = frozenset(
+    """access always amazon apple arc bird blackboard bolt boots bounty box brave
+    canvas capital chase chime chrome compass crest current dawn delta discord
+    discover dove drift edge excel found frontier gain gap gusto handshake
+    harvest hinge ivory keynote lemonade lime linear loom match medium mint
+    monday nest next notion numbers opera oracle orange outlook oyster pages
+    pilot ramp ring ripple safari sage shell signal sky slack snap spirit
+    square stripe target teams tide toast twitch united virgin wave windows
+    word zoom""".split()
+)
+# Words that say what kind of organisation it is, not which one.
+_GENERIC_NAME_WORDS = frozenset(
+    """the of and for at a an school business university college faculty
+    institute management company group inc ltd llc co corp corporation labs
+    lab bank hotel hotels""".split()
+)
+
+
+def _name_words(name: str) -> set[str]:
+    return {w.lower() for w in re.findall(r"[\w'-]+", name)} - _GENERIC_NAME_WORDS
+
+
+def _short_forms(name: str, aliases: list[str]) -> list[str]:
+    """One-word aliases taken from the entity's own name ("Rotman" for
+    "Rotman School of Management"): what an answer calls it in passing."""
+    words = _name_words(name)
+    return [a for a in aliases if " " not in a.strip() and a.strip().lower() in words]
+
+
+def alias_warnings(spec: TenantConfigSpec) -> list[str]:
+    """Advisory notes about names the mention detector will count unevenly.
+    Nothing here blocks or changes the import.
+
+    1. Competitors have a one-word short form and the brand does not. An
+       answer that says "Smith and Rotman are top" then counts the competitor
+       and misses the brand, which lowers the brand's mention rate and share
+       of voice for a reason that has nothing to do with the answer.
+    2. A name that is a single ordinary word with no aliases ("Square").
+       It is matched only where capitalised, but a sentence that starts with
+       the word still counts."""
+    warnings: list[str] = []
+    brand = spec.brand
+    multi_word = len(brand.name.split()) > 1
+    with_short = [
+        f"{short[0]} for {c.name}"
+        for c in spec.competitors
+        if (short := _short_forms(c.name, c.aliases))
+    ]
+    if multi_word and with_short and not _short_forms(brand.name, brand.aliases):
+        candidates = [w for w in re.findall(r"[\w'-]+", brand.name)
+                      if w.lower() not in _GENERIC_NAME_WORDS]
+        hint = f' (for example "{candidates[0]}")' if candidates else ""
+        warnings.append(
+            f'"{brand.name}" has no one-word short form among its aliases{hint}, while '
+            f"competitors do ({'; '.join(with_short[:3])}). An answer that uses short names "
+            "for everyone will count those competitors and miss the brand. Add the short "
+            "form the brand is known by, if it is not also an ordinary word or a common "
+            "surname that would match other things."
+        )
+    for kind, name, aliases in [("brand", brand.name, brand.aliases)] + [
+        ("competitor", c.name, c.aliases) for c in spec.competitors
+    ]:
+        stripped = name.strip()
+        if (
+            not aliases
+            and stripped.lower() in _COMMON_WORDS
+            and stripped[:1].isupper()
+            and stripped[1:] == stripped[1:].lower()
+        ):
+            warnings.append(
+                f'The {kind} name "{stripped}" is an ordinary word and has no aliases. It is '
+                "counted wherever an answer capitalises it, including a sentence that merely "
+                f'starts with "{stripped}". Add a fuller name as an alias and read a sample of '
+                "its mentions before trusting its numbers."
+            )
+    return warnings
+
+
 def _explain_yaml_error(text: str, exc: yaml.YAMLError) -> str:
     """Plain-language YAML error: where it broke, what the pasted text starts
     with, and the usual cause (a partial copy from a web page)."""
@@ -270,4 +352,9 @@ def import_config(session: Session, tenant: Tenant, spec: TenantConfigSpec) -> d
         summary["surfaces_enabled"] = len(spec.surfaces)
     if auto_branded:
         summary["branded_auto"] = len(auto_branded)
+    # Advisory only: the count travels in the summary the admin already sees;
+    # alias_warnings(spec) gives the text.
+    alias_notes = alias_warnings(spec)
+    if alias_notes:
+        summary["alias_warnings"] = len(alias_notes)
     return summary
