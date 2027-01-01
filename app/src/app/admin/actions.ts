@@ -170,7 +170,13 @@ type ImportResult = {
   brand: string;
   // Unbranded questions the import filed as branded because they name the brand.
   auto_branded?: string[];
+  warnings?: string[];
 };
+
+function importWarnings(data: ImportResult): string {
+  const list = data.warnings ?? [];
+  return list.length ? ` Check: ${list.join(" ")}` : "";
+}
 
 function autoBranded(data: ImportResult): string {
   const list = data.auto_branded ?? [];
@@ -196,7 +202,7 @@ export async function importSeed(
   const counts = Object.entries(res.data!.imported)
     .map(([k, v]) => `${k}: ${v}`)
     .join(", ");
-  return { ok: true, message: `Loaded ${res.data!.brand}: ${counts}${autoBranded(res.data!)}` };
+  return { ok: true, message: `Loaded ${res.data!.brand}: ${counts}${autoBranded(res.data!)}${importWarnings(res.data!)}` };
 }
 
 export async function createTenant(_prev: ActionState, formData: FormData): Promise<ActionState> {
@@ -227,7 +233,7 @@ export async function importYaml(
   const counts = Object.entries(res.data!.imported)
     .map(([k, v]) => `${k}: ${v}`)
     .join(", ");
-  return { ok: true, message: `Imported ${res.data!.brand}: ${counts}${autoBranded(res.data!)}` };
+  return { ok: true, message: `Imported ${res.data!.brand}: ${counts}${autoBranded(res.data!)}${importWarnings(res.data!)}` };
 }
 
 export async function recheckBranded(

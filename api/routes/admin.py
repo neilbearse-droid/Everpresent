@@ -34,6 +34,7 @@ from api.runs_service import RunInFlight, month_spend_usd, run_detail_payload, t
 from api.storage import read_raw_envelope
 from api.yaml_import import (
     ConfigImportError,
+    alias_warnings,
     auto_branded_texts,
     import_config,
     names_brand,
@@ -291,7 +292,9 @@ def import_yaml(
     # auto_branded: questions the file left unbranded that name the brand and
     # were filed as branded (out of the competitive score) by the import rule.
     return {"imported": counts, "brand": spec.brand.name,
-            "auto_branded": auto_branded_texts(spec)}
+            "auto_branded": auto_branded_texts(spec),
+            # Advisory: names the detector is likely to under-count.
+            "warnings": alias_warnings(spec)}
 
 
 class DemoClientRequest(BaseModel):
@@ -434,7 +437,9 @@ def import_seed(slug: str, payload: SeedImport, session: Db, admin: Admin) -> di
     )
     session.commit()
     return {"imported": counts, "brand": spec.brand.name,
-            "auto_branded": auto_branded_texts(spec)}
+            "auto_branded": auto_branded_texts(spec),
+            # Advisory: names the detector is likely to under-count.
+            "warnings": alias_warnings(spec)}
 
 
 @router.post("/tenants/{slug}/agent-log-token")
