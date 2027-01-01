@@ -38,6 +38,7 @@ from urllib.parse import urlsplit
 from sqlmodel import Session, col, select
 
 from api import impact as odds
+from api import learning_service
 from api.engine_weights import FAMILY_LABELS, family_of
 from api.evidence import evidence as _ev
 from api.impact import (
@@ -210,9 +211,14 @@ def _rank(
             "questions": [] if every_question else reach.question_texts[:MAX_SCOPE_QUESTIONS],
             "families": [] if every_engine else list(reach.families),
         }
+    # The odds are the table's (who acts x evidence x directness). Where this
+    # kind of fix has a long enough measured record, the whole projected
+    # impact is scaled by how far that record moved the odds; with no record
+    # in force `learned` is None and the score is the table's, unchanged.
+    learned = learning_service.learned_for(learning_service.kind_of(p.branch, p.category))
     p.impact = impact(reach, control=p.control, evidence=p.evidence, directness=directness,
                       severity=severity, risk=risk, floor=floor, basis=basis, universe=uni,
-                      at_stake=at_stake)
+                      at_stake=at_stake, learned=learned)
     p.priority = priority_of(p.impact["score"])
     return p
 
@@ -2066,7 +2072,16 @@ def _run_source(
 
 
 def generate_recommendations(session: Session, tenant: Tenant) -> int:
-    """Rebuild the playbook. Returns the number of open (open/in_progress) plays."""
+    """Rebuild the playbook. Returns the number of open (open/in_progress) plays.
+
+    Plays are ranked with the odds as the measured outcomes have moved them
+    (api.learning_service): each card's impact record then carries `learned`
+    ({kind, trials, successes, factor}) where that changed its score."""
+    with learning_service.learned_ranking(session):
+        return _generate(session, tenant)
+
+
+def _generate(session: Session, tenant: Tenant) -> int:
     from api.dashboards_service import action_plan
 
     assert tenant.id is not None

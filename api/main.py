@@ -11,3 +11,7 @@ app.include_router(tenant.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 app.include_router(ingest.router, prefix="/api")
 app.include_router(waitlist.router, prefix="/api")
+# Stream S6 (recommendations that learn): the track record routes.
+from api.routes import tenant_learning  # noqa: E402
+
+app.include_router(tenant_learning.router, prefix="/api")

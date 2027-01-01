@@ -14,6 +14,11 @@ Reach and gap are measured. Odds are a judgement: the weights live in the
 tables below so they can be argued with and tuned in one place, and the
 product shows them as words (control, evidence), never as a forecast. The
 score orders the list and sets the band; it is not a promised lift.
+
+The odds also learn: once a kind of fix has enough outcomes measured against
+a control, the table's odds for it are updated with that record, within a
+stated limit (learned_odds, at the end of this file; counted by
+api/learning_service.py). With too few outcomes the table stands unchanged.
 """
 
 import math
@@ -307,6 +312,15 @@ def describe(reach: Reach, universe: Universe | None = None) -> str:
             f"you're named in {named:,} of them.")
 
 
+def table_odds(control: str, evidence: str, directness: float = 1.0) -> float:
+    """The odds the table gives a fix: who has to act x how strong the
+    evidence is x how directly the fix acts. Severity, risk and the floor are
+    about what is at stake, not about whether the fix works, so they are not
+    part of the odds."""
+    return (CONTROL_WEIGHT.get(control, 0.3) * EVIDENCE_WEIGHT.get(evidence, 0.4)
+            * max(0.0, min(1.0, directness)))
+
+
 def impact(
     reach: Reach | None,
     *,
@@ -319,6 +333,7 @@ def impact(
     basis: str = "",
     universe: Universe | None = None,
     at_stake: bool = False,
+    learned: dict | None = None,
 ) -> dict:
     """Score a recommendation.
 
@@ -332,18 +347,31 @@ def impact(
     floor       the least this can score when no measured answer shows it
                 yet (a noindex tag on a page nothing has cited)
     at_stake    every touched answer carries the problem (a wrong fact, a
-                page that errors), so "named in N of them" is left out"""
-    odds = (CONTROL_WEIGHT.get(control, 0.3) * EVIDENCE_WEIGHT.get(evidence, 0.4)
-            * max(0.0, min(1.0, directness)))
+                page that errors), so "named in N of them" is left out
+    learned     {kind, trials, successes, factor} when measured outcomes for
+                this kind of fix have moved its odds; None (the default)
+                leaves the score exactly as the table gives it"""
+    odds = table_odds(control, evidence, directness)
     exposed = max(reach.gap, risk * reach.share) if reach else 0.0
     measured = 100 * exposed * odds * severity
     points = max(measured, floor)
+    if learned:
+        # Measured outcomes for this kind of fix moved its odds (see
+        # learned_odds below). The whole projected impact is scaled, floor
+        # included, so no single factor of the table is replaced.
+        points *= float(learned["factor"])
     out: dict[str, Any] = {
         "score": round(points, 2),
         "band": band(points),
         "measured": bool(reach and reach.answers and measured >= floor),
         "basis": basis or (describe(reach, universe) if reach else ""),
+        # The table's odds for this play, kept so a fix logged from it records
+        # what was predicted and its outcome can be set against that. Not
+        # shown on the card: the product shows the odds as words.
+        "odds": round(odds, 4),
     }
+    if learned:
+        out["learned"] = dict(learned)
     if reach and reach.answers:
         out.update({
             "answers": reach.answers,
@@ -443,3 +471,61 @@ DIRECTNESS_BRAVE = 0.1         # one page, on one engine
 FLOOR_BRAVE = 0.4
 DIRECTNESS_PAGE_HEALTH = 0.6
 FLOOR_PAGE_HEALTH = 0.4
+
+
+# ---- Odds that learn from measured outcomes (stream S6) ---------------------
+#
+# Every fix is an experiment and its outcome is stored (FixOutcome). For each
+# kind of fix, the table's odds are treated as a Beta prior and updated with
+# the outcomes measured across the platform (api/learning_service.py counts
+# them). Outcomes will be few for a long time, so each constant below errs
+# toward the table.
+
+# How many measured outcomes the table's odds are worth. The prior is
+# Beta(odds x strength, (1 - odds) x strength): 20 outcomes have to come in
+# before the data weighs as much as the table does.
+LEARNING_PRIOR_STRENGTH = 20
+# Fewer final, controlled outcomes than this for a kind of fix and the table's
+# odds are used unchanged, and no track record is shown on a card.
+LEARNING_MIN_TRIALS = 8
+# The most the learned odds may differ from the table's, as a factor either
+# way: a short run of luck cannot reorder the list.
+LEARNING_MAX_STEP = 2.0
+# Outcomes measured before this date are not used. The strict verdicts
+# ("proven" only at day 28, against a tested control, after the correction
+# for several fixes read together) date from the M76 change on 2027-01-01;
+# finals read before it kept the status the older, looser rule gave them.
+LEARNING_SINCE = datetime(2027, 1, 1, tzinfo=UTC)
+
+
+def learned_odds(prior: float, trials: int, successes: int) -> dict[str, Any]:
+    """Update the table's odds for a kind of fix with its measured outcomes.
+
+    prior      the table's odds for the fixes that were measured (0-1)
+    trials     final outcomes read against a tested control
+    successes  of those, the ones with a proven lift
+
+    Returns {prior, posterior, factor, applied}. `posterior` is the mean of
+    Beta(prior x strength + successes, (1 - prior) x strength + failures).
+    `factor` is what a projected impact of this kind is multiplied by:
+    posterior / prior, held within LEARNING_MAX_STEP either way, and exactly
+    1.0 (`applied` False) below LEARNING_MIN_TRIALS or when there is no
+    prior to compare against."""
+    successes = max(0, min(successes, trials))
+    usable = 0.0 < prior <= 1.0
+    posterior = ((prior * LEARNING_PRIOR_STRENGTH + successes)
+                 / (LEARNING_PRIOR_STRENGTH + trials)) if usable else None
+    applied = bool(usable and trials >= LEARNING_MIN_TRIALS)
+    factor = 1.0
+    capped = False
+    if applied and posterior is not None:
+        raw = posterior / prior
+        factor = max(1.0 / LEARNING_MAX_STEP, min(LEARNING_MAX_STEP, raw))
+        capped = factor != raw
+    return {
+        "prior": round(prior, 4) if usable else None,
+        "posterior": round(posterior, 4) if posterior is not None else None,
+        "factor": round(factor, 3),
+        "applied": applied,
+        "capped": capped,
+    }
