@@ -121,6 +121,15 @@ export function DraftCard({ draft }: { draft: DraftIndexItem }) {
         <button onClick={download} className="btn btn-ghost px-2.5 py-1 text-[12px]">
           Download (.md)
         </button>
+        {draft.status !== "dismissed" && (
+          // A full navigation, so the test form opens with this draft picked.
+          <a
+            href={`/dashboard/drafts?test=${draft.id}#preflight`}
+            className="btn btn-ghost px-2.5 py-1 text-[12px]"
+          >
+            Test before you ship
+          </a>
+        )}
       </div>
 
       {open && (
