@@ -101,6 +101,63 @@ and `tests/test_tenancy.py` is the merge-blocking proof that cross-tenant
 reads fail. To wire a tenant up: create the org in Clerk, invite members,
 then paste the `org_…` id into the tenant's admin page.
 
+## API and MCP access
+
+A tenant can read its own numbers from outside the app. Everything here is
+read-only and scoped to one tenant by the token; no response carries a cost,
+a spend figure, a price or a model tier.
+
+**Tokens.** Made in Settings → Access (at most 10 active per account). A
+token is shown once and stored as a SHA-256 digest; revoking it takes effect
+on the next request. Send it as `Authorization: Bearer <token>`. Each token
+is limited to 120 requests a minute; the counter is kept per API process, so
+it protects the database from a runaway script and is not a security
+boundary.
+
+**REST**, under `/api/v1` (code: `api/routes/public_api.py`, reads in
+`api/access_service.py`):
+
+| Route | What it returns |
+| --- | --- |
+| `GET /v1/summary` | The headline mention rate with its range and change verdict, overall and per engine |
+| `GET /v1/engines` | Each engine in full, including how often it searched |
+| `GET /v1/questions` | The mention rate per question, overall and per engine |
+| `GET /v1/recommendations` | The ranked list with evidence grade and status (`status=all` adds closed plays) |
+| `GET /v1/proof` | Each fix as an experiment, with its verdict |
+| `GET /v1/runs` | Recent runs (`limit`, up to 100) |
+| `GET /v1/answers` | Answer rows: question, engine, persona, variant, time, brands named. `run_id`, `limit` (up to 500), `cursor`; follow `next_cursor` until it is null. Not the answer text or the provider payload |
+| `GET /v1/citations` | Cited domains and pages, and domains read but not cited |
+
+`summary`, `engines`, `questions`, `answers` and `citations` take the
+dashboard's `start` and `end` (inclusive ISO dates); a date that cannot be
+read is a 422, not a silently dropped filter. A rate with no answers behind
+it is `null`, never 0.
+
+```
+curl -H "Authorization: Bearer $TOKEN" https://<your address>/api/v1/summary
+```
+
+**MCP**, at `POST /api/mcp` (`api/mcp_server.py`): a small Model Context
+Protocol server for AI assistants, with the same token and eight tools that
+mirror the routes above (`get_summary`, `list_engines`, `list_questions`,
+`get_recommendations`, `get_proof`, `list_runs`, `list_answers`,
+`list_citations`). It is stateless JSON-RPC 2.0 over HTTP with plain JSON
+responses and no event stream. **It was written from memory of the protocol
+and has not been verified against a real MCP client.** It is deliberately
+small so that anything a client rejects is easy to correct; test it with the
+assistant you mean to use before offering it to a client.
+
+**Alert webhooks.** Also in Settings → Access (at most 5 per account). After
+a run that has alerts, they are posted with the headline line and, when
+`SITE_URL` is set, a link to the dashboard. A "slack" webhook receives
+`{"text": ...}`; a "json" webhook receives the alerts as data with an
+`X-EverPresent-Signature: sha256=<hex>` header, the HMAC-SHA256 of the exact
+body keyed with the secret shown when the webhook was added. Addresses must
+be https and resolve to a public address, checked when saved and again on
+every delivery; redirects are not followed. Five-second timeout, two
+attempts; a failure is written to the webhook's last status and never fails
+the run (`api/webhooks.py`).
+
 ## What the product does today
 
 The history of how it got here, decision by decision, is in `DECISIONS.md`

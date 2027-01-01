@@ -1,8 +1,9 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { apiFetch, type AccountSettings, type Me } from "@/lib/api";
+import { apiFetch, type AccessSettings, type AccountSettings, type Me } from "@/lib/api";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
+import { AccessPanel } from "./access-panel";
 
 function limit(n: number | null, unit: string): string {
   return n === null ? `No limit on ${unit}` : `Up to ${n} ${unit}`;
@@ -39,12 +40,14 @@ function Block({ title, children }: { title: string; children: ReactNode }) {
  * What the account is on, read-only: the plan and its limits, the engines
  * measured, the schedule, who gets the emails and whether GA4 is connected.
  * It exists so a client can check these without asking. Nothing here shows
- * a price or what a run costs.
+ * a price or what a run costs. Below it, the one part a client manages here:
+ * Access (API tokens and alert webhooks).
  */
 export default async function SettingsPage() {
-  const [me, settings] = await Promise.all([
+  const [me, settings, access] = await Promise.all([
     apiFetch<Me>("/api/me"),
     apiFetch<AccountSettings>("/api/tenant/settings"),
+    apiFetch<AccessSettings>("/api/tenant/access"),
   ]);
   if (settings.status === 403) {
     return <NoOrgNotice active="Settings" isSuperadmin={me.data?.is_superadmin} detail={settings.error} />;
@@ -206,6 +209,11 @@ export default async function SettingsPage() {
                     Your saved drafts
                   </Link>
                 </li>
+                <li>
+                  <a href="#access" className="bp-link">
+                    API tokens and alert webhooks
+                  </a>
+                </li>
               </ul>
               <p className="text-[13.5px] text-[var(--text-2)]">
                 The plan, the engines, the schedule, the email list and the GA4 connection are
@@ -213,6 +221,9 @@ export default async function SettingsPage() {
               </p>
             </Block>
           </div>
+          {/* Tokens and webhooks. Left out when it can't be read, so the rest
+              of the page still stands. */}
+          {access.data && <AccessPanel access={access.data} />}
         </>
       )}
     </main>

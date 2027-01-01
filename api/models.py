@@ -994,3 +994,44 @@ class WaitlistSignup(SQLModel, table=True):
     submissions: int = Field(default=1)
     created_at: datetime = Field(default_factory=utcnow, index=True)
     updated_at: datetime = Field(default_factory=utcnow)
+
+
+# --- Upgrade S3: programmatic access (m49) ----------------------------------
+class ApiToken(SQLModel, table=True):
+    """A read-only token for the public API and the MCP endpoint (m49).
+    Scoped to one tenant. Only the SHA-256 digest is stored, so a leaked row
+    cannot be replayed; `prefix` is the first characters of the token, kept
+    so a person can tell their tokens apart. Revoking sets revoked_at and
+    keeps the row, so the audit trail still has something to point at."""
+
+    __tablename__ = "api_tokens"  # pyright: ignore[reportAssignmentType]
+
+    id: int | None = Field(default=None, primary_key=True)
+    tenant_id: int = Field(foreign_key="tenants.id", index=True)
+    name: str = ""
+    token_hash: str = Field(unique=True, index=True)
+    prefix: str = ""
+    created_at: datetime = Field(default_factory=utcnow)
+    created_by: str = ""
+    last_used_at: datetime | None = None
+    revoked_at: datetime | None = None
+
+
+class WebhookEndpoint(SQLModel, table=True):
+    """Where a tenant wants its alerts posted after a run (m49). `kind` is
+    "slack" (an incoming-webhook address, which takes {"text": ...}) or
+    "json" (our own body, signed with `secret`). The secret has to be kept
+    as it is, not hashed, because it signs every delivery."""
+
+    __tablename__ = "webhook_endpoints"  # pyright: ignore[reportAssignmentType]
+
+    id: int | None = Field(default=None, primary_key=True)
+    tenant_id: int = Field(foreign_key="tenants.id", index=True)
+    url: str
+    kind: str = "json"  # slack | json
+    secret: str = ""
+    events: list[str] = Field(default_factory=lambda: ["alerts"], sa_column=Column(JSON))
+    active: bool = Field(default=True)
+    created_at: datetime = Field(default_factory=utcnow)
+    last_status: str = ""
+    last_delivered_at: datetime | None = None

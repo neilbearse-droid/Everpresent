@@ -168,6 +168,11 @@ def _compose(
 
 
 def notify_run_complete(session: Session, run: Run, tenant: Tenant) -> bool:
+    # Upgrade S3: the tenant's alert webhooks, whether or not email is set up.
+    # It catches its own errors, so like the email it cannot fail the run.
+    from api.webhooks import deliver_run_alerts
+
+    deliver_run_alerts(session, run, tenant)
     if not tenant.notify_emails or not smtp_configured():
         return False
     assert tenant.id is not None and run.id is not None

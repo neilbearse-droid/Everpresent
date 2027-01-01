@@ -1314,3 +1314,39 @@ export type WaitlistReport = {
   counts: Record<string, number>;
   statuses: string[];
 };
+
+// --- Upgrade S3: programmatic access (Settings → Access) ---
+export type AccessToken = {
+  id: number;
+  name: string;
+  /** The first characters of the token, to tell tokens apart. */
+  prefix: string;
+  created_at: string;
+  created_by: string;
+  last_used_at: string | null;
+  revoked_at: string | null;
+};
+
+/** The create call's answer: the only time the token itself is returned. */
+export type NewAccessToken = AccessToken & { token: string };
+
+export type AccessWebhook = {
+  id: number;
+  kind: "slack" | "json";
+  /** Masked: the host and the last characters only. */
+  url: string;
+  events: string[];
+  active: boolean;
+  created_at: string;
+  last_status: string;
+  last_delivered_at: string | null;
+  /** Present once, on creation of a "json" webhook. */
+  secret?: string;
+};
+
+export type AccessSettings = {
+  tokens: AccessToken[];
+  webhooks: AccessWebhook[];
+  endpoints: { rest: string; mcp: string; absolute: boolean };
+  limits: { tokens: number; webhooks: number; requests_per_minute: number };
+};
