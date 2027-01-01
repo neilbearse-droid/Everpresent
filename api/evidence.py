@@ -208,11 +208,15 @@ CLAIMS: dict[str, Claim] = {
         "studies gives this moderate confidence and notes it depends on the question (arXiv "
         "2607.14035).",
         "controlled", ("survey", "what_gets_cited"), ceiling="moderate"),
+    # A fetch in the logs is measured; that the fetch was for one of the
+    # client's tracked questions, and that the page lost a citation there, is
+    # not. So this is graded as our reasoning, not as a measured cause.
     "read_not_cited": Claim(
-        "Your logs show AI search bots fetching these pages, so the engines can reach them, "
-        "and no measured answer cites them. Once a page is retrieved for a question, what it "
-        "says decides whether it is cited (Vishwakarma et al., SIGIR 2026).",
-        "measured", ("what_gets_cited",)),
+        "Your logs show an assistant fetching these pages while answering someone, and no "
+        "answer we measured cites them. The logs do not say which question a fetch was for, "
+        "so it may not be one you track. That these pages are being read and passed over "
+        "is our reading of the two facts together, not something measured.",
+        "reasoning"),
     # ---- the cause is measured in the client's own data ---------------------------
     "broken": Claim(
         "Your logs show AI bots getting errors on these pages. A page a bot cannot load "

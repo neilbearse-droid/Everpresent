@@ -736,6 +736,29 @@ _MIN_LOG_HITS = 200  # below this, a missing bot is more likely a partial log
 # Letting a crawler in makes pages eligible to be cited; it doesn't write the
 # answer. Half of the gap on that engine is the most it is credited with.
 _CRAWLER_DIRECTNESS = 0.5
+# A refusal rate counted on requests we could not verify by IP address may be
+# an impostor's traffic being refused, which is the site working as intended.
+# Such a card is shown, says so, and scores this fixed low amount instead of
+# being ranked on the engine's answers.
+_UNVERIFIED_CRAWLER_SCORE = 0.4
+
+
+def _refusals(bot: str, b: dict) -> tuple[int, int, str]:
+    """(requests, refused, why unverified) for a key bot. Where its operator
+    publishes IP ranges and some requests matched them, only those count and
+    the reason is "". Otherwise every request claiming its name counts, with
+    the reason they could not be verified."""
+    from engine.agents.bots import BOT_BY_NAME
+
+    known = BOT_BY_NAME.get(bot)
+    if known is None or not known.ip_list_url:
+        return (int(b.get("hits") or 0), int(b.get("blocked") or 0),
+                f"we hold no published address list for {bot}")
+    if int(b.get("verified") or 0):
+        return int(b["verified"]), int(b.get("verified_blocked") or 0), ""
+    return (int(b.get("hits") or 0), int(b.get("blocked") or 0),
+            f"none matched {bot}'s published addresses: the log may carry no IP "
+            "addresses, or the list could not be fetched when it was read")
 
 
 def _agent_plays(
@@ -772,41 +795,80 @@ def _agent_plays(
             b = bots.get(bot)
             ids = uni.for_families(_BOT_FAMILIES[bot])
             if b is None:
+                # Absence from a log is not a block. No access audit is
+                # stored for the tenant and running one here would add
+                # network calls to every refresh, so the card says what was
+                # seen and makes finding the cause the first step.
                 p = Play(
                     f"crawler:{bot}:absent", "crawler_access",
-                    f"Let {bot} in: it hasn't visited in {a['days']} days",
+                    f"Check {bot} isn't blocked: it hasn't visited in {a['days']} days",
                     # "Less likely", not "can't": Anthropic says blocking its
                     # search bot may reduce visibility, and Claude also searches
                     # through Brave's index (M67).
+                    f"Your logs show no request from {bot} in the last {a['days']} days. "
                     f"{engine} uses {bot} to read your pages; without it they are "
-                    "less likely to appear.",
+                    "less likely to appear. We have not checked why it is missing: a "
+                    "robots.txt rule, a firewall or CDN rule, or a log that leaves out "
+                    "part of your traffic would each look like this.",
                     0, *_ev("access"),
-                    [f"Check robots.txt allows {bot} (you can still block training-only "
-                     "bots like GPTBot)",
-                     "Check CDN and firewall rules for anything that refuses it: bot "
-                     "challenges, WAF rules, rate limits and any 'block AI bots' setting",
+                    [f"Open your robots.txt and check no rule disallows {bot}, on the "
+                     "homepage or on the pages you want cited (you can still block "
+                     "training-only bots like GPTBot)",
+                     "If robots.txt allows it, check CDN and firewall rules for anything "
+                     "that refuses it: bot challenges, WAF rules, rate limits and any "
+                     "'block AI bots' setting",
+                     "Check the log you uploaded covers all of the site's traffic (every "
+                     "hostname, and the CDN if you use one)",
                      "Confirm the site is indexed in Bing Webmaster Tools and Google "
                      "Search Console"],
                     link="/dashboard/agents", category="structure", control="own",
                     effort="hours", speed="days")
                 plays.append(_rank(p, uni, ids, directness=_CRAWLER_DIRECTNESS, floor=1.0))
-            elif b["hits"] and b.get("blocked", 0) / b["hits"] > 0.2 and b["blocked"] >= 20:
-                # Only refusals count (401/403/429/5xx): a 404 is a dead page,
-                # handled by the broken-pages play, not the bot being blocked.
-                share = b["blocked"] / b["hits"]
-                pct = round(100 * share)
+                continue
+            # Only refusals count (401/403/429/5xx): a 404 is a dead page,
+            # handled by the broken-pages play, not the bot being blocked.
+            seen, refused, unverified = _refusals(bot, b)
+            if not seen or refused < 20 or refused / seen <= 0.2:
+                continue
+            share = refused / seen
+            pct = round(100 * share)
+            steps = ["Check firewall, bot-challenge and rate-limit rules for "
+                     f"{bot} (403, 429 and 5xx responses)",
+                     "Find the affected pages on the AI Agents tab (Most-read pages)"]
+            if not unverified:
                 p = Play(
                     f"crawler:{bot}:errors", "crawler_access",
                     f"Stop turning {bot} away: {pct}% of its requests are refused",
-                    f"{engine} is being turned away from much of your site.",
-                    0, *_ev("access"),
-                    ["Check firewall, bot-challenge and rate-limit rules for "
-                     f"{bot} (403, 429 and 5xx responses)",
-                     "Find the affected pages on the AI Agents tab (Most-read pages)"],
+                    f"{engine} is being turned away from much of your site: {refused:,} of "
+                    f"{seen:,} requests from {bot}'s published addresses were refused in "
+                    f"the last {a['days']} days.",
+                    0, *_ev("access"), steps,
                     link="/dashboard/agents", category="structure", control="own",
                     effort="hours", speed="days")
                 plays.append(_rank(p, uni, ids, directness=_CRAWLER_DIRECTNESS * share,
                                    floor=0.8))
+            else:
+                p = Play(
+                    f"crawler:{bot}:errors", "crawler_access",
+                    f"Check whether {bot} is being turned away: {pct}% of requests "
+                    "using its name are refused (unverified)",
+                    f"{refused:,} of {seen:,} requests that gave {bot} as their user agent "
+                    f"were refused in the last {a['days']} days. We could not verify them "
+                    f"by IP address ({unverified}), so "
+                    "some or all may come from software pretending to be it, and "
+                    f"refusing those is correct. If the real one is refused, {engine} is "
+                    "affected.",
+                    0, *_ev("access"),
+                    [f"In your server or CDN logs, check whether the refused requests "
+                     f"come from {bot}'s own addresses (its operator's verification "
+                     "instructions say how)",
+                     *steps],
+                    link="/dashboard/agents", category="structure", control="own",
+                    effort="hours", speed="days")
+                plays.append(_rank(
+                    p, None, floor=_UNVERIFIED_CRAWLER_SCORE,
+                    basis=f"Counted on unverified requests, so this is not ranked on "
+                          f"{bot}'s engines. Verify the traffic first."))
     cited_by = _own_page_answers(session, uni_all) if uni_all is not None else {}
     for at_risk in a.get("cited_at_risk", [])[:5]:
         if "error" in at_risk["reason"]:
@@ -849,25 +911,35 @@ def _agent_plays(
                                  f"{a['days']} days. No measured answer depends on them yet."))
     rnc = a.get("read_not_cited", [])[:8]
     if rnc:
-        reads = sum(pg["search"] + pg["user"] for pg in rnc)
-        paths = [f"{pg['path']} ({pg['search'] + pg['user']:,} reads)" for pg in rnc]
+        reads = sum(pg["answer_reads"] for pg in rnc)
+        who = sorted({n for pg in rnc for n in pg.get("answer_by", [])})
+        names = (", ".join(who[:-1]) + " or " + who[-1] if len(who) > 1
+                 else who[0] if who else "ChatGPT, Perplexity or Claude")
+        one = len(rnc) == 1
+        paths = [f"{pg['path']} ({pg['answer_reads']:,}×)" for pg in rnc]
         p = Play(
             "read_not_cited", "read_not_cited",
-            (f"Rework {rnc[0]['path']}: AI reads it but never cites it" if len(rnc) == 1
-             else f"Rework {len(rnc)} pages AI reads but never cites"),
-            f"AI search keeps fetching {_join(paths, 5)}, but no measured answer cites "
-            f"{'it' if len(rnc) == 1 else 'them'}.",
+            (f"Check {rnc[0]['path']}: fetched for answers, not cited in any we measured"
+             if one else
+             f"Check {len(rnc)} pages fetched for answers but not cited in any we "
+             "measured"),
+            f"{names} fetched {_join(paths, 5)} while answering someone, and no measured "
+            f"answer cited {'it' if one else 'them'}. We can't see which questions those "
+            "fetches were for, so they may not be the questions you track.",
             0, *_ev("read_not_cited"),
             ["Check the content is in the HTML (view it with JavaScript off)",
              "Lead with a direct answer; state prices, dates and specs as text",
              "Make sure each answers the sub-questions engines search for its topic"],
             link="/dashboard/agents", category="content", control="own", effort="days",
             speed="weeks",
-            targets=[{"kind": "Read, not cited", "label": pg["path"],
-                      "detail": f"{pg['search'] + pg['user']:,} reads"} for pg in rnc])
-        plays.append(_rank(p, None, floor=0.6,
-                           basis=f"AI search fetched these pages {reads:,} times in "
-                                 f"{a['days']} days and cited none of them."))
+            targets=[{"kind": "Fetched, not cited", "label": pg["path"],
+                      "detail": f"{pg['answer_reads']:,} fetches"} for pg in rnc])
+        plays.append(_rank(
+            p, None, floor=0.6,
+            basis=f"{names} fetched {'this page' if one else 'these pages'} {reads:,} "
+                  f"times while answering someone in {a['days']} days (requests verified "
+                  f"by IP address), and no measured answer cited "
+                  f"{'it' if one else 'them'}."))
     return plays
 
 
@@ -1600,9 +1672,10 @@ def _own_page_plays(
             p = Play(
                 f"own_page:brave:{r['path']}", "own_page",
                 f"Submit {r['path']} to Brave",
-                f"Brave Search, which Claude's web search runs on, doesn't return {r['path']} "
-                "for its own URL, so Claude can't cite it"
-                + (f"; other engines cited it {r['cited']}× lately." if r["cited"] else "."),
+                f"Brave didn't return {r['path']} when searched for its own URL. That is "
+                "one search, not a test of Brave's index, but Claude's web search runs on "
+                "Brave, so a page Brave doesn't hold is less likely to be cited there"
+                + (f". Other engines cited it {r['cited']}× lately." if r["cited"] else "."),
                 0, *_ev("access"),
                 ["Confirm Googlebot can crawl the page (URL Inspection in Search Console): "
                  "Brave's crawler follows Googlebot's rules",
@@ -1611,14 +1684,16 @@ def _own_page_plays(
                  "Re-check with site:yourdomain \"page title\" on search.brave.com after a week"],
                 link="/dashboard/pages", category="structure", control="own",
                 effort="hours", speed="weeks", page=_path_of(r["path"]), kind="brave",
-                also="Brave Search, which Claude's search runs on, doesn't hold it either.",
+                also="Brave, which Claude's search runs on, didn't return it when searched "
+                     "for its own URL.",
                 also_steps=["Submit the exact URL on Brave's 'Brave Search crawler' help "
                             "page"])
             own_play.add(p.page)
             # One page on one engine: Claude's answers, lightly.
             ids = uni.for_families(("claude",)) if uni is not None else None
             plays.append(_rank(p, uni, ids, directness=0.1, floor=0.4,
-                               basis="Claude can't cite this page until Brave holds it."))
+                               basis="Brave didn't return this page when searched for its "
+                                     "own URL. Claude's search runs on Brave."))
     weak = [r for r in rep["pages"]
             if {"unreachable", "stale", "errors for AI bots"} & set(r["flags"])
             and _path_of(r["path"]) not in own_play]

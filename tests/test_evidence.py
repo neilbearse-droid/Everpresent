@@ -25,6 +25,9 @@ CLIENT_TEXT = [
     *ROOT.glob("api/dashboards/*.py"),
     *ROOT.glob("app/src/**/*.tsx"),
     *ROOT.glob("app/src/**/*.ts"),
+    # The audits and the bot table write text that reaches a screen too.
+    *ROOT.glob("engine/audit/*.py"),
+    *ROOT.glob("engine/agents/*.py"),
 ]
 
 # Vendors and authors once cited from second-hand reports. Naming one again

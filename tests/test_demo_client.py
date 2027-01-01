@@ -49,7 +49,10 @@ def test_every_story_beat_becomes_a_specific_play(demo):
     assert "stopped being cited" in erroring.action_text
     assert "own_page:health" not in plays  # both of its pages have a card already
     assert "/old-pricing" in plays["broken_pages"].action_text
-    assert "/features/ecommerce" in plays["read_not_cited"].action_text
+    # Changed in the crawler sweep: /features/ecommerce is only crawled by
+    # index bots in the demo logs, which is not a fetch made while answering
+    # someone, so the "fetched, not cited" card no longer fires on it.
+    assert "read_not_cited" not in plays
     # Third-party sources are one play per cited site, with the pages named.
     assert "owned:chatgpt_docs" in plays and "source:g2.com" in plays
     g2 = plays["source:g2.com"]

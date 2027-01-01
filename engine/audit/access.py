@@ -1,25 +1,26 @@
 """AI-crawler access audit (§focus-group #1).
 
-A startling share of "the AIs never cite us" cases are self-inflicted: a
-robots.txt line or a CDN bot-protection default silently blocks the AI
-crawlers, and no amount of content work can fix what the engines can't fetch.
-This audit probes a domain the way the engines do:
+A robots.txt line or a CDN bot rule can keep AI crawlers out, and content
+work cannot fix what an engine may not fetch. This audit looks at a domain
+from outside:
 
-- robots.txt evaluated per AI agent (retrieval agents vs training agents —
-  blocking retrieval removes you from live-search answers TODAY; blocking
-  training erodes model knowledge over years),
+- robots.txt evaluated per AI agent (retrieval agents vs training agents),
+  for the homepage and for any page paths passed in (the pages answers cite),
+  from the one robots.txt fetch. A disallow here is conclusive: it is the
+  site's own stated rule.
 - a user-agent A/B on the homepage (browser UA vs each search crawler's UA,
-  plus GPTBot as a training-only check) to catch CDN-level bot rules that
-  robots.txt never shows. Since Cloudflare's 15 Sept 2026 defaults, training
-  and agent crawlers are blocked by default on ad-supported sites while search
-  crawlers are allowed, so only a refused SEARCH crawler is a visibility hole;
-  a GPTBot 403 next to a browser 200 is now the norm,
+  plus GPTBot as a training-only check). This is NOT conclusive. The probe
+  sends a bot's name from our address, not the bot's, and fake-bot
+  protection refuses exactly that. So a refusal is reported as inconclusive
+  and never moves the grade; only robots.txt and verified requests in the
+  site's own logs (Agent Analytics) can show a real crawler is turned away.
 - llms.txt presence and JSON-LD structured data on the homepage (advisory).
 
 Pure evaluation logic is separated from fetching so it stays fixture-tested;
 only audit_domain/audit_domains touch the network.
 """
 
+from collections.abc import Iterable
 from typing import Any
 from urllib import robotparser
 
@@ -65,9 +66,8 @@ BROWSER_UA = (
     "(KHTML, like Gecko) Chrome/126.0 Safari/537.36"
 )
 # The homepage is fetched once per entry (agent, UA string, kind). The
-# search-class bots decide live visibility. GPTBot stays as a training-only
-# check: Cloudflare has refused it by default since 15 Sept 2026, so a 403 for
-# it says nothing about OAI-SearchBot, PerplexityBot, Claude-SearchBot or bingbot.
+# search-class bots decide live visibility; GPTBot stays as a training-only
+# check. A refusal of any of these is inconclusive (see the module docstring).
 UA_PROBES: list[tuple[str, str, str]] = [
     ("OAI-SearchBot",
      "Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko); compatible; "
@@ -104,32 +104,57 @@ def entity_signals(html: str) -> dict[str, Any]:
     }
 
 
-def evaluate_robots(robots_text: str) -> list[dict[str, Any]]:
-    """Per-AI-agent verdicts for a robots.txt body. `mentioned` distinguishes
+MAX_ROBOTS_PATHS = 50  # page paths checked against robots.txt beside "/"
+
+
+def _paths_to_check(paths: Iterable[str] | None) -> list[str]:
+    """The homepage first, then the given page paths, without duplicates."""
+    out = ["/"]
+    for p in paths or ():
+        p = "/" + (p or "").strip().lstrip("/")
+        if p not in out:
+            out.append(p)
+        if len(out) > MAX_ROBOTS_PATHS:
+            break
+    return out
+
+
+def evaluate_robots(robots_text: str, paths: Iterable[str] | None = None) -> list[dict[str, Any]]:
+    """Per-AI-agent verdicts for a robots.txt body, on the homepage and on
+    each of `paths` (the page paths that matter, such as the ones answers
+    cite). `allowed` is true only when every checked path may be fetched;
+    `disallowed_paths` names the ones that may not, so a rule such as
+    "Disallow: /pricing/" for a search bot is seen. `mentioned` distinguishes
     an explicit rule from falling through to the * group."""
     parser = robotparser.RobotFileParser()
     parser.parse(robots_text.splitlines())
     lower = robots_text.lower()
-    return [
-        {
+    check = _paths_to_check(paths)
+    out = []
+    for agent, role, kind in AI_AGENTS:
+        disallowed = [p for p in check if not parser.can_fetch(agent, p)]
+        out.append({
             "agent": agent,
             "role": role,
             "kind": kind,
-            # Homepage only: a path rule such as "Disallow: /pricing/" for a
-            # search bot is not seen here.
-            "allowed": parser.can_fetch(agent, "/"),
+            "allowed": not disallowed,
+            "disallowed_paths": disallowed,
+            "paths_checked": len(check),
             "mentioned": agent.lower() in lower,
-        }
-        for agent, role, kind in AI_AGENTS
-    ]
+        })
+    return out
 
 
 def ua_verdicts(
     status_normal: int | None, bot_statuses: dict[str, int | None]
 ) -> list[dict[str, Any]]:
-    """Per-bot result of the user-agent A/B. A bot is `blocked` when the
-    browser got the page but that user agent got a refusal (401/403/429) or
-    no response at all (a hard reset for bot UAs is itself a block signal)."""
+    """Per-bot result of the user-agent A/B. `refused` is true when the
+    browser got the page but our request under that bot's user agent got a
+    refusal (401/403/429) or no response. That shows our test request was
+    refused, which fake-bot protection also does to any request using a
+    bot's name from the wrong address. It does not show the real bot is
+    blocked, so `blocked` is always false here: this probe cannot establish
+    it. The key is kept for the stored shape the admin screen reads."""
     browser_ok = status_normal is not None and status_normal < 400
     out = []
     for agent, _ua, kind in UA_PROBES:
@@ -138,9 +163,20 @@ def ua_verdicts(
             "agent": agent,
             "kind": kind,
             "status": status,
-            "blocked": browser_ok and (status is None or status in _BLOCKED_STATUSES),
+            "refused": browser_ok and (status is None or status in _BLOCKED_STATUSES),
+            "blocked": False,
         })
     return out
+
+
+def _where(a: dict[str, Any]) -> str:
+    """Which checked paths robots.txt disallows for an agent, in words."""
+    paths = a.get("disallowed_paths") or ["/"]
+    if "/" in paths:
+        return "the whole site" if len(paths) == a.get("paths_checked", 1) else (
+            f"the homepage and {len(paths) - 1} of the other pages checked")
+    shown = ", ".join(paths[:3]) + (f" and {len(paths) - 3} more" if len(paths) > 3 else "")
+    return f"{len(paths)} of the pages checked ({shown})"
 
 
 def _name_probes(probes: list[dict[str, Any]]) -> str:
@@ -161,29 +197,21 @@ def summarize(
     render_reason: str = "",
     entity: dict[str, Any] | None = None,
 ) -> tuple[str, list[str]]:
-    """Grade + human-readable issues. fail = something is blocking live
-    retrieval right now (robots block, a CDN refusing a search crawler, or a
-    JS-only page engines can't render); warn = training leaks or thin raw
-    HTML. JSON-LD and entity signals are advisory and never move the grade."""
+    """Grade + human-readable issues. fail = something conclusive keeps
+    live retrieval out (a robots.txt disallow for a search or live-fetch
+    agent, or a JS-only page engines can't render); warn = a robots.txt
+    disallow for a training agent, or thin raw HTML. A refused user-agent
+    probe is inconclusive: it is listed, and never moves the grade. JSON-LD
+    and entity signals are advisory and never move the grade either."""
     issues: list[str] = []
     retrieval_blocked = [a for a in agents if a["kind"] in _LIVE_KINDS and not a["allowed"]]
     training_blocked = [a for a in agents if a["kind"] == "training" and not a["allowed"]]
-    probes = ua_probes or []
-    search_refused = [p for p in probes if p["blocked"] and p["kind"] in _LIVE_KINDS]
-    training_refused = [p for p in probes if p["blocked"] and p["kind"] == "training"]
+    refused = [p for p in (ua_probes or []) if p.get("refused")]
 
     for a in retrieval_blocked:
         issues.append(
-            f"robots.txt blocks {a['agent']} ({a['role']}) — you are invisible to its "
-            f"live answers until this is removed"
-        )
-    if search_refused:
-        issues.append(
-            "The server answers a normal browser but refuses "
-            f"{_name_probes(search_refused)} by user agent, so those engines can't read "
-            "the site even where robots.txt allows them. Cloudflare's September 2026 "
-            "defaults allow search crawlers; a refusal like this usually means a custom "
-            "WAF rule or a pre-July 'block all AI' toggle."
+            f"robots.txt disallows {a['agent']} ({a['role']}) on {_where(a)}. Pages it may "
+            "not fetch are unlikely to appear in its live answers until the rule is removed."
         )
     # M3: a JS-only page is as invisible as a hard block — no major AI crawler
     # runs JavaScript, so a CSR shell is a blank page to them.
@@ -191,44 +219,50 @@ def summarize(
         issues.append(render_reason)
     for a in training_blocked:
         issues.append(
-            f"robots.txt blocks {a['agent']} ({a['role']}) — future model versions "
-            f"won't know the site (slow knowledge leak)"
+            f"robots.txt disallows {a['agent']} ({a['role']}) on {_where(a)}. That is a "
+            "training-only rule: it costs nothing in live answers; future model versions "
+            "won't learn those pages from it."
         )
-    if training_refused and not search_refused:
+    if refused:
         issues.append(
-            f"The server refuses {_name_probes(training_refused)} by user agent while the "
-            "search crawlers get through. That is a training-only block, Cloudflare's "
-            "default since September 2026: it costs nothing in live answers; future "
-            "model versions won't learn the site from it (slow knowledge leak)."
+            f"Inconclusive: our test request was refused as {_name_probes(refused)} while "
+            "a normal browser got the page. Fake-bot protection also does this, because "
+            "the request used a bot's name from an address that is not the bot's. It does "
+            "not show the real crawler is blocked. Confirm in your server logs: look for "
+            "verified requests from each bot and the status codes they got."
         )
     if robots_status is not None and robots_status >= 500:
         issues.append(f"robots.txt returns HTTP {robots_status} — crawlers may treat the "
                       f"whole site as off-limits")
     if render_verdict == "warn" and render_reason:
         issues.append(render_reason)
-    # Advisory: a 2026 quasi-experiment found no citation effect from schema.
+    # Advisory only: we hold no read evidence that schema changes AI citations.
     if not has_json_ld:
         issues.append("No JSON-LD on the homepage. It may help Google identify the brand as "
-                      "an entity; studies in 2026 found no effect on AI citations.")
+                      "an entity; we have no evidence that it changes AI citations.")
     # Entity authority (§AEO-plan m5, Pillar C): advisory, not graded.
     if entity is not None and not (entity.get("has_sameas") or entity.get("links_wikipedia")):
         issues.append("No entity-authority signals on the homepage (sameAs links, "
                       "Wikipedia/Wikidata presence) — engines use these to recognize the "
                       "brand as a known entity")
-    # llms.txt is deliberately NOT an issue: 2026 log studies observe zero AI
-    # crawler consumption of it, so its absence is not a defect. The frontend
-    # still shows a neutral presence chip.
+    # llms.txt is deliberately NOT an issue: nothing we have read shows AI
+    # crawlers using it, so its absence is not a defect. The frontend still
+    # shows a neutral presence chip.
 
-    if retrieval_blocked or search_refused or render_verdict == "fail":
+    if retrieval_blocked or render_verdict == "fail":
         grade = "fail"
-    elif training_blocked or training_refused or render_verdict == "warn":
+    elif training_blocked or render_verdict == "warn":
         grade = "warn"
     else:
         grade = "pass"
     return grade, issues
 
 
-def audit_domain(client: httpx.Client, domain: str) -> dict[str, Any]:
+def audit_domain(
+    client: httpx.Client, domain: str, paths: Iterable[str] | None = None
+) -> dict[str, Any]:
+    """Audit one domain. `paths` are page paths to check against robots.txt
+    beside the homepage (no extra requests: the one robots.txt is reused)."""
     base = f"https://{domain.strip().strip('/')}"
     out: dict[str, Any] = {"domain": domain, "error": None}
 
@@ -238,10 +272,10 @@ def audit_domain(client: httpx.Client, domain: str) -> dict[str, Any]:
         resp = client.get(f"{base}/robots.txt", headers={"User-Agent": BROWSER_UA})
         robots_status = resp.status_code
         # A missing robots.txt (404) means everything is allowed — evaluate "".
-        agents = evaluate_robots(resp.text if resp.status_code == 200 else "")
+        agents = evaluate_robots(resp.text if resp.status_code == 200 else "", paths)
     except httpx.HTTPError as exc:
         out["error"] = f"robots.txt unreachable: {type(exc).__name__}"
-        agents = evaluate_robots("")
+        agents = evaluate_robots("", paths)
 
     has_llms_txt = False
     try:
@@ -274,10 +308,11 @@ def audit_domain(client: httpx.Client, domain: str) -> dict[str, Any]:
         try:
             bot_statuses[agent] = client.get(base, headers={"User-Agent": ua}).status_code
         except httpx.HTTPError:
-            bot_statuses[agent] = None  # hard reset for bot UAs is itself a block signal
+            bot_statuses[agent] = None  # no response: counted as a refusal of our probe
     ua_probes = ua_verdicts(status_normal, bot_statuses)
-    # ua_blocked keeps its old name but now means "a SEARCH crawler is refused".
-    ua_blocked = any(p["blocked"] and p["kind"] in _LIVE_KINDS for p in ua_probes)
+    # Our probe being refused can't show a real crawler is blocked, so
+    # ua_blocked (kept for the stored shape) is never set from it.
+    ua_inconclusive = any(p["refused"] for p in ua_probes)
 
     grade, issues = summarize(
         agents,
@@ -296,7 +331,8 @@ def audit_domain(client: httpx.Client, domain: str) -> dict[str, Any]:
         has_json_ld=has_json_ld,
         status_normal=status_normal,
         status_bot=bot_statuses.get("GPTBot"),  # the training-only probe
-        ua_blocked=ua_blocked,
+        ua_blocked=False,
+        ua_inconclusive=ua_inconclusive,
         ua_probes=ua_probes,
         rendering=rendering,
         entity=entity,
@@ -306,9 +342,12 @@ def audit_domain(client: httpx.Client, domain: str) -> dict[str, Any]:
     return out
 
 
-def audit_domains(domains: list[str], *, timeout_s: float = 8.0) -> list[dict[str, Any]]:
+def audit_domains(
+    domains: list[str], *, timeout_s: float = 8.0, paths: Iterable[str] | None = None
+) -> list[dict[str, Any]]:
     with httpx.Client(
         timeout=timeout_s, follow_redirects=True,
         event_hooks={"request": [guard_public_request]},
     ) as client:
-        return [audit_domain(client, d) for d in domains]
+        page_paths = list(paths or ())
+        return [audit_domain(client, d, page_paths) for d in domains]
