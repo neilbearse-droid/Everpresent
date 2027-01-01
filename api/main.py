@@ -33,3 +33,13 @@ app.include_router(tenant_preflight.router, prefix="/api")
 from api.routes import tenant_reader  # noqa: E402
 
 app.include_router(tenant_reader.router, prefix="/api")
+
+# Upgrade S3: programmatic access. The public read-only API (/api/v1), the
+# MCP endpoint (/api/mcp) and the Settings routes that manage tokens and
+# alert webhooks.
+from api import mcp_server  # noqa: E402
+from api.routes import public_api, tenant_access  # noqa: E402
+
+app.include_router(public_api.router, prefix="/api")
+app.include_router(mcp_server.router, prefix="/api")
+app.include_router(tenant_access.router, prefix="/api")
