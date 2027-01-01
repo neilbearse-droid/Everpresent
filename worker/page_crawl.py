@@ -213,7 +213,8 @@ def crawl_power_pages(tenant_id: int, scheduled: bool = False) -> int:
                 row_data["error"] = None
                 row_data["brand_found"] = presence["brand_found"]
                 row_data["competitors_found"] = presence["competitors_found"]
-                row_data["features"] = extract_features(html)
+                # The page's own address tells the source counter which links leave the site.
+                row_data["features"] = extract_features(html, page_url=page["url"])
                 if fetched.get("noindex_header"):
                     row_data["features"]["noindex"] = True
                 if page["owner"] != "competitor" and domain_is_owned(

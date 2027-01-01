@@ -615,6 +615,7 @@ def access_audit(slug: str, session: Db, admin: Admin) -> dict:
     from api.agent_analytics import cited_own_paths
 
     # robots.txt is judged for the pages answers cite, not the homepage alone.
+    assert tenant.id is not None
     results = audit_domains(  # bound the probe fan-out
         domains[:5], paths=cited_own_paths(session, tenant.id))
     write_audit(
