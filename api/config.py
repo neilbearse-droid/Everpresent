@@ -66,9 +66,11 @@ class Settings(BaseSettings):
     utility_model_extract: str = "claude-haiku-4-5-20251001"
     utility_model_draft: str = "claude-sonnet-4-6"
     utility_llm_timeout_s: float = 60.0
-    # Rough per-call cost estimate for utility-LLM spend accounting (extraction
-    # answers are short; kept conservative for the cap).
-    utility_extract_cost_usd: float = 0.002
+    # Per-call cost estimate for the answer reader, booked to the run and the
+    # cap. The reading is longer than the names-only reply it replaced: about
+    # 1,500 tokens in (the answer plus the tracked names) and up to 500 out,
+    # at the extract model's $1 / $5 per million. Kept on the high side.
+    utility_extract_cost_usd: float = 0.005
     # Estimated per-draft cost (Sonnet, ~2k in / up to 1.6k out), booked to
     # the spend ledger so the monthly cap sees drafting.
     utility_draft_cost_usd: float = 0.03
