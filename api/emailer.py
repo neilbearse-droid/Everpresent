@@ -25,8 +25,12 @@ def smtp_configured() -> bool:
 
 
 def send_email(
-    to: list[str], subject: str, body: str, attachments: list[Attachment] | None = None
+    to: list[str], subject: str, body: str, attachments: list[Attachment] | None = None,
+    html: str | None = None,
 ) -> bool:
+    """`body` is the plain-text part. With `html`, the message carries both
+    (multipart/alternative) and the mail client picks; without it the message
+    is plain text, as before."""
     settings = get_settings()
     if not settings.smtp_host or not to:
         reason = "smtp not configured" if not settings.smtp_host else "no recipients"
@@ -37,6 +41,8 @@ def send_email(
     message["To"] = ", ".join(to)
     message["Subject"] = subject
     message.set_content(body)
+    if html:
+        message.add_alternative(html, subtype="html")
     for attachment in attachments or []:
         maintype, _, subtype = attachment.mime_type.partition("/")
         message.add_attachment(

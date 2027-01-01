@@ -73,11 +73,22 @@ class _SafeCsvWriter:
         self._writer.writerow([_csv_cell(v) for v in row])
 
 
-def build_results_csv(session: Session, tenant_id: int, run_id: int | None = None) -> str:
-    """Per-result rows; scoped to one run when run_id is given."""
+def build_results_csv(
+    session: Session, tenant_id: int, run_id: int | None = None,
+    start: str | None = None, end: str | None = None,
+) -> str:
+    """Per-result rows; scoped to one run when run_id is given, and to the
+    dashboard's date range (inclusive ISO dates) when start/end are."""
+    from api.dashboards.common import _date_window
+
     scope: list[Any] = [Result.tenant_id == tenant_id, Result.variant == ResultVariant.search]
     if run_id is not None:
         scope.append(Result.run_id == run_id)
+    lo, hi = _date_window(start, end)
+    if lo is not None:
+        scope.append(col(Result.created_at) >= lo)
+    if hi is not None:
+        scope.append(col(Result.created_at) < hi)
     # Plain column rows, not ORM objects: a full-history export is tens of
     # thousands of rows and full objects cost hundreds of MB per request.
     # (sqlalchemy's select: sqlmodel's typed overloads stop at four columns.)
@@ -140,10 +151,18 @@ def build_results_csv(session: Session, tenant_id: int, run_id: int | None = Non
     return out.getvalue()
 
 
-def build_visibility_csv(session: Session, tenant_id: int) -> str:
-    rows = session.exec(
-        select(VisibilityDaily).where(VisibilityDaily.tenant_id == tenant_id)
-    ).all()
+def build_visibility_csv(
+    session: Session, tenant_id: int, start: str | None = None, end: str | None = None
+) -> str:
+    from api.dashboards.common import _clean_date
+
+    conds: list[Any] = [VisibilityDaily.tenant_id == tenant_id]
+    start, end = _clean_date(start), _clean_date(end)
+    if start:
+        conds.append(col(VisibilityDaily.date) >= start)
+    if end:
+        conds.append(col(VisibilityDaily.date) <= end)
+    rows = session.exec(select(VisibilityDaily).where(*conds)).all()
     competitor_names = sorted({n for row in rows for n in row.competitor_scores})
     out = io.StringIO()
     writer = _SafeCsvWriter(out)
@@ -163,25 +182,36 @@ def build_visibility_csv(session: Session, tenant_id: int) -> str:
     return out.getvalue()
 
 
-def build_summary_pdf(session: Session, tenant: Tenant, run: Run | None = None) -> bytes:
+def build_summary_pdf(
+    session: Session, tenant: Tenant, run: Run | None = None,
+    start: str | None = None, end: str | None = None,
+) -> bytes:
     """The branded client report (api/report_pdf.py). If the PDF renderer's
     system libraries are missing, fall back to the plain one-page summary so
-    downloads and run emails never fail outright."""
+    downloads and run emails never fail outright. start/end are the
+    dashboard's date range; the sections that follow it are listed in
+    report_pdf.report_context."""
     try:
         from api.report_pdf import build_report_pdf
 
-        return build_report_pdf(session, tenant, run)
+        return build_report_pdf(session, tenant, run, start, end)
     except (ImportError, OSError):
         log.exception("branded report unavailable; sending the basic summary")
-        return build_basic_pdf(session, tenant, run)
+        return build_basic_pdf(session, tenant, run, start, end)
 
 
-def build_basic_pdf(session: Session, tenant: Tenant, run: Run | None = None) -> bytes:
+def build_basic_pdf(
+    session: Session, tenant: Tenant, run: Run | None = None,
+    start: str | None = None, end: str | None = None,
+) -> bytes:
     """One-page visibility summary: headline scores, share of voice, movers,
     per-segment table, query buckets."""
+    from api.dashboards.common import _clean_date
+
     assert tenant.id is not None
-    ov = overview(session, tenant.id)
-    pe = personas(session, tenant.id)
+    start, end = _clean_date(start), _clean_date(end)
+    ov = overview(session, tenant.id, start, end)
+    pe = personas(session, tenant.id, start, end)
     classifications = session.exec(
         select(QueryClassification).where(QueryClassification.tenant_id == tenant.id)
     ).all()
@@ -203,7 +233,8 @@ def build_basic_pdf(session: Session, tenant: Tenant, run: Run | None = None) ->
     pdf.cell(0, 10, f"EverPresent - {tenant.name}", new_x="LMARGIN", new_y="NEXT")
     pdf.set_font("helvetica", "", 10)
     stamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
-    scope = f"run #{run.id}" if run is not None else "all data"
+    scope = (f"run #{run.id}" if run is not None
+             else f"{start or 'the start'} to {end or 'today'}" if start or end else "all data")
     pdf.cell(0, 6, f"Generated {stamp} - {scope}", new_x="LMARGIN", new_y="NEXT")
     pdf.ln(4)
 
@@ -220,7 +251,8 @@ def build_basic_pdf(session: Session, tenant: Tenant, run: Run | None = None) ->
     sov = ov.get("share_of_voice", {})
     brand_sov = sov.get(ov.get("brand_name", ""), None)
     if brand_sov is not None:
-        pdf.cell(0, 6, f"Share of voice ({dashboards_service.SOV_DAYS}d): {brand_sov}%",
+        sov_scope = "selected dates" if start or end else f"{dashboards_service.SOV_DAYS}d"
+        pdf.cell(0, 6, f"Share of voice ({sov_scope}): {brand_sov}%",
                  new_x="LMARGIN", new_y="NEXT")
     if not latest and brand_sov is None:
         pdf.cell(0, 6, "No measurement data yet.", new_x="LMARGIN", new_y="NEXT")

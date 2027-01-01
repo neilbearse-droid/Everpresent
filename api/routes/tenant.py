@@ -11,6 +11,7 @@ from sqlmodel import Session, col, func, select
 from api import dashboards_service
 from api.db import get_session
 from api.models import (
+    BrandFact,
     BrandProfile,
     Competitor,
     ContentDraft,
@@ -356,6 +357,58 @@ def content_drafts(ctx: Ctx, session: Db) -> list[ContentDraft]:
     return list_drafts(session, ctx.tenant_id)
 
 
+@router.get("/content/drafts/index")
+def content_drafts_index(ctx: Ctx, session: Db, bodies: bool = False) -> list[dict]:
+    """The saved drafts with what each is for, newest first. `fact_id` and
+    `shard_ids` let a "generate" button find the draft it already produced,
+    so the client opens it instead of paying for another. Bodies are left
+    out unless asked for (the Drafts screen asks; the buttons don't)."""
+    from api.content_service import list_drafts
+    from api.models import FanoutShard
+
+    drafts = list_drafts(session, ctx.tenant_id)
+    facts = {
+        f.id: f for f in session.exec(
+            select(BrandFact).where(BrandFact.tenant_id == ctx.tenant_id)).all()
+    }
+    norms = {d.source_ref.removeprefix("shard:") for d in drafts if d.source_kind == "fanout"}
+    shards: dict[str, list[FanoutShard]] = {}
+    if norms:
+        for sh in session.exec(
+            select(FanoutShard).where(FanoutShard.tenant_id == ctx.tenant_id,
+                                      col(FanoutShard.shard_norm).in_(norms))
+        ).all():
+            shards.setdefault(sh.shard_norm, []).append(sh)
+    out: list[dict] = []
+    for d in drafts:
+        fact_id: int | None = None
+        shard_ids: list[int] = []
+        purpose = "A draft for your site."
+        if d.source_kind == "accuracy":
+            ref = d.source_ref.removeprefix("fact:")
+            fact_id = int(ref) if ref.isdigit() else None
+            fact = facts.get(fact_id)
+            purpose = (f"Corrects what AI answers get wrong about: {fact.label}." if fact
+                       else "Corrects a fact AI answers got wrong (the fact has since "
+                            "been removed).")
+        elif d.source_kind == "fanout":
+            norm = d.source_ref.removeprefix("shard:")
+            rows = shards.get(norm, [])
+            shard_ids = sorted(sh.id for sh in rows if sh.id is not None)
+            text = rows[-1].shard_text if rows else norm
+            purpose = f"A brief for a search the engines run where you don't appear: “{text}”."
+        item = {
+            "id": d.id, "source_kind": d.source_kind, "source_ref": d.source_ref,
+            "title": d.title, "status": str(d.status), "model": d.model,
+            "created_at": d.created_at, "updated_at": d.updated_at,
+            "purpose": purpose, "fact_id": fact_id, "shard_ids": shard_ids,
+        }
+        if bodies:
+            item["body"] = d.body
+        out.append(item)
+    return out
+
+
 @router.post("/content/accuracy/{fact_id}/draft")
 def generate_accuracy_draft(fact_id: int, ctx: Ctx, session: Db) -> ContentDraft:
     """Close the loop: generate the corrective content for an accuracy gap.
@@ -587,12 +640,17 @@ def citations_intel(
     return dashboards_service.citations_intel(session, ctx.tenant_id, start, end)
 
 
+# The downloads take the dashboard's date range (start/end, inclusive ISO
+# dates), so a report matches the screen it was downloaded from. No range =
+# each report's own default window, as before.
 @router.get("/reports/results.csv")
-def results_csv(ctx: Ctx, session: Db) -> Response:
+def results_csv(
+    ctx: Ctx, session: Db, start: str | None = None, end: str | None = None
+) -> Response:
     from api.reports import build_results_csv
 
     return Response(
-        content=build_results_csv(session, ctx.tenant_id),
+        content=build_results_csv(session, ctx.tenant_id, None, start, end),
         media_type="text/csv",
         headers={
             "Content-Disposition": f'attachment; filename="{ctx.tenant.slug}-results.csv"'
@@ -601,11 +659,13 @@ def results_csv(ctx: Ctx, session: Db) -> Response:
 
 
 @router.get("/reports/visibility.csv")
-def visibility_csv(ctx: Ctx, session: Db) -> Response:
+def visibility_csv(
+    ctx: Ctx, session: Db, start: str | None = None, end: str | None = None
+) -> Response:
     from api.reports import build_visibility_csv
 
     return Response(
-        content=build_visibility_csv(session, ctx.tenant_id),
+        content=build_visibility_csv(session, ctx.tenant_id, start, end),
         media_type="text/csv",
         headers={
             "Content-Disposition": f'attachment; filename="{ctx.tenant.slug}-visibility.csv"'
@@ -614,11 +674,13 @@ def visibility_csv(ctx: Ctx, session: Db) -> Response:
 
 
 @router.get("/reports/summary.pdf")
-def summary_pdf(ctx: Ctx, session: Db) -> Response:
+def summary_pdf(
+    ctx: Ctx, session: Db, start: str | None = None, end: str | None = None
+) -> Response:
     from api.reports import build_summary_pdf
 
     return Response(
-        content=build_summary_pdf(session, ctx.tenant),
+        content=build_summary_pdf(session, ctx.tenant, None, start, end),
         media_type="application/pdf",
         headers={
             "Content-Disposition":
@@ -628,11 +690,13 @@ def summary_pdf(ctx: Ctx, session: Db) -> Response:
 
 
 @router.get("/reports/report.xlsx")
-def report_xlsx(ctx: Ctx, session: Db) -> Response:
+def report_xlsx(
+    ctx: Ctx, session: Db, start: str | None = None, end: str | None = None
+) -> Response:
     from api.report_xlsx import build_workbook
 
     return Response(
-        content=build_workbook(session, ctx.tenant),
+        content=build_workbook(session, ctx.tenant, start, end),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers={
             "Content-Disposition":
@@ -673,3 +737,246 @@ def result_raw(result_id: int, ctx: Ctx, session: Db) -> dict:
         raise HTTPException(status_code=404, detail="Raw payload not available")
     # What the answer cost is internal (it reveals the margin).
     return {k: v for k, v in envelope.items() if k != "cost_usd"}
+
+
+# --- The client's own fact sheet -------------------------------------------
+# The accuracy check compares answers with these. Until now only the operator
+# could enter them (admin panel), so the feature was empty for most clients.
+# Same rules as the admin route, plus length limits because this input comes
+# from outside. The tenant is the session's, as everywhere in this file: a
+# fact id belonging to another tenant is a 404, never a read or a write.
+
+MAX_BRAND_FACTS = 200
+FACT_KINDS = ("numeric", "disallowed")
+
+
+class BrandFactIn(BaseModel):
+    category: str = PydanticField(default="general", max_length=60)
+    label: str = PydanticField(max_length=200)
+    subject: str = PydanticField(max_length=120)
+    aliases: list[str] = PydanticField(default_factory=list, max_length=20)
+    kind: str = "numeric"  # numeric | disallowed
+    expected: str = PydanticField(max_length=300)
+
+
+class BrandFactPatch(BaseModel):
+    category: str | None = PydanticField(default=None, max_length=60)
+    label: str | None = PydanticField(default=None, max_length=200)
+    subject: str | None = PydanticField(default=None, max_length=120)
+    aliases: list[str] | None = PydanticField(default=None, max_length=20)
+    kind: str | None = None
+    expected: str | None = PydanticField(default=None, max_length=300)
+    active: bool | None = None
+
+
+def _clean_aliases(aliases: list[str]) -> list[str]:
+    return [a.strip()[:120] for a in aliases if a.strip()]
+
+
+def _own_fact(session: Session, ctx: TenantContext, fact_id: int) -> BrandFact:
+    fact = session.get(BrandFact, fact_id)
+    if fact is None or fact.tenant_id != ctx.tenant_id:
+        raise HTTPException(status_code=404, detail="No such fact")
+    return fact
+
+
+@router.get("/brand-facts")
+def list_brand_facts(ctx: Ctx, session: Db) -> list[BrandFact]:
+    return list(session.exec(
+        select(BrandFact).where(BrandFact.tenant_id == ctx.tenant_id)
+        .order_by(col(BrandFact.category), col(BrandFact.label))
+    ).all())
+
+
+@router.post("/brand-facts", status_code=201)
+def create_brand_fact(payload: BrandFactIn, ctx: Ctx, session: Db) -> BrandFact:
+    from api.audit import write_audit
+
+    if payload.kind not in FACT_KINDS:
+        raise HTTPException(status_code=422, detail="kind must be 'numeric' or 'disallowed'")
+    if not payload.label.strip() or not payload.subject.strip() or not payload.expected.strip():
+        raise HTTPException(status_code=422, detail="label, subject, and expected are required")
+    on_file = session.exec(
+        select(func.count()).select_from(BrandFact).where(BrandFact.tenant_id == ctx.tenant_id)
+    ).one()
+    if on_file >= MAX_BRAND_FACTS:
+        raise HTTPException(
+            status_code=422,
+            detail=f"The fact sheet holds at most {MAX_BRAND_FACTS} facts; remove one first.")
+    fact = BrandFact(
+        tenant_id=ctx.tenant_id,
+        category=payload.category.strip() or "general",
+        label=payload.label.strip(),
+        subject=payload.subject.strip(),
+        aliases=_clean_aliases(payload.aliases),
+        kind=payload.kind,
+        expected=payload.expected.strip(),
+    )
+    session.add(fact)
+    write_audit(session, tenant_id=ctx.tenant_id, actor=ctx.authed.user.email,
+                action=f"tenant.brand-fact.create {ctx.tenant.slug} (client)")
+    session.commit()
+    session.refresh(fact)
+    return fact
+
+
+@router.patch("/brand-facts/{fact_id}")
+def update_brand_fact(
+    fact_id: int, payload: BrandFactPatch, ctx: Ctx, session: Db
+) -> BrandFact:
+    from api.audit import write_audit
+
+    fact = _own_fact(session, ctx, fact_id)
+    if payload.kind is not None:
+        if payload.kind not in FACT_KINDS:
+            raise HTTPException(status_code=422,
+                                detail="kind must be 'numeric' or 'disallowed'")
+        fact.kind = payload.kind
+    for field in ("label", "subject", "expected"):
+        value = getattr(payload, field)
+        if value is not None:
+            if not value.strip():
+                raise HTTPException(status_code=422, detail=f"{field} cannot be empty")
+            setattr(fact, field, value.strip())
+    if payload.category is not None:
+        fact.category = payload.category.strip() or "general"
+    if payload.aliases is not None:
+        fact.aliases = _clean_aliases(payload.aliases)
+    if payload.active is not None:
+        fact.active = payload.active
+    session.add(fact)
+    write_audit(session, tenant_id=ctx.tenant_id, actor=ctx.authed.user.email,
+                action=f"tenant.brand-fact.update {ctx.tenant.slug} #{fact_id} (client)")
+    session.commit()
+    session.refresh(fact)
+    return fact
+
+
+@router.delete("/brand-facts/{fact_id}", status_code=204)
+def delete_brand_fact(fact_id: int, ctx: Ctx, session: Db) -> None:
+    from api.audit import write_audit
+
+    fact = _own_fact(session, ctx, fact_id)
+    session.delete(fact)
+    write_audit(session, tenant_id=ctx.tenant_id, actor=ctx.authed.user.email,
+                action=f"tenant.brand-fact.delete {ctx.tenant.slug} #{fact_id} (client)")
+    session.commit()
+
+
+# --- What the account is on (read-only) -------------------------------------
+
+_DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"]
+
+
+def _join_words(items: list[str]) -> str:
+    return items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
+
+
+def schedule_in_words(cron_expr: str) -> str:
+    """A cron line as a sentence, for the shapes schedules actually take
+    (a fixed time, every day or on named weekdays). Anything else is
+    described as custom rather than guessed at; times are UTC, as the
+    scheduler reads them."""
+    parts = cron_expr.split()
+    if len(parts) != 5:
+        return "On a custom schedule."
+    minute, hour, dom, month, dow = parts
+    if not (minute.isdigit() and hour.isdigit() and dom == "*" and month == "*"):
+        return "On a custom schedule."
+    at = f"{int(hour):02d}:{int(minute):02d} UTC"
+    if dow == "*":
+        return f"Every day at {at}."
+    days: list[int] = []
+    for piece in dow.split(","):
+        lo, _, hi = piece.partition("-")
+        if not lo.isdigit() or (hi and not hi.isdigit()):
+            return "On a custom schedule."
+        span = range(int(lo), int(hi) + 1) if hi else [int(lo)]
+        days.extend(d % 7 for d in span)
+    if not days:
+        return "On a custom schedule."
+    ordered = sorted(set(days), key=lambda d: (d - 1) % 7)  # Monday first
+    if len(ordered) == 7:
+        return f"Every day at {at}."
+    names = [_DAY_NAMES[d] for d in ordered]
+    times = {1: "Once a week", 2: "Twice a week", 3: "Three times a week"}.get(
+        len(names), f"{len(names)} times a week")
+    return f"{times}: {_join_words(names)} at {at}."
+
+
+@router.get("/settings")
+def account_settings(ctx: Ctx, session: Db) -> dict:
+    """What the account is on, so a client need not ask: the plan and its
+    limits, the engines measured, the schedule, who gets the emails and
+    whether GA4 is connected. Read-only. No price and no spend figure: the
+    plan's price is agreed outside the app and what a run costs is internal."""
+    from api.dashboards.common import _surface_label
+    from api.models import RunSchedule
+    from api.plans import limits_for
+    from api.runs_service import IMPORT_ONLY_SURFACES, eligible_surfaces
+
+    tenant = ctx.tenant
+    limits = limits_for(tenant.plan)
+    switched_on = [
+        str(c) for c in session.exec(
+            select(TenantSurface.code).where(
+                TenantSurface.tenant_id == ctx.tenant_id, TenantSurface.enabled == True  # noqa: E712
+            )
+        ).all()
+    ]
+    measured = eligible_surfaces(session, tenant)
+    imported = sorted(set(switched_on) & {str(s) for s in IMPORT_ONLY_SURFACES})
+    schedule = session.exec(
+        select(RunSchedule).where(RunSchedule.tenant_id == ctx.tenant_id)
+    ).first()
+
+    def count(model, *conds) -> int:
+        return session.exec(
+            select(func.count()).select_from(model)
+            .where(model.tenant_id == ctx.tenant_id, *conds)
+        ).one()
+
+    return {
+        "account": tenant.name,
+        "plan": {
+            "name": limits.label,
+            "limits": {
+                "questions": limits.max_prompts,
+                "personas": limits.max_personas,
+                "engines": limits.max_engines,
+                "markets": limits.max_locations,
+                "scheduled_runs_per_day": limits.max_runs_per_day,
+                "answers_per_question": limits.samples_per_cell,
+            },
+            "includes": {
+                "diagnosis": limits.diagnosis,
+                "visits_from_ai": limits.outcome,
+                "sub_search_checks": limits.shard_probes_per_run > 0,
+            },
+        },
+        "usage": {
+            "questions_active": count(Query, Query.active == True),  # noqa: E712
+            "personas": count(Persona),
+            "competitors": count(Competitor),
+        },
+        "engines": {
+            # Asked on every run: switched on, approved, and inside the plan.
+            "measured": [{"code": s, "label": _surface_label(s)} for s in measured],
+            # Switched on but not asked (not approved yet, or over the plan's
+            # engine limit), so the page can say so instead of hiding them.
+            "not_measured": [
+                {"code": s, "label": _surface_label(s)}
+                for s in sorted(set(switched_on) - set(measured) - set(imported))
+            ],
+            "imported": [{"code": s, "label": _surface_label(s)} for s in imported],
+        },
+        "schedule": {
+            "set": schedule is not None,
+            "enabled": bool(schedule and schedule.enabled),
+            "in_words": schedule_in_words(schedule.cron_expr) if schedule else "",
+            "next_run_at": schedule.next_run_at if schedule and schedule.enabled else None,
+        },
+        "emails": list(tenant.notify_emails or []),
+        "ga4": {"connected": bool(tenant.ga4_property_id)},
+        "ai_processing_approved": tenant.ai_processing_approved,
+    }

@@ -111,6 +111,15 @@ export default async function OverviewPage({
           ? `through ${to}`
           : "last 30 days";
 
+  // The downloads follow the picked range, like everything else on the page.
+  const reportRange = (() => {
+    const p = new URLSearchParams();
+    if (from) p.set("from", from);
+    if (to) p.set("to", to);
+    const qs = p.toString();
+    return qs ? `?${qs}` : "";
+  })();
+
   const modes = engineModes.data;
   const aio = data?.aio ?? {
     queries_measured: 0,
@@ -297,8 +306,14 @@ export default async function OverviewPage({
             </div>
             <div className="lg:col-span-5">
               <div className="bp-bar">
-                <span>Biggest movers</span>
-                <span>vs previous day</span>
+                <span>Biggest movers · visibility score</span>
+                {/* The API compares the last two days that have a run, not
+                    yesterday: with three runs a week they are days apart. */}
+                <span>
+                  {trendRows.length >= 2
+                    ? `${fmtDate(trendRows[trendRows.length - 1].date)} vs ${fmtDate(trendRows[trendRows.length - 2].date)}, the run day before`
+                    : "vs the previous run day"}
+                </span>
               </div>
               {data!.movers.length === 0 ? (
                 <p className="p-4 text-sm text-[var(--text-2)]">After the second run.</p>
@@ -336,8 +351,11 @@ export default async function OverviewPage({
           {/* 4. Take it with you. */}
           <section className="flex flex-wrap items-center gap-2 border-t border-[var(--line)] pt-5">
             <span className="mr-2 text-[13px] font-medium text-[var(--text-2)]">Reports</span>
+            {from || to ? (
+              <span className="mr-1 text-[12.5px] text-[var(--text-3)]">for {sovRangeLabel}</span>
+            ) : null}
             {REPORTS.map(([label, href]) => (
-              <a key={href} href={href} className="btn btn-ghost px-3 text-[12.5px]">
+              <a key={href} href={`${href}${reportRange}`} className="btn btn-ghost px-3 text-[12.5px]">
                 {label} <span aria-hidden>↓</span>
               </a>
             ))}

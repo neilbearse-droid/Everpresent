@@ -11,7 +11,7 @@ Monorepo layout:
 | `app/` | Next.js frontend (Tailwind, Clerk auth) |
 | `api/` | FastAPI backend (SQLModel on Postgres) |
 | `engine/` | Measurement engine: retrieval, classification, scoring, LLM router |
-| `worker/` | RQ workers (API-mode jobs; Playwright scraping worker arrives M4) |
+| `worker/` | RQ workers: API-mode jobs and the Playwright scrape worker |
 | `infra/` | Docker Compose, Caddy, deploy script |
 
 ## Runtime model policy
@@ -101,31 +101,51 @@ and `tests/test_tenancy.py` is the merge-blocking proof that cross-tenant
 reads fail. To wire a tenant up: create the org in Clerk, invite members,
 then paste the `org_…` id into the tenant's admin page.
 
-## Milestones
+## What the product does today
 
-Built one milestone at a time with a human review gate between each — see the
-v3 spec. Done: **M0** (repo, CI, compose stack, deploy script, seeded
-superadmin), **M1** (tenancy + Clerk orgs, admin panel, YAML config import,
-isolation tests), **M2** (Mode A measurement on the OpenAI Responses API:
-admin-triggered runs through RQ, results + citations in Postgres, raw
-envelopes in object storage, run/result viewers, per-tenant spend caps
-enforced pre-dispatch, governance-gated runs recorded rather than skipped).
-Real M2 runs need `OPENAI_API_KEY` in the deployment env; CI runs on recorded
-fixtures only. **M3** (processing + dashboards: dual-query web-search-likelihood
-classifier, mention detection with sentiment and rank, visibility scoring and
-daily rollups, Overview/Personas/Queries screens). The M3 processing code is a
-v3-native implementation, not the spec-mandated v1 port — see DECISIONS.md M3.1
-for why and for the swap procedure if the v1 source surfaces. **M4** (Mode B:
-Playwright scrape worker on its own queue/container, chatgpt_web fresh-session
-adapter with selectors isolated in one file, A→B chained runs, side-by-side
-mode comparison in Queries), **M5** (cron run schedules via a scheduler
-service, run-completion email reports with PDF/CSV attached and the 80%
-spend alert, report export endpoints + dashboard downloads, nightly BigQuery
-mirror of run metadata, Perplexity as the second Mode B adapter). Optional
-M5 env: SMTP_* for email, BIGQUERY_* + service-account JSON for the mirror.
-**M6** (Google AIO: SERP capture with per-tenant geolocation and a SerpAPI
-fallback, GoogleAIOSignal + rule-based classifier — provisional thresholds
-pending the §12.1 labeled seed queries, see DECISIONS.md M6.1 — the §6.4
-recommendation matrix with web-search/training/AIO branches, and the
-Citations screen + AIO share tiles). **That completes the specced milestone
-plan (M0–M6).** Decisions of record live in `DECISIONS.md`.
+The history of how it got here, decision by decision, is in `DECISIONS.md`
+(newest first). This is the short version of what exists now.
+
+**Measurement.** On a schedule (three times a week by default) each active
+question is put to every engine the account has switched on: the API engines
+(ChatGPT, Claude, Gemini, Perplexity, Meta AI) from the `worker`, and the
+browser surfaces (ChatGPT, Perplexity and Copilot on the web, Google AI
+Overviews and AI Mode) from the Playwright scrape worker. Answers, citations
+and the raw payloads are stored. The headline is the share of answers that
+name the brand, with its range and a test of whether it has really changed;
+behind it sit share of voice against the competitors, per-engine and
+per-persona rates, and the sub-searches the engines ran.
+
+**Diagnosis.** For each question and engine the product says why the brand
+is missing: whether the engine searched or answered from memory, which pages
+it read and cited, whether the brand's own pages are reachable and fit to be
+cited, and where an answer states something that contradicts the account's
+fact sheet (clients keep that fact sheet themselves, on the Branded questions
+screen).
+
+**Recommendations with graded evidence.** One ranked list of jobs, each with
+who has to act, the projected impact, and how strong the evidence behind the
+advice is. Outside claims in client-facing text come only from
+`api/evidence.py`, which `tests/test_evidence.py` guards. On the plans that
+include diagnosis, a job can carry a generated brief or corrective draft;
+drafts are saved and listed on the Drafts screen.
+
+**Fix experiments.** Marking a job done logs what shipped, where and when.
+Later runs compare the questions the fix targeted with the ones left alone,
+and the change is shown against that control, or as not enough data yet.
+
+**Bot analytics.** Uploaded or pushed access logs are reduced to AI-bot hits
+(nothing about human visitors is kept) to show which crawlers read which
+pages, and which pages are read but never cited. With GA4 connected, visits
+and conversions referred by AI answers sit beside the mention rates.
+
+**Reports.** A branded PDF, an Excel workbook and two CSVs, downloadable on
+demand for the date range on screen, and a short email after each run that
+leads with the headline, what changed and the top three jobs, with the PDF
+and CSV attached. A nightly BigQuery mirror of run metadata is optional.
+
+Plans (`api/plans.py`) cap questions, personas, engines and run frequency and
+decide whether diagnosis is included; a per-account monthly spend cap is
+enforced before every provider call. Optional env: `SMTP_*` for email,
+`SITE_URL` on the worker for the dashboard link in that email, `BIGQUERY_*`
+plus a service-account JSON for the mirror.

@@ -67,11 +67,16 @@ def _csv_rows(text: str) -> tuple[list[str], list[list[Any]]]:
     return rows[0], [[typed(v) for v in r] for r in rows[1:]]
 
 
-def build_workbook(session: Session, tenant: Tenant) -> bytes:
+def build_workbook(
+    session: Session, tenant: Tenant, start: str | None = None, end: str | None = None
+) -> bytes:
+    """start/end are the dashboard's date range: the summary, engines,
+    head-to-head, daily visibility and answers sheets follow it (see
+    report_pdf.report_context for what does not)."""
     from api.reports import build_results_csv, build_visibility_csv
 
     assert tenant.id is not None
-    ctx = report_context(session, tenant)
+    ctx = report_context(session, tenant, None, start, end)
     s, c, d = ctx["s"] or {}, ctx["c"] or {}, ctx["d"] or {}
     wb = Workbook()
 
@@ -124,8 +129,9 @@ def build_workbook(session: Session, tenant: Tenant) -> bytes:
 
     # Visibility (daily) and Results (per answer)
     for title, text in (
-        ("Visibility by day", _section("vis", build_visibility_csv, session, tenant.id)),
-        ("Answers", _section("res", build_results_csv, session, tenant.id)),
+        ("Visibility by day",
+         _section("vis", build_visibility_csv, session, tenant.id, start, end)),
+        ("Answers", _section("res", build_results_csv, session, tenant.id, None, start, end)),
     ):
         ws = wb.create_sheet(title)
         headers, rows = _csv_rows(text or "")

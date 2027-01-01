@@ -64,7 +64,11 @@ def test_run_completion_email(db_session, job_env, fake_retrieve, configured_ten
     assert len(sent) == 1
     email = sent[0]
     assert email["to"] == ["neil@example.com", "client@smith.example"]
-    assert "run #" in email["subject"] and "complete" in email["subject"]
+    # The email is written for the client now: the subject carries the
+    # headline figure, and the run's mechanics are the footer line.
+    assert "named in" in email["subject"] and "run #" not in email["subject"]
+    assert email["body"].rstrip().splitlines()[-1].startswith("Run #")
+    assert "complete" in email["body"].rstrip().splitlines()[-1]
     names = [a.filename for a in email["attachments"]]
     assert any(n.endswith(".pdf") for n in names)
     assert any(n.endswith(".csv") for n in names)
@@ -115,7 +119,11 @@ def test_cap_alert_appears_at_80_percent(
     run_id = _pending_run(db_session, configured_tenant)
     run_mode_a(run_id)
     assert len(sent) == 1
-    assert "SPEND ALERT" in sent[0]["body"]
+    # Reworded for the client ("SPEND ALERT" was operator shorthand); still
+    # a share of the allowance, never an amount.
+    assert "ALLOWANCE: " in sent[0]["body"]
+    assert "% of this month's measurement allowance is used" in sent[0]["body"]
+    assert "$" not in sent[0]["body"]
 
 
 def test_notify_emails_validated_in_admin(client, login, db_session):

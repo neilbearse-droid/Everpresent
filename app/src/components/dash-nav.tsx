@@ -28,6 +28,7 @@ const GROUPS: { title: string; tabs: Tab[]; collapsed?: boolean }[] = [
     tabs: [
       { href: "/dashboard/recommendations", label: "Recommendations" },
       { href: "/dashboard/action-plan", label: "Action Plan" },
+      { href: "/dashboard/drafts", label: "Drafts" },
     ],
   },
   {
@@ -48,8 +49,11 @@ const GROUPS: { title: string; tabs: Tab[]; collapsed?: boolean }[] = [
       { href: "/dashboard/runs", label: "Runs" },
     ],
   },
+  {
+    title: "Account",
+    tabs: [{ href: "/dashboard/settings", label: "Settings" }],
+  },
 ];
-const TABS: Tab[] = GROUPS.flatMap((g) => g.tabs);
 
 export function Wordmark({ inverted = false }: { inverted?: boolean }) {
   return (
@@ -157,7 +161,7 @@ export function DashNav({
         </div>
       </aside>
 
-      {/* Mobile: a compact top bar with scrolling tabs. */}
+      {/* Mobile: a compact top bar with a grouped menu. */}
       <header className="sticky top-0 z-30 -mx-6 mb-6 border-b border-[var(--line)] bg-[var(--surface)] lg:hidden">
         <div className="flex h-12 items-center justify-between px-4">
           <Link href="/dashboard">
@@ -188,18 +192,49 @@ export function DashNav({
             }}
           />
         </div>
-        <nav className="flex gap-1 overflow-x-auto px-3 pb-2">
-          {TABS.map((tab) => (
-            <Link
-              key={tab.href}
-              href={tab.href}
-              aria-current={active === tab.label ? "page" : undefined}
-              className="ep-navlink shrink-0 py-1 text-[13px]"
-            >
-              {tab.label}
-            </Link>
-          ))}
-        </nav>
+        {/* The same groups as the desktop sidebar, in one menu that shows
+            where you are. Eighteen tabs in a sideways scroller hid most of
+            the product; a closed menu costs one row. No script: a native
+            disclosure, closed again on every page load. */}
+        <details className="border-t border-[var(--line)]">
+          <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-2.5 [&::-webkit-details-marker]:hidden text-[13.5px] font-semibold text-[var(--text)]">
+            <span>
+              {group && group !== active && (
+                <span className="font-medium text-[var(--text-3)]">{group} / </span>
+              )}
+              {active}
+            </span>
+            <span className="text-[12.5px] font-medium text-[var(--text-2)]">
+              Menu <span aria-hidden>▾</span>
+            </span>
+          </summary>
+          <nav aria-label="Dashboard sections" className="max-h-[70vh] overflow-y-auto px-4 pb-4">
+            {GROUPS.map((g) => (
+              <div key={g.title} className="mt-3 first:mt-1">
+                <p className="mb-1 text-[11px] font-semibold uppercase tracking-[0.06em] text-[var(--text-3)]">
+                  {g.title}
+                </p>
+                <ul className="grid grid-cols-2 gap-x-3">
+                  {g.tabs.map((tab) => (
+                    <li key={tab.href}>
+                      <Link
+                        href={tab.href}
+                        aria-current={active === tab.label ? "page" : undefined}
+                        className={`block rounded-md px-2 py-2 text-[13.5px] ${
+                          active === tab.label
+                            ? "bg-[var(--surface-2)] font-semibold text-[var(--text)]"
+                            : "text-[var(--text-2)]"
+                        }`}
+                      >
+                        {tab.label}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </nav>
+        </details>
       </header>
 
       {/* Page toolbar: where you are, and the date range when it applies. */}

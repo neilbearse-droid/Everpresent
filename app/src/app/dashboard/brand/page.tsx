@@ -1,9 +1,16 @@
-import { apiFetch, rangeQuery, type BrandReport, type Me } from "@/lib/api";
+import {
+  apiFetch,
+  rangeQuery,
+  type BrandReport,
+  type ClientBrandFact,
+  type Me,
+} from "@/lib/api";
 import { DashNav } from "@/components/dash-nav";
 import { NoOrgNotice } from "@/components/no-org-notice";
 import { ScreenLead } from "@/components/screen-lead";
 import { Bullets, EngineMark } from "@/components/ui";
 import { AddToPlan } from "@/components/plan-buttons";
+import { FactsPanel } from "./facts-panel";
 
 const SENT_COLOR: Record<string, string> = {
   positive: "var(--pos)",
@@ -17,9 +24,10 @@ export default async function BrandPage({
   searchParams: Promise<{ from?: string; to?: string }>;
 }) {
   const { from, to } = await searchParams;
-  const [me, report] = await Promise.all([
+  const [me, report, facts] = await Promise.all([
     apiFetch<Me>("/api/me"),
     apiFetch<BrandReport>(`/api/tenant/brand${rangeQuery(from, to)}`),
+    apiFetch<ClientBrandFact[]>("/api/tenant/brand-facts"),
   ]);
   if (report.status === 403) {
     return <NoOrgNotice active="Branded questions" isSuperadmin={me.data?.is_superadmin} detail={report.error} />;
@@ -60,6 +68,10 @@ export default async function BrandPage({
     <main className="mx-auto max-w-[1400px] px-6 pb-16">
       <DashNav active="Branded questions" isSuperadmin={me.data?.is_superadmin} withDateRange />
       <ScreenLead screen="brand" {...lead} />
+
+      {/* The fact sheet is the client's to keep: it shows before anything is
+          measured, because the accuracy check is empty without it. */}
+      {facts.ok && <FactsPanel facts={facts.data ?? []} />}
 
       {!d?.observed ? null : (
         <>
