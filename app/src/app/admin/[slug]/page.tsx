@@ -1,6 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { apiFetch, type Me, type ReadinessPayload, type TenantDetail } from "@/lib/api";
+import {
+  apiFetch,
+  type Me,
+  type ReadinessPayload,
+  type TenantDetail,
+  type TrackingRequestsPayload,
+} from "@/lib/api";
 import { setAIFeatures, setFanoutReprobe, setGovernance, setSearchCountry, toggleSurface } from "../actions";
 import { AccessAuditPanel } from "./access-audit-panel";
 import { LearningPanel } from "./learning-panel";
@@ -19,6 +25,7 @@ import { NotifyEmailsForm } from "./notify-emails-form";
 import { PlanForm } from "./plan-form";
 import { ScheduleForm } from "./schedule-form";
 import { SpendCapForm } from "./spend-cap-form";
+import { TrackingRequestsPanel } from "./tracking-requests-panel";
 
 export default async function TenantAdminPage({
   params,
@@ -481,6 +488,13 @@ export default async function TenantAdminPage({
         </section>
 
         <QueriesPanel slug={tenant.slug} queries={queries} />
+        {/* Upgrade S4 (discovery): the client's requests to track or pause. */}
+        <TrackingRequestsPanel
+          slug={tenant.slug}
+          data={
+            (await apiFetch<TrackingRequestsPayload>(`/api/admin/tenants/${slug}/tracking-requests`)).data
+          }
+        />
       </div>
     </main>
   );

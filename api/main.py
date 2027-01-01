@@ -20,3 +20,7 @@ app.include_router(tenant_learning.router, prefix="/api")
 from api.routes import tenant_analysis  # noqa: E402
 
 app.include_router(tenant_analysis.router, prefix="/api")
+# Upgrade S4 (discovery): client suggestions and the operator's approvals.
+from api.routes import tenant_discovery  # noqa: E402
+
+app.include_router(tenant_discovery.router, prefix="/api")

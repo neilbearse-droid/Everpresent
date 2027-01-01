@@ -1491,4 +1491,67 @@ export type Analysis = {
   generalisation: AnalysisGeneralisation;
   api_vs_app: { ready: boolean; reason: string | null; pairs: AnalysisPair[]; limit: string };
   rivals: { ready: boolean; reason: string | null; rivals: AnalysisRival[] };
+// --- Upgrade S4 (discovery): what to track next -----------------------------
+
+/** One suggestion or request: a question to add, a rival to add, or a
+ * question to pause. `evidence.summary` is the sentence shown beside it. */
+export type TrackingSuggestion = {
+  id: number;
+  kind: "question" | "rival" | "pause";
+  text: string;
+  status: "suggested" | "requested" | "approved" | "dismissed";
+  score: number;
+  evidence: {
+    summary?: string;
+    /** The question names the brand, so it is filed as a branded question. */
+    will_be_branded?: boolean;
+    /** The search string engines ran, when the client reworded it. */
+    searched_as?: string;
+    names_rivals?: string[];
+    questions?: string[];
+    engines?: string[];
+    trend?: "higher" | "lower" | "same" | "not_enough_data";
+    domain?: string;
+    reason?: "always_named" | "nothing_moved";
+    operator_note?: string;
+    [key: string]: unknown;
+  };
+  /** Typed by the client, not suggested from the data. */
+  from_client: boolean;
+  /** Turned down by the operator (as opposed to dismissed by the client). */
+  declined: boolean;
+  requested_by: string | null;
+  created_at: string | null;
+  decided_at: string | null;
+  decided_by?: string | null;
+};
+
+export type PlanRoom = { plan: string; active: number; max: number | null; full: boolean };
+
+export type DiscoveryPayload = {
+  window_days: number;
+  thresholds: {
+    subsearch_answers: number;
+    subsearch_words: number;
+    rival_answers: number;
+    rival_engines: number;
+    stale_answers: number;
+    stale_runs: number;
+  };
+  scan: {
+    questions: { sub_searches: number; repeated: number; left_out: Record<string, number> };
+    rivals: { answers_read: number };
+  };
+  plan: PlanRoom;
+  questions: TrackingSuggestion[];
+  rivals: TrackingSuggestion[];
+  pauses: TrackingSuggestion[];
+  /** Requests waiting for the operator first, then what was decided. */
+  requests: TrackingSuggestion[];
+};
+
+export type TrackingRequestsPayload = {
+  plan: PlanRoom;
+  open: TrackingSuggestion[];
+  decided: TrackingSuggestion[];
 };
